@@ -93,7 +93,7 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
     setWebcamCalibrationCaptureEnabled(enabled) { assert.equal(enabled, false); } };
   const host = { active: false, dispose() {}, suspend() {} };
   let input = 'webcam';
-  const context = vm.createContext({ menu: m, game, pc: {}, state: { mode: 'menu' }, vertical: { route: 'home' }, flatUi: {}, kitHost: null, camera: null,
+  const context = vm.createContext({ premiumTip: null, menu: m, game, pc: {}, state: { mode: 'menu' }, vertical: { route: 'home' }, flatUi: {}, kitHost: null, camera: null,
     ONBOARDING_V2_ROUTES: [], calibrationProfile: { inputMode: () => input }, bindNativeWebcamWrists, cameraMenuControls: createCameraMenuControls({ storage: null }),
     createRound5Host: () => host, attachSharedMenuFraming: () => () => {}, createMenuKit() {},
     document: { getElementById: () => null }, paidWorkoutAccess: () => false, bindHostedSurroundings: () => ({}),
@@ -185,7 +185,7 @@ test('actual Settings dispatch opens camera controls separately and synchronous 
   const host = { active: true, route: null, screen: null,
     show(route, factory) { this.route = route; this.screen = factory({}); }, update(model) { this.screen.update(model); } };
   let recalibrations = 0;
-  const context = vm.createContext({ cameraMenuControls: controls, CAMERA_MENU_CONTROLS_SETTING, background: { hurry() {} },
+  const context = vm.createContext({ premiumTip: null, cameraMenuControls: controls, CAMERA_MENU_CONTROLS_SETTING, background: { hurry() {} },
     requestRecalibration() { recalibrations++; },
     game: { setWebcamCalibrationCaptureEnabled(enabled) { assert.equal(enabled, false); } }, clearPreviewPreparation() {}, preparePreviewSong() {},
     menu: { hidden: false, xr: { active: false }, hands: { setWebcamControlMode: mode => modes.push(mode) } },

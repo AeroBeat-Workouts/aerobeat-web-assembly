@@ -87,7 +87,7 @@ function fixture(t) {
   const playlist = { id: 'existing', name: 'Existing playlist', maps: [{ id: 'song', songName: 'Existing song' }] };
   const vertical = { route: 'preview', playlist, busy: false }, notes = [], starts = [];
   const modifiers = { speed: 1, locked: false };
-  const context = vm.createContext({ round5Host: host, menu, vertical,
+  const context = vm.createContext({ premiumTip: null, round5Host: host, menu, vertical,
     state: { mode: 'menu', athleteTier: 'admin', premium: { archive: [], forYou: [] }, inbox: null },
     calibrationUi: { complete: true, enteredInput: 'vr' },
     setSongAudioPreview() {}, clearPreviewPreparation() {}, background: { hurry() {} },
@@ -133,7 +133,7 @@ function fixture(t) {
   assert.ok(identity, 'musicIdentity');
   vm.runInContext(identity[0], context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
-  vm.runInContext(['accountHandle', 'menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'playlistSaved', 'savedSearchSongs', 'savedPlaylists', 'retryStoredPlaylists', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
+  vm.runInContext(['accountHandle', 'menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'songBookmarkValue', 'playlistSaved', 'savedSearchSongs', 'savedPlaylists', 'retryStoredPlaylists', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
     'openRemovedPlaylist', 'playSimilar', 'menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
     'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'previewReadinessView', 'leaveRound5', 'legacyPlace', 'chooseCalibrationHand', 'showRound5'].map(hook).join('\n'), context);
   t.after(() => { host.dispose(); for (const [key, value] of globals) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });

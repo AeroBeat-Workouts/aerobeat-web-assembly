@@ -31,10 +31,10 @@ import { beatsaverDetails, createApiContent, fetchPremiumPlaylists, isApiPlaylis
 import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
-import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
+import { effectiveAthleteDifficulty, initialPreparedDifficulty, xrInput } from "../athlete-adaptive.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT, removedPlaylistItem, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
-import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
+import { createMyMusic, readView, songsPlaylist, toMusicPlaylist } from "./my-music.js";
 import { deviceRecent, recentKey, rememberRecent } from "./device-recent.js";
 import { createBookmarkSync } from "./bookmark-sync.js";
 import { DAILY_RETRY_MS, DAILY_WAIT_MS, GUEST, LAST_ACCOUNT_KEY, offlineCover, offlineCoverUrls, offlineKey, offlineWorkouts, playableOffline, rememberOffline, saveOfflineCover, songStored } from "./offline-workouts.js";
@@ -327,6 +327,7 @@ const bookmarkSync = createBookmarkSync({ storage: pickerStorage, owner: () => a
 /** Upload this browser's bookmarks once, then show the account's list (sign-in or the first menu load). */
 function syncBookmarks() {
   const owner = musicIdentity();
+  if (!owner) bookmarkSync.signedOut();
   if (!owner || auth.athlete?.ageRequired) return;
   void bookmarkSync.load(owner).then(changed => {
     if (changed && musicIdentity() === owner && ["library", "archive", "for-you", "preview"].includes(vertical.route)) refreshRound5();
@@ -414,6 +415,8 @@ const camera = null;
 /** Shared host identity survives theme replacement (My Music retains it); its kit does not. */
 /** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
+/** @type {null | {isOpen: () => boolean, close: () => void}} The locked-part Premium tip (bfbg.1). */
+let premiumTip = null;
 /** Production parts have a separate lifetime from the temporarily unported domain kit. */
 let round5Host = null;
 const vertical = { route: "setup", removedPlaylist: null, playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountCategory: /** @type {null | {athleteId: string | undefined, id: string}} */ (null), accountAdult: /** @type {null | {athleteId: string, adult: boolean}} */ (null), accountBusy: false, deletionAthleteId: null,
@@ -1192,6 +1195,7 @@ function leaveRound5() {
   game.setWebcamCalibrationCaptureEnabled(false);
   vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
+  premiumTip?.close(); premiumTip = null;
   round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset();
   state.coverCache?.beginRoute()();
 }
@@ -1690,11 +1694,47 @@ function bookmarkKey(playlist) {
     : isApiPlaylist(playlist) && playlist.id && !playlist.generated && !playlist.removed ? playlist.id : null;
   return owner && id ? `aerobeat.bookmark.v1:${JSON.stringify([owner, id])}` : null;
 }
-function bookmarkValue(playlist) {
-  const song = searchSong(playlist);
-  if (!song) return '1';
+/** Song display facts kept with a song bookmark. @param {Record<string, any>} song */
+function songBookmarkValue(song) {
   const keep = ['id', 'provider', 'mapId', 'versionHash', 'name', 'songName', 'artist', 'mapper', 'seconds', 'bpm', 'cover', 'coverVariants', 'beatsaverDifficulties', 'previewUrl', 'previewVersionHash'];
   return JSON.stringify(Object.fromEntries(keep.filter(k => song[k] !== undefined).map(k => [k, song[k]])));
+}
+function bookmarkValue(playlist) {
+  const song = searchSong(playlist);
+  return song ? songBookmarkValue(song) : '1';
+}
+// e47l: any BeatSaver song in a playlist Preview is bookmarked by its map id, exactly like a Search song.
+/** @param {Record<string, any> | undefined} map */
+function bookmarkableSong(map) {
+  return map && !map.removed && !map.library && (map.provider ?? 'beatsaver') === 'beatsaver'
+    && typeof map.mapId === 'string' && /^[0-9a-f]+$/i.test(map.mapId) ? map : null;
+}
+/** @param {Record<string, any> | undefined} map */
+function songBookmarkKey(map) {
+  const song = bookmarkableSong(map);
+  return song ? bookmarkKey(searchSongPlaylist({ ...song, provider: 'beatsaver', mapId: song.mapId.toLowerCase() })) : null;
+}
+/** The song's bookmark state for its Preview panel: undefined when it can't be bookmarked, false for a guest.
+ * @param {Record<string, any> | undefined} map */
+function songSaved(map) {
+  if (!bookmarkableSong(map)) return undefined;
+  if (!auth.athlete) return false;
+  const key = songBookmarkKey(map), storage = pickerStorage();
+  if (!key || !storage) return null;
+  try { return Boolean(storage.getItem(key)); } catch { return null; }
+}
+/** The cache changes at once; the account follows, and a refused change is undone. @param {string} key @param {boolean} saved @param {string} value */
+function toggleBookmark(key, saved, value) {
+  let sent;
+  try { sent = bookmarkSync.toggle(key, saved, value); }
+  catch { say("Couldn't update this bookmark. Please try again."); return; }
+  refreshRound5();
+  const owner = auth.athlete?.athleteId;
+  void sent.then(ok => {
+    if (ok || auth.athlete?.athleteId !== owner) return;
+    say("Couldn't update this bookmark. Please try again.");
+    refreshRound5();
+  });
 }
 function playlistSaved(playlist) {
   const key = bookmarkKey(playlist), storage = pickerStorage();
@@ -1892,7 +1932,7 @@ function primaryView() {
       boardMap,
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
-      playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
+      playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songSaved, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       limitedSongs: readiness.limited, largeArtwork: largeMenuArtwork, modeScoreLinesForSong: previewModeScoreLines,
       imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
@@ -2517,6 +2557,8 @@ function refreshRound5() {
   else if (vertical.route === "camera-menu-controls") round5Host.update(cameraMenuControls.model());
   else if (vertical.route === "themes") round5Host.update(themesView());
   else if (["library", "archive", "for-you"].includes(vertical.route)) round5Host.update(libraryView(vertical.route));
+  // 7ok0: a late history cover repaints its row.
+  else if (vertical.route === "history" && vertical.history) round5Host.update(menuIdentityView({}));
 }
 function onboardingView(route, data = {}) {
   data ??= {};
@@ -2710,7 +2752,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (vertical.route === "account" && route !== "account") clearAccountDetails();
   if (supplied && ONBOARDING_V2_ROUTES.includes(route)) supplied = onboardingView(route, supplied);
   if (supplied && round5Host.active && round5Host.route === route) { round5Host.update(supplied); return; }
-  overlays?.reset();
+  overlays?.reset(); premiumTip?.close(); premiumTip = null;
   if (kitHost?.open) kitHost.close();
   if (menu.hidden) menu.setHidden(false);
   if (route === "weekly-goal" && previousRoute !== route) vertical.goalEntry = previousRoute === "settings" ? "settings" : "home";
@@ -2722,7 +2764,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
-    kit.onPremiumNotice = message => showMenuToast(kit, message);
+    kit.onPremiumNotice = message => showPremiumTip(kit, message);
     // zyfct: these pages paint a few parts per frame, so opening them never stalls one.
     kit.paintBudget = ["home", "search", "library"].includes(route) ? { ms: 4, parts: 4, pixels: 1.5e6 } : null;
     const destinations = {
@@ -2902,17 +2944,16 @@ function showRound5(route, supplied = null, actions = null) {
             if (current() && id === playlist.id && !auth.athlete) void showAccountPlace();
           } : !savedKey ? undefined : (id, saved) => {
             if (!current() || id !== playlist.id || savedKey !== bookmarkKey(playlist) || typeof saved !== 'boolean') return;
-            // The cache changes at once; the account follows, and a refused change is undone.
-            let sent;
-            try { sent = bookmarkSync.toggle(savedKey, saved, bookmarkValue(playlist)); }
-            catch { say("Couldn't update this bookmark. Please try again."); return; }
-            refreshRound5();
-            const owner = auth.athlete?.athleteId;
-            void sent.then(ok => {
-              if (ok || auth.athlete?.athleteId !== owner) return;
-              say("Couldn't update this bookmark. Please try again.");
-              refreshRound5();
-            });
+            toggleBookmark(savedKey, saved, bookmarkValue(playlist));
+          },
+          // e47l: Bookmark in the song panel saves just that song; a guest goes to Account to sign in.
+          setSongSaved: (id, saved) => {
+            if (!current() || typeof saved !== 'boolean') return;
+            const map = bookmarkableSong(playlist.maps.find(m => (m.id ?? m.mapId ?? m.collectionId) === id));
+            if (!map) return;
+            if (!auth.athlete) { void showAccountPlace(); return; }
+            const key = songBookmarkKey(map);
+            if (key) toggleBookmark(key, saved, songBookmarkValue({ ...map, provider: 'beatsaver', mapId: map.mapId.toLowerCase() }));
           },
           onBoardAudience(tab) {
             if (!current() || vertical.boardAudience === tab) return;
@@ -3134,7 +3175,7 @@ function showRound5(route, supplied = null, actions = null) {
           const isCurrent = () => vertical.route === "history" && Boolean(round5Host?.active) && auth.athlete?.athleteId === owner && vertical.history?.controller === controller;
           const controller = createHistoryController({ request: (path, options) => auth.api.request(path, options), isCurrent,
             refresh: () => round5Host.update(menuIdentityView({})), say, timeZone: browserTimeZone,
-            catalogPlaylist: id => historyCatalog().find(p => p?.id === id), openPlaylist: id => { void openHistoryPlaylist(id); },
+            known: historyKnown, coverImage: menuArtwork, openPlaylist: id => { void openHistoryPlaylist(id); },
             onRemoved: () => { vertical.progressReads = null; void refreshHomeWeek(); } });
           vertical.history = { owner, controller };
           queueMicrotask(() => { if (isCurrent()) void controller.load(); });
@@ -3332,6 +3373,7 @@ function onItem(item) {
   if (item.screen === "account" && data?.action === "profile-icon") { void openIconPicker(); return; }
   if (item.screen === "account" && data?.action === "profile-avatar") { showRound5("avatar"); return; }
   if (item.screen === "account" && data?.action === "workout-history") { showRound5("history", { fresh: true }); return; }
+  if (item.screen === "account" && data?.action === "handle") { void editHandle(); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "weight") { void editWeight(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
@@ -3443,7 +3485,8 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     // Downloaded variants stay cached; Workout stops fetching more.
     preview?.variants?.abort();
     vertical.previewPreparation = null;
-    state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
+    // kp69: an XR run records the session it plays in (AR or VR): the native mode once presenting, else the setup choice.
+    state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr, xrMode: xr ? menu.xr.mode ?? calibrationUi.xrMode : null,
       // Fresh settings: the current modifiers/theme, never a Preview owner's older ones.
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings,
       guest: !auth.athlete, accountUnknown: auth.unknown, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
@@ -3677,7 +3720,7 @@ async function playDownloaded(data, xr, purpose = "play") {
     nextSong.clear();
     vertical.previewPreparation?.variants?.abort();
     const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
-    state.run = { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, settings, queue: [map], position: 0, songs: [] };
+    state.run = { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, xrMode: xr ? menu.xr.mode ?? calibrationUi.xrMode : null, recipe, settings, queue: [map], position: 0, songs: [] };
     await playSong(state.run);
   } finally { starting = false; }
 }
@@ -3764,7 +3807,7 @@ function songEnded(run, end, s) {
     songBoards.reset();
   }
   // song_play is posted by the game (setAthleteApi); the host only posts it for an older game.
-  if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
+  if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr, xrMode: run.xrMode });
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };
   const next = end === "completed" && canAdvance ? run.queue[run.position + 1] ?? nextStationSong(run) : null;
   dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
@@ -3882,7 +3925,7 @@ function backToMenu() {
       ...(awards && { awards }),
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId,
         // bfbg.50 Workout history row: the same Results summary Playlist Complete shows.
-        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? "vr" : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
+        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? xrInput(run.xrMode) : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (sameOwner) rememberOfflineRun(run);
@@ -4001,10 +4044,13 @@ const BILLING_LIVE = true;
 /** Account > Billing & Pro rows for the athlete's actual tier. @param {string | null} tier */
 function billingRows(tier, status = null) {
   const pro = isPremium(tier), admin = tier === "admin";
+  const manage = { id: "manage-billing", category: "billing", label: "Manage billing", sub: "Payment method, receipts or cancel Pro", value: "›" };
+  // Admin access is not a subscription: an admin can subscribe, and manage a live one. Unknown facts (none
+  // recorded, or the read failed) show both, so a subscribed admin is never offered only a second checkout.
+  const known = typeof status?.status === "string", live = known && !["canceled", "incomplete_expired"].includes(String(status?.status));
+  const subscribe = { id: "upgrade", category: "billing", label: admin ? "Subscribe to Pro" : "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" };
   return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? billingLine(status) ?? "Pro features unlocked" : "Free · Pro unlocks trends, every theme and more", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
-    ...(admin ? [] : [pro
-      ? { id: "manage-billing", category: "billing", label: "Manage billing", sub: "Payment method, receipts or cancel Pro", value: "›" }
-      : { id: "upgrade", category: "billing", label: "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" }])];
+    ...(admin ? (!known ? [manage, subscribe] : live ? [manage] : [subscribe]) : [pro ? manage : subscribe])];
 }
 /** bfbg.37: the real Stripe renewal or end date, or null when unknown (no invented dates).
  * @param {{status?: string | null, currentPeriodEnd?: string | null, cancelAtPeriodEnd?: boolean | null} | null} status */
@@ -4022,6 +4068,20 @@ async function readBillingStatus() {
     return status === 200 && body && typeof body === "object" ? body : null;
   } catch { return null; }
 }
+/** The Premium tip for a locked part: its message, Not now, and Upgrade to Pro (checkout; a guest signs in first).
+ * @param {any} kit @param {string} message */
+function showPremiumTip(kit, message) {
+  if (!round5Host?.active || round5Host.kit !== kit || state.mode !== "menu" || premiumTip?.isOpen()) return;
+  const centre = kit.layout?.homeCentre;
+  premiumTip = modalPopup({ kit, menu }, { name: "premium-tip", ...(centre ? { x: centre.x, y: centre.y } : {}), w: Math.min(560, centre?.w ?? 560), frontFacing: Boolean(menu.xr.active), columns: 2,
+    message: `${message}. Pro unlocks trends, every theme and more for $5 a month.`,
+    rows: [{ key: "later", label: "Not now" }, { key: "upgrade", label: "Upgrade", primary: true }],
+    onSelect: key => {
+      if (key !== "upgrade") return;
+      if (!auth.athlete?.athleteId) { say("Sign in to upgrade to Pro."); void showAccountPlace(); return; }
+      void openBilling("upgrade");
+    }, onClose: () => { premiumTip = null; } });
+}
 let billingBusy = false;
 /** Opens Stripe through the existing API only when live; otherwise says so honestly. @param {"manage-billing" | "upgrade"} action */
 async function openBilling(action) {
@@ -4032,15 +4092,41 @@ async function openBilling(action) {
   billingBusy = true;
   say("Opening billing…");
   try {
-    const { status, body } = await auth.api.request(action === "upgrade" ? "/v1/billing/checkout" : "/v1/billing/portal", { method: "POST" });
+    const { status, body } = await auth.api.request(action === "upgrade" ? "/v1/billing/checkout" : "/v1/billing/portal", { method: "POST", body: { returnPath: location.pathname } });
     if (auth.athlete?.athleteId !== id) return;
     const url = typeof body?.url === "string" && /^https:\/\/(?:[a-z0-9-]+\.)*stripe\.com\//.test(body.url) ? body.url : null;
     // Only ever leave for a real Stripe page; Pro granted outside Stripe has nothing to manage there.
     if (status === 200 && url) { location.assign(url); return; }
-    say(status === 404 && action === "manage-billing" ? "This Pro account has no paid subscription to manage." : "Couldn't open billing. Please try again.");
+    say(status === 404 && action === "manage-billing" ? "No paid subscription to manage." : "Couldn't open billing. Please try again.");
   } catch { if (auth.athlete?.athleteId === id) say("Couldn't open billing. Please try again."); }
   finally { billingBusy = false; }
 }
+
+/** Stripe sends the athlete back with ?billing=success|cancelled|portal (bfbg.1/.2). Read once, then drop it from the URL. */
+const billingReturn = (() => {
+  const params = new URLSearchParams(location.search), value = params.get("billing");
+  if (!value) return null;
+  params.delete("billing");
+  try { history.replaceState(history.state, "", location.pathname + (String(params) ? `?${params}` : "") + location.hash); } catch { /* Keep the page. */ }
+  return ["success", "cancelled", "portal"].includes(value) ? value : null;
+})();
+/** After checkout the webhook may land a moment later: success re-reads /v1/me until Pro shows; portal reads it once. */
+async function finishBillingReturn() {
+  if (!billingReturn) return;
+  await authReady;
+  const shown = async () => { for (let i = 0; i < 60 && !(round5Host?.active && state.mode === "menu" && round5Host.kit?.layout); i++) await new Promise(r => setTimeout(r, 500)); };
+  if (billingReturn === "cancelled") { await shown(); say("Checkout cancelled. Nothing was charged."); return; }
+  const id = auth.athlete?.athleteId;
+  if (!id) return;
+  const refresh = async () => { try { await auth.api.refresh(); } catch { /* The next read or onChange catches up. */ } };
+  if (billingReturn === "portal") await refresh();
+  else for (let i = 0; i < 6 && auth.athlete?.athleteId === id && !isPremium(auth.tier); i++) { if (i) await new Promise(r => setTimeout(r, 2500)); await refresh(); }
+  await shown();
+  if (auth.athlete?.athleteId !== id) return;
+  if (billingReturn === "portal") { if (vertical.route === "account") void showAccountPlace(); return; }
+  say(isPremium(auth.tier) ? "Welcome to Pro! Everything is unlocked." : "Payment received. Pro unlocks in a moment; reopen Account if it doesn't.");
+}
+void finishBillingReturn();
 
 /** Settings: one Themes entry (the four worlds are listed on the shared Themes route; a place holds at most four items), then Sign in or Sign out. */
 function settingsPlace() {
@@ -4298,7 +4384,10 @@ async function showAccountPlace() {
     progress: progressFor(lastReads),
     ...accountFrame(athlete, adult),
     // bfbg.47: icon and avatar sit in Profile beside the name and handle (moved from Settings for signed-in athletes).
-    rows: [{ id: "profile-icon", category: "profile", label: "Icon", sub: "Your picture beside your name", value: "Change ›" },
+    rows: [
+      // ftdy: change the username (handle); the server allows one change every 30 days.
+      ...(profile?.handle ? [{ id: "handle", category: "profile", label: "Username", sub: "The name friends and leaderboards see", value: handleRowValue(profile.handleChangeableAt) }] : []),
+      { id: "profile-icon", category: "profile", label: "Icon", sub: "Your picture beside your name", value: "Change ›" },
       { id: "profile-avatar", category: "profile", label: "Avatar", sub: "How you look in the lobby", value: "Change ›" },
       // bfbg.50: every finished workout, with removal.
       { id: "workout-history", category: "profile", label: "Workout history", sub: "Your past workouts and their results", value: "›" },
@@ -4790,12 +4879,29 @@ async function ageAction(action) {
   } catch (error) { setup.ageError = `Could not save your birthday (${message(error)}).`; }
   finally { setup.ageSaving = false; if (setup.ageOpen) await showAgePlace(); }
 }
-/** @param {{month:number,day:number|null,year:number}} [birthday] */
-async function showHandlePlace(birthday) {
+/** ftdy: the next allowed change, when it is still in the future. @param {string | null | undefined} at */
+function handleCooldownDate(at) {
+  const t = at ? Date.parse(at) : NaN;
+  return Number.isFinite(t) && t > Date.now() ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : null;
+}
+/** @param {string | null | undefined} at */
+function handleRowValue(at) { const next = handleCooldownDate(at); return next ? `Next change ${next}` : "Change ›"; }
+// ftdy: Account › Profile › Username reuses the signup handle screen, prefilled, returning to Account.
+async function editHandle() {
+  const id = auth.athlete?.athleteId;
+  const me = await auth.api.friends.me().catch(() => null);
+  if (!id || auth.athlete?.athleteId !== id) return;
+  if (!me?.handle) { say("Could not load your username. Please retry."); return; }
+  const next = handleCooldownDate(me.handleChangeableAt);
+  if (next) { say(`You can change your username once every 30 days. Next change: ${next}.`); return; }
+  await showHandlePlace(undefined, me.handle.split("#")[0]);
+}
+/** @param {{month:number,day:number|null,year:number}} [birthday] @param {string} [editing] the current name when changing it from Account */
+async function showHandlePlace(birthday, editing) {
   // Entering VR again replaces this page with VR setup, which comes back here when it is done.
   if (setup.handleOpen && vertical.route === "handle") return;
   const athleteId = auth.athlete?.athleteId;
-  const view = { names: handleSuggestions(), draft: "", typing: false, saving: false, error: "" };
+  const view = { names: handleSuggestions(), draft: editing ?? "", typing: false, saving: false, error: "", editing: Boolean(editing) };
   setup.ageOpen = false; setup.handleOpen = true;
   overlays?.reset();
   const current = () => setup.handleOpen && auth.athlete?.athleteId === athleteId;
@@ -4808,6 +4914,7 @@ async function showHandlePlace(birthday) {
   }
   function back() {
     if (!current() || view.saving || view.typing) return;
+    if (editing) { setup.handleOpen = false; void showAccountPlace(); return; }
     if (birthday) Object.assign(setup, birthday);
     void showAgePlace();
   }
@@ -4817,13 +4924,16 @@ async function showHandlePlace(birthday) {
     if (!/^[a-zA-Z0-9_]{3,16}$/.test(handle)) {
       view.error = "Use 3–16 letters, digits or _."; paint(); return;
     }
+    if (editing && handle === editing) { back(); return; }
     view.saving = true; view.error = ""; paint();
     try {
       const me = await auth.api.friends.update({ handle });
       if (!current()) return;
+      if (editing) { setup.handleOpen = false; say(`You're ${me.handle}`); await showAccountPlace(); return; }
       await checkRightsSetup(true, `You're ${me.handle}`);
     } catch (error) {
       view.error = error?.status === 409 || error?.code === "handle_taken" ? "Handle taken. Try another."
+        : /30 days/.test(error?.message ?? "") ? "You can change your username once every 30 days."
         : error?.status === 400 ? "Choose another handle." : "Could not save. Try again.";
     } finally { view.saving = false; paint(); }
   }
@@ -5089,9 +5199,21 @@ async function playSimilar(id) {
 function historyCatalog() {
   return [content.playlistOfTheDay, ...content.recommended, ...priorDailies(content), ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)];
 }
+/** 7ok0: everything this page already knows that can name an old history row and give it a cover:
+ * the catalog first, then bookmarks, My Music, the last workout and this device's Recent. */
+function historyKnown() {
+  const catalog = historyCatalog(), owner = musicIdentity();
+  const music = owner && myMusic.owner === owner ? myMusic.state.view : null;
+  const last = owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout.playlist : null;
+  // Bookmarked playlists Library already fetched (savedPlaylists' cache); History itself never fetches them.
+  const bookmarked = storedPlaylists?.owner === auth.athlete?.athleteId ? [...storedPlaylists.byId.values()].filter(p => typeof p === 'object' && p?.maps) : [];
+  return [...catalog, ...bookmarked, ...savedSearchSongs(), ...(music?.playlists.map(p => toMusicPlaylist(p, music.songs)) ?? []),
+    ...(music ? [songsPlaylist(music)] : []), last, ...deviceRecent(pickerStorage(), owner).map(row => row.playlist)];
+}
 /** Workout history Open: the playlist's Preview, as its album art in Search opens it. @param {string} id */
 function openHistoryPlaylist(id) {
-  const known = historyCatalog().find((p) => p?.id === id && p.maps?.length);
+  // The row may be named from a bookmark, My Music or this device's Recent: open that playlist, not a lookalike.
+  const known = historyKnown().find((p) => p?.id === id && p.source !== "loading" && p.maps?.length);
   return known ? selectPlaylist(known) : playSimilar(id);
 }
 

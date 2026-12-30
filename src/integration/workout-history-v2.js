@@ -1,13 +1,25 @@
 // @ts-check
 // Account > Profile > Workout history (bfbg.50): the host side of the shared history screen.
 // Owns the query, filters, cursor pages and DELETE; the screen owns layout and the confirmation.
+/** @typedef {{provider?: string, mapId?: string, id?: string, songName?: string, name?: string, artist?: string, seconds?: number, cover?: string | null, coverVariants?: unknown}} KnownMap */
+/** @typedef {{id?: string, name?: string, source?: string, cover?: string | null, coverVariants?: unknown, maps?: KnownMap[]}} KnownPlaylist */
 import { deleteHistory, readHistory } from './workout-history.js';
 
 const DATES = [['', 'Any time'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['365', 'Last year']];
 const MODES = [['', 'Any mode'], ['flow', 'Flow'], ['boxing', 'Boxing'], ['mixed', 'Mix']];
-const INPUTS = [['', 'Any input'], ['vr', 'VR'], ['webcam', 'Webcam'], ['mouse', 'Mouse'], ['touch', 'Touch']];
+const INPUTS = [['', 'Any input'], ['vr', 'VR'], ['ar', 'AR'], ['webcam', 'Webcam'], ['mouse', 'Mouse'], ['touch', 'Touch']];
 const GRADES = [['', 'Any grade'], ...['S', 'A+', 'A', 'B', 'C', 'D', 'E'].map(g => [g, g])];
 const FILTERS = { date: ['Date', DATES], mode: ['Mode', MODES], input: ['Input', INPUTS], grade: ['Grade', GRADES] };
+// Row facts also name inputs the filter does not offer.
+const pairs = (/** @type {string[][]} */ rows) => new Map(rows.map(([id, label]) => [id, label]));
+const MODE_LABELS = pairs(MODES.slice(1)), INPUT_LABELS = pairs([...INPUTS.slice(1), ['gamepad', 'Gamepad'], ['keyboard', 'Keyboard']]);
+/** "beatsaver:1a2b" for a menu map, as a history song and workout-result key it. @param {{provider?: string, mapId?: string, id?: string}} map */
+const songKey = map => {
+  const provider = map?.provider ?? (map?.id ? 'beatsaver' : ''), mapId = map?.mapId ?? map?.id;
+  return provider && mapId ? `${provider}:${provider === 'beatsaver' ? String(mapId).toLowerCase() : mapId}` : null;
+};
+/** A stored title, unless it is empty or a raw "provider:id" key (never shown). @param {string | null} t */
+const titled = t => (t && t.trim() && !/^[a-z]+:\S+$/.test(t) ? t : null);
 const points = n => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : null);
 /** 1450 → "24:10", 3725 → "1:02:05". @param {number|null} s */
 const clock = s => {
@@ -25,15 +37,17 @@ const windowStart = (now, days) => { const d = new Date(now); d.setHours(0, 0, 0
 /**
  * @param {{request: import('./workout-history.js').HistoryRequest, isCurrent: () => boolean, refresh: () => void,
  *   onRemoved?: () => void, openPlaylist?: (playlistId: string) => void, say?: (text: string) => void,
- *   catalogPlaylist?: (id: string) => ({name?: string, maps?: {songName?: string, seconds?: number}[]} | null | undefined),
+ *   known?: () => Iterable<KnownPlaylist | null | undefined>, coverImage?: (url: string | null, variants: unknown) => unknown,
  *   timeZone?: () => string, now?: () => number}} options
+ * `known` lists the playlists this page already has (catalog, bookmarks, recent): old rows and single-song rows
+ * come back without a title, so names, artists and covers are read from them. No lookup ever fetches.
  */
-export function createHistoryController({ request, isCurrent, refresh, onRemoved, openPlaylist, say = () => {}, catalogPlaylist = () => null,
-  timeZone = () => '', now = () => Date.now() }) {
+export function createHistoryController({ request, isCurrent, refresh, onRemoved, openPlaylist, say = () => {}, known = () => [],
+  coverImage = () => null, timeZone = () => '', now = () => Date.now() }) {
   const state = { query: '', draft: '', typing: false, filters: { date: '', mode: '', input: '', grade: '' },
     items: /** @type {import('./workout-history.js').HistoryItem[]} */ ([]), cursor: /** @type {string|null} */ (null),
     status: /** @type {'loading'|'ready'|'empty'|'unavailable'|'error'} */ ('loading'), loading: false, moreFailed: false, deleting: false };
-  let generation = 0;
+  let generation = 0, index = /** @type {ReturnType<typeof lookup> | null} */ (null);
   const show = () => { if (isCurrent()) refresh(); };
   function filterQuery() {
     const f = state.filters, days = Number(f.date);
@@ -50,6 +64,7 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
     if (token !== generation) return; // A newer search, filter or retry owns the list.
     state.loading = false;
     if (page.status === 'ready') {
+      index = null;
       const known = new Set(state.items.map(i => i.id));
       state.items = [...state.items, ...page.items.filter(i => !known.has(i.id))];
       state.cursor = page.nextCursor;
@@ -58,20 +73,47 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
     else state.moreFailed = true; // Keep the cursor: the list offers "Couldn't load more · Retry".
     show();
   }
-  /** @param {import('./workout-history.js').HistoryItem} item */
-  function row(item) {
+  /** Known playlists by id and their songs by key, built again when a page arrives (never per keystroke). */
+  function lookup() {
+    const playlists = new Map(), songs = new Map();
+    for (const p of known()) {
+      if (!p?.id || p.source === 'loading') continue;
+      if (!playlists.has(p.id)) playlists.set(p.id, p);
+      for (const m of p.maps ?? []) { const key = songKey(m); if (key && !songs.has(key)) songs.set(key, m); }
+    }
+    return { playlists, songs };
+  }
+  /** A menu image for a playlist (its own cover, else its first song's, as Search shows it) or a song. @param {KnownPlaylist | KnownMap | null | undefined} p */
+  function cover(p) {
+    if (!p) return null;
+    const first = 'maps' in p ? p.maps?.[0] : null, url = p.cover ?? first?.cover ?? null;
+    const variants = p.coverVariants ?? (p.cover ? undefined : first?.coverVariants);
+    return url || variants ? coverImage(url, variants) ?? null : null;
+  }
+  /** @param {import('./workout-history.js').HistoryItem} item @param {ReturnType<typeof lookup>} index */
+  function row(item, { playlists, songs: maps }) {
     const playlist = item.kind === 'playlist';
-    const catalog = playlist && item.playlist ? catalogPlaylist(item.playlist) : null;
-    const songs = item.songs.map((s, i) => ({ id: `${item.id}:${i}`, title: s.title ?? s.song ?? 'Song', artist: s.artist, grade: s.grade, pointsLabel: points(s.score) }));
+    const catalog = playlist && item.playlist ? playlists.get(item.playlist) : null;
+    const found = item.songs.map(s => (s.song ? maps.get(s.song.toLowerCase().startsWith('beatsaver:') ? s.song.toLowerCase() : s.song) : null) ?? null);
+    const names = item.songs.map((s, i) => titled(s.title) ?? titled(found[i]?.songName || found[i]?.name || null));
+    // Never a raw "beatsaver:1a2b": a song nothing names is an Unknown song.
+    const songs = item.songs.map((s, i) => ({ id: `${item.id}:${i}`, title: names[i] ?? 'Unknown song',
+      artist: s.artist ?? (found[i]?.artist || null), grade: s.grade, pointsLabel: points(s.score) }));
     const at = item.at ? new Date(item.at) : null, valid = at && Number.isFinite(at.getTime());
     const sameYear = valid && at.getFullYear() === new Date(now()).getFullYear();
-    const title = item.title ?? (playlist ? catalog?.name : null) ?? songs[0]?.title ?? (playlist ? 'Playlist' : 'Song');
+    // A one-song playlist run (a single song played as a workout) takes its song's name.
+    const named = names.length === 1 ? names[0] : null;
+    const title = titled(item.title) ?? (playlist ? titled(catalog?.name ?? null) ?? named ?? 'Unknown playlist' : named ?? 'Unknown song');
     const minutes = s => (typeof s === 'number' && s > 0 ? `${Math.max(1, Math.round(s / 60))} min` : null);
     // The Search/Library playlist hover: the catalog playlist's songs and lengths when known, else the run's songs.
     const hover = playlist ? { summary: [`${songs.length} ${songs.length === 1 ? 'song' : 'songs'}`, clock(item.durationSec)].filter(Boolean).join(' · '),
-      songs: catalog?.maps?.length ? catalog.maps.map((m, i) => ({ id: String(i), title: m.songName ?? 'Song', length: minutes(m.seconds) }))
+      songs: catalog?.maps?.length ? catalog.maps.map((m, i) => ({ id: String(i), title: m.songName || m.name || 'Unknown song', length: minutes(m.seconds) }))
         : songs.map(s => ({ id: s.id, title: s.title, length: null })) } : null;
     return { id: item.id, kind: playlist ? 'playlist' : 'song', title,
+      // Known covers first (they may be GPU-compressed variants); else the cover the server names for a released playlist.
+      cover: cover(playlist ? catalog ?? (songs.length === 1 ? found[0] : null) ?? found.find(m => m?.cover || m?.coverVariants) : found[0])
+        ?? (playlist && item.cover ? coverImage(item.cover, undefined) ?? null : null),
+      modeLabel: MODE_LABELS.get(item.mode ?? '') ?? null, inputLabel: INPUT_LABELS.get(item.input ?? '') ?? null,
       dateLabel: valid ? at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) }) : null,
       timeLabel: clock(item.durationSec), caloriesLabel: typeof item.calories === 'number' ? `${Math.round(item.calories)} kcal` : null,
       pointsLabel: points(item.points), grade: item.grade, accuracy: item.accuracy, feverKept: item.feverKept === true,
@@ -84,7 +126,7 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
       return [key, { label, value: options.find(([id]) => id === value)?.[1] ?? options[0][1],
         options: options.map(([id, text]) => ({ id, label: text, selected: id === value })) }];
     })),
-    rows: state.items.map(row), paging: state.status === 'ready' ? { canNext: Boolean(state.cursor), loading: state.loading, failed: state.moreFailed } : null,
+    rows: state.items.map(item => row(item, index ??= lookup())), paging: state.status === 'ready' ? { canNext: Boolean(state.cursor), loading: state.loading, failed: state.moreFailed } : null,
   });
   async function remove(id) {
     if (state.deleting || !state.items.some(i => i.id === id)) return;

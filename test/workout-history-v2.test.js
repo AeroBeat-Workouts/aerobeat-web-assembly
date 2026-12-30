@@ -19,7 +19,7 @@ const settle = async answer => {
   return { status, body };
 };
 
-function setup(reply, { now = '2026-12-28T20:00:00.000Z' } = {}) {
+function setup(reply, { now = '2026-12-28T20:00:00.000Z', known = [{ id: 'daily-2026-12-28', name: 'Daily Mix', maps: [{ id: 'fb', songName: 'Pulse', seconds: 210 }] }], coverImage = () => null } = {}) {
   const calls = [], said = [], opened = [];
   let refreshed = 0, removed = 0;
   const screen = { current: true };
@@ -27,7 +27,7 @@ function setup(reply, { now = '2026-12-28T20:00:00.000Z' } = {}) {
     request: (path, options) => { calls.push({ path, options }); return settle(reply(path, options, calls.length)); },
     isCurrent: () => screen.current, refresh: () => { refreshed++; }, say: text => said.push(text), timeZone: () => 'America/New_York',
     now: () => Date.parse(now), openPlaylist: id => opened.push(id), onRemoved: () => { removed++; },
-    catalogPlaylist: id => id === 'daily-2026-12-28' ? { name: 'Daily Mix', maps: [{ songName: 'Pulse', seconds: 210 }] } : null,
+    known: () => known, coverImage,
   });
   return { controller, calls, said, opened, screen, get refreshed() { return refreshed; }, get removed() { return removed; } };
 }
@@ -187,4 +187,83 @@ test('delete unavailable keeps the row and says so', async () => {
   assert.equal(t.removed, 0);
   assert.deepEqual(t.controller.model().rows.map(r => r.id), ['x']);
   assert.deepEqual(t.said, ['Removing workouts is not available yet.']);
+});
+
+test('kp69: the Input filter offers AR and sends input=ar', async () => {
+  const t = setup(() => ({ status: 200, body: { items: [item('a', { input: 'ar', mode: 'boxing' })], nextCursor: null } }));
+  await t.controller.load();
+  const input = t.controller.model().filters.input;
+  assert.deepEqual(input.options.map(o => [o.id, o.label]), [['', 'Any input'], ['vr', 'VR'], ['ar', 'AR'], ['webcam', 'Webcam'], ['mouse', 'Mouse'], ['touch', 'Touch']]);
+  t.controller.actions.selectFilter('input', 'ar');
+  await tick();
+  assert.equal(query(t.calls.at(-1).path).input, 'ar');
+  assert.equal(t.controller.model().filters.input.value, 'AR');
+  const [row] = t.controller.model().rows;
+  assert.deepEqual([row.modeLabel, row.inputLabel], ['Boxing', 'AR'], 'the row names its mode and input');
+});
+
+test('7ok0: old rows take names and covers from what the page knows, never a raw song key', async () => {
+  const covers = [];
+  const known = [
+    { id: 'loading', name: 'Loading…', source: 'loading', maps: [{ id: '', songName: 'Loading…' }] },
+    { id: 'archived-1', name: 'Old Daily', cover: 'https://img/old.png', maps: [{ id: '1A2B', songName: 'First', artist: 'Band', cover: 'https://img/first.png' }, { id: 'cc', songName: 'Second' }] },
+    { id: 'beatsaver:dd', name: 'Saved Song', maps: [{ provider: 'beatsaver', mapId: 'dd', songName: 'Saved Song', artist: 'Solo', coverVariants: { png: 'https://img/dd.png', ktx256: 'k' } }] },
+  ];
+  const old = { title: null, mode: null, input: null, grade: null, accuracy: null, feverKept: null, points: null, durationSec: null, calories: null };
+  const t = setup(() => ({ status: 200, body: { items: [
+    item('p1', { ...old, playlist: 'archived-1', songs: [{ song: 'beatsaver:1a2b', score: 10 }, { song: 'beatsaver:cc', score: 20 }] }),
+    item('s1', { ...old, kind: 'song', playlist: null, songs: [{ song: 'beatsaver:dd', score: 5 }] }),
+    item('s2', { ...old, kind: 'song', playlist: null, songs: [{ song: 'beatsaver:ee', score: 5 }] }),
+    item('p2', { ...old, playlist: 'gone-1', songs: [{ song: 'beatsaver:ff' }, { song: 'upload:zz' }] }),
+    item('p3', { ...old, playlist: 'single-1', songs: [{ song: 'beatsaver:dd' }] }),
+    item('p4', { ...old, title: 'beatsaver:ab12', playlist: 'gone-2', songs: [{ song: 'beatsaver:ab12', title: '' }] }),
+  ], nextCursor: null } }), { known, coverImage: (url, variants) => { covers.push([url, variants]); return { url, variants }; } });
+  await t.controller.load();
+  const [p1, s1, s2, p2, p3, p4] = t.controller.model().rows;
+  assert.equal(p1.title, 'Old Daily');
+  assert.deepEqual(p1.songs.map(s => [s.title, s.artist]), [['First', 'Band'], ['Second', null]], 'song key case does not matter');
+  assert.deepEqual(p1.cover, { url: 'https://img/old.png', variants: undefined }, 'playlist cover');
+  assert.deepEqual(p1.hover.songs.map(s => s.title), ['First', 'Second']);
+  assert.equal(s1.title, 'Saved Song');
+  assert.deepEqual(s1.cover, { url: null, variants: known[2].maps[0].coverVariants }, 'a bookmarked song lends its cover variants');
+  assert.equal(s2.title, 'Unknown song'); assert.equal(s2.cover, null);
+  assert.equal(p2.title, 'Unknown playlist');
+  assert.deepEqual(p2.songs.map(s => s.title), ['Unknown song', 'Unknown song']);
+  assert.equal(p3.title, 'Saved Song', 'a one-song playlist run takes its song name');
+  assert.deepEqual([p4.title, p4.songs[0].title], ['Unknown playlist', 'Unknown song'], 'a stored raw key or empty title is not a name');
+  for (const row of [p1, s1, s2, p2, p3, p4]) {
+    assert.ok(!/^[a-z]+:/.test(row.title), `${row.id}: no raw key title`);
+    for (const s of row.songs) assert.ok(!/^[a-z]+:/.test(s.title), `${row.id}: no raw key song`);
+    assert.deepEqual([row.modeLabel, row.inputLabel, row.timeLabel, row.caloriesLabel], [null, null, null, null], 'unknown facts stay out');
+  }
+  assert.ok(covers.every(([url, variants]) => url || variants), 'no cover lookup without art');
+});
+
+test('7ok0: a playlist the page does not know shows the cover the server names; a known cover wins', async () => {
+  const known = [{ id: 'mine', name: 'Mine', cover: 'https://img/local.png', maps: [] }];
+  const old = { mode: null, input: null, grade: null, accuracy: null, feverKept: null, points: null, durationSec: null, calories: null };
+  const t = setup(() => ({ status: 200, body: { items: [
+    item('p1', { ...old, title: 'Old Daily', cover: 'https://img/server.png', playlist: 'daily-old', songs: [] }),
+    item('p2', { ...old, title: 'Mine', cover: 'https://img/server2.png', playlist: 'mine', songs: [] }),
+    item('p3', { ...old, title: 'Removed', cover: null, playlist: 'gone', songs: [] }),
+    item('s1', { ...old, kind: 'song', title: 'Song', cover: 'https://img/server3.png', playlist: null, songs: [{ song: 'beatsaver:aa' }] }),
+  ], nextCursor: null } }), { known, coverImage: (url, variants) => ({ url, variants }) });
+  await t.controller.load();
+  const [p1, p2, p3, s1] = t.controller.model().rows;
+  assert.deepEqual(p1.cover, { url: 'https://img/server.png', variants: undefined });
+  assert.deepEqual(p2.cover, { url: 'https://img/local.png', variants: undefined }, 'known cover first');
+  assert.equal(p3.cover, null, 'a removed playlist has no cover');
+  assert.equal(s1.cover, null, 'song rows take covers only from known songs');
+});
+
+test('7ok0: the known list is read once per page, not on each keystroke', async () => {
+  let reads = 0;
+  const c = createHistoryController({ request: () => Promise.resolve({ status: 200, body: { items: [item('a')], nextCursor: null } }), isCurrent: () => true, refresh: () => {},
+    known: () => { reads++; return []; } });
+  await c.load(); c.model();
+  const after = reads;
+  for (const ch of 'pulse') { c.actions.type(ch, true); c.model(); }
+  assert.equal(reads, after, 'typing reuses the index');
+  c.actions.retry(); await tick(); c.model();
+  assert.equal(reads, after + 1, 'a new page reads it again');
 });

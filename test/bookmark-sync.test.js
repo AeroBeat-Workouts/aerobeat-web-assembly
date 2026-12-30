@@ -65,7 +65,11 @@ for (const [name, answer, logged] of [
     assert.equal(h.store.getItem(bookmarkSyncedKey('alice')), null);
     assert.equal(h.logs.length, logged ? 1 : 0);
     if (logged) assert.match(h.logs[0], /up to 500 bookmarks/);
-    assert.equal(await h.sync.load('alice'), false, 'tried again');
+    // Account rechecks load again while still signed in: no second upload (1qjn: 13 POSTs after one sign-in).
+    for (let i = 0; i < 5; i++) assert.equal(await h.sync.load('alice'), false);
+    assert.equal(h.calls.length, 1, 'one upload per sign-in');
+    h.sync.signedOut();
+    assert.equal(await h.sync.load('alice'), false, 'tried again after the next sign-in');
     assert.equal(h.calls.length, 2);
     assert.equal(h.calls[1][0], '/v1/me/bookmarks/merge');
   });

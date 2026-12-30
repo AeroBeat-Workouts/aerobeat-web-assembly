@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { workoutGrade } from '@aerobeat/web-ui/screens';
 import { completedWorkout } from '../src/integration/workout-result.js';
 import { deleteHistory, historyPath, readHistory, runSummary } from '../src/integration/workout-history.js';
+import { xrInput } from '../src/athlete-adaptive.js';
 
 import { AeroApiError } from '@aerobeat/web-api';
 
@@ -38,7 +39,7 @@ test('readHistory pages with the cursor and keeps unknown fields null', async ()
   const first = await readHistory(request, { mode: 'boxing', q: 'pulse' });
   assert.equal(first.status, 'ready');
   assert.equal(first.nextCursor, 'c1');
-  assert.deepEqual(first.items[0], { id: 'run-1', kind: 'playlist', at: '2026-12-28T10:00:00.000Z', playlist: null, title: 'Daily', mode: null, input: null,
+  assert.deepEqual(first.items[0], { id: 'run-1', kind: 'playlist', at: '2026-12-28T10:00:00.000Z', playlist: null, title: 'Daily', cover: null, mode: null, input: null,
     grade: 'A', accuracy: null, feverKept: null, points: 10, durationSec: null, calories: null,
     songs: [{ song: 'beatsaver:fb', title: 'Pulse', artist: null, score: 10, grade: null, accuracy: null, hits: null, misses: null }] });
   assert.deepEqual(query(calls[0].path), { mode: 'boxing', q: 'pulse', limit: '20' });
@@ -110,6 +111,11 @@ test('runSummary sends the Results numbers and leaves unknowns out', () => {
   for (const key of ['mode', 'input', 'feverKept', 'calories']) assert.equal(key in bare, false, key);
   assert.equal(runSummary({ ...workout, score: NaN, accuracy: Infinity, name: '' }).points, undefined);
   assert.equal(runSummary(null), null);
+});
+
+test('kp69: runSummary sends input ar and an AR session records ar', () => {
+  assert.equal(runSummary(completedWorkout(run, workoutGrade), { input: xrInput('ar') }).input, 'ar');
+  assert.deepEqual([xrInput('ar'), xrInput('vr'), xrInput(null), xrInput(undefined)], ['ar', 'vr', 'vr', 'vr']);
 });
 
 test('runSummary keeps at most 64 songs', () => {

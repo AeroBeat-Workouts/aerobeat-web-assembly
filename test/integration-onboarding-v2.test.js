@@ -416,3 +416,14 @@ test('MediaPipe download has no framing or Next; capture follows automatically',
 test('all owned public parts dispose once, stale callbacks inert and foreign parts survive',()=>{
   for(const route of ONBOARDING_V2_ROUTES){const f=fixture(route);try{const callbacks=[...f.items].filter(p=>p.onSelect).map(p=>()=>p.onSelect(p,'click'));const foreign=f.kit.add({name:'foreign',x:0,y:0,w:1,h:1});f.screen.remove();callbacks.forEach(fn=>fn());f.screen.update(f.view);f.screen.remove();assert.deepEqual(f.calls,[]);assert.deepEqual([...f.items],[foreign]);assert.equal(new Set(f.removed).size,f.removed.length);}finally{f.cleanup();}}
 });
+test('Account username change reuses the handle screen: no signup steps, Save, edit subtitle (ftdy)',()=>{
+  const h=fixture('handle',{draft:'Sky_7',editing:true,accountCreation:true});
+  try{
+    assert.equal(h.find('ob-tracker'),undefined,'no account-creation step tracker');
+    assert.match(text(h,'handle-confirm'),/Save/);assert.doesNotMatch(text(h,'handle-confirm'),/Confirm/);
+    assert.match(text(h),/type a new one/);assert.match(text(h,'handle-field'),/Sky_7/);
+    h.press('suggest-0');h.press('back');h.press('handle-confirm');assert.deepEqual(h.calls,[['pick',h.view.names[0]],['back'],['save']]);
+  }finally{h.cleanup();}
+  const s=fixture('handle',{accountCreation:true});
+  try{assert.ok(s.find('ob-tracker'));assert.match(text(s,'handle-confirm'),/Confirm/);assert.match(text(s),/set your own/);}finally{s.cleanup();}
+});

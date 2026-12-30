@@ -264,7 +264,7 @@ test("a never-hit late join posts nothing; a hit join posts the floored first-hi
   // The element cannot be imported without its built packages: run its own method body.
   const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const start = source.indexOf("  finishLivePartialSong(reason) {"), end = source.indexOf("\n  /**", start);
-  const finishLivePartialSong = new Function("livePartialJoinMs", "songActivity", `return ({ ${source.slice(start, end)} }).finishLivePartialSong;`)(livePartialJoinMs, () => ({}));
+  const finishLivePartialSong = new Function("livePartialJoinMs", "songActivity", "activityXrInput", `return ({ ${source.slice(start, end)} }).finishLivePartialSong;`)(livePartialJoinMs, () => ({}), mode => mode === "ar" ? "ar" : "vr");
   const radio = { song: "beatsaver:a", stationId: "s", slot: 0, stationDate: "2026-12-25" };
   const run = (live) => {
     const posts = [];

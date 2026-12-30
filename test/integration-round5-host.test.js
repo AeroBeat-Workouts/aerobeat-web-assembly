@@ -408,7 +408,7 @@ function fixture({storage, search = ''} = {}) {
     getAudioMixSnapshot: () => ({ ...mix }), setAudioMixSnapshot(value) { Object.assign(mix, value); calls.push(['mix', value]); },
     state: { mode: 'menu', beatEffects: true, athleteTier: 'paid', prefs: { regionOptOut: false }, premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, contentError: '', covers: new Map(),
     camera: { session: null, video: { readyState: 0 }, busy: false, status: '', setVisible(on) { calls.push(['camera-visible', on]); } },
-    friendsCtl: null, kitHost: null, overlays: { reset() {} },
+    friendsCtl: null, kitHost: null, overlays: { reset() {} }, premiumTip: null,
     window: { open(...args) { calls.push(['popup', ...args]); } }, stopMenuCamera() { calls.push(['camera-stop']); },
     auth: { athlete: null, async signIn() { calls.push(['sign-in']); }, api: { async request(path, options) {
       if (path === '/v1/me/leaderboard' && !options?.method) {
@@ -2234,7 +2234,8 @@ test('real async Account snapshots and every patch receive current metadata; nat
   c.auth.athlete = { athleteId: 'source-athlete', ageRequired: false, friends: { handle: 'ActualAthlete#1234', ageBand: 'adult' } };
   c.auth.api = { friends: { async me() { return { handle: 'ActualAthlete#1234', code: 'SYNTHETIC', ageBand: 'adult' }; } } };
   const account = source.slice(source.indexOf('async function showAccountPlace()'), source.indexOf('function saveAccountJson('));
-  vm.runInContext(`${account}\nthis.accountProbe = {showAccountPlace,updateAccountDataView};`, c);
+  const handleRow = ['handleCooldownDate', 'handleRowValue'].map(n => source.slice(source.indexOf(`function ${n}(`), source.indexOf('\n}\n', source.indexOf(`function ${n}(`)) + 3)).join('\n');
+  vm.runInContext(`${handleRow}\n${account}\nthis.accountProbe = {showAccountPlace,updateAccountDataView};`, c);
   c.vertical.error = 'Unrelated playlist error';
   const pending = c.accountProbe.showAccountPlace();
   assert.equal(f.calls.findLast(v => v[0] === 'account-v2-render')[1].saving, true);

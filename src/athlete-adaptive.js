@@ -387,6 +387,9 @@ export function recordAdaptiveSong(store, plan, finished, nowMs, reason) {
   });
 }
 
+/** kp69: the activity input an XR run records: "ar" in an AR session, else "vr". @param {unknown} xrMode */
+export const xrInput = (xrMode) => (xrMode === "ar" ? "ar" : "vr");
+
 /** Boxing punch families the judge can register as hits (guards and knee strikes are not punches). */
 const PUNCH_TYPE = /^(straight|hook|uppercut)_(left|right)$/u;
 
@@ -397,7 +400,7 @@ const PUNCH_TYPE = /^(straight|hook|uppercut)_(left|right)$/u;
  * browser locale (web-api `browserRegion()`), omitted when unknown.
  * @param {{
  *   result: ReturnType<typeof recordAdaptiveSong>, sections: readonly {stars: number, notes: number, s: number}[],
- *   song: string | null, completed: boolean, mode: "flow" | "boxing", input: "xr" | "camera",
+ *   song: string | null, completed: boolean, mode: "flow" | "boxing", input: "xr" | "camera", xrMode?: string | null,
  *   score: {points: number, combo: number}, judgements: readonly {shadow?: boolean, result?: string, eventId: string}[],
  *   eventTypes: ReadonlyMap<string, string>, region?: string, caloriesEstimate?: number
  * }} o
@@ -409,7 +412,7 @@ export function songPlayEvent(o) {
   return Object.freeze({
     kind: "song_play", difficulty: r.difficulty ?? { mode: "automatic" }, ...(o.song ? { song: o.song } : {}), durationSec: Math.round(r.songSeconds), completed: o.completed,
     ...(o.caloriesEstimate === undefined ? {} : { calories: o.caloriesEstimate }),
-    mode: o.mode, input: o.input === "xr" ? "vr" : "webcam",
+    mode: o.mode, input: o.input === "xr" ? xrInput(o.xrMode) : "webcam",
     score: { points: o.score.points, accuracy: Math.round(r.accuracy * 10) / 10, combo: o.score.combo },
     ratingKey: r.ratingKey, sections: o.sections.slice(0, 64).map((x) => ({ stars: x.stars, notes: x.notes, s: Math.round(x.s * 1000) / 1000 })),
     accuracy: Math.round(r.accuracy * 10) / 10, avgStars: Math.round(r.avgStars * 100) / 100,

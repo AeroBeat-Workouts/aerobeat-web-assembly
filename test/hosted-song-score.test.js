@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { workoutGrade } from '@aerobeat/web-ui/screens';
 import { completedWorkout, hostedSongStats, songAwards } from '../src/integration/workout-result.js';
 import { appliedScoreModifiers, hostedSongScore } from '../src/integration/hosted-song-score.js';
-import { songPlayEvent } from '../src/athlete-adaptive.js';
+import { songPlayEvent, xrInput } from '../src/athlete-adaptive.js';
 import { songActivity } from '../src/activity-calories.js';
 import { activeWorkoutHand } from '../src/workout-modifiers.js';
 
@@ -63,11 +63,11 @@ const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8')
 const methods = source.slice(source.indexOf('  finishAdaptiveSong(reason) {'), source.indexOf('  /** Host playlist option for the next Play'));
 const end = source.slice(source.indexOf('  endHostedPlay(reason ='), source.indexOf('  /** The PlayCanvas module'));
 const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, {
-  hostedSongScore, appliedScoreModifiers, activeWorkoutHand, crypto, songPlayEvent, console, CustomEvent,
+  hostedSongScore, appliedScoreModifiers, activeWorkoutHand, crypto, songPlayEvent, activityXrInput: xrInput, console, CustomEvent,
   libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hostedSongStats, songAwards, workoutGrade,
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions, run, reason = 'completed' } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions, run, reason = 'completed', xrMode } = {}) {
   const posts = [], game = new Native();
   game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout', ...standalone, ...run } : null);
   Object.assign(game, {
@@ -77,7 +77,7 @@ function finish({ metadata = packages, signedIn = true, eligible = true, adaptiv
       getSnapshot: () => ({ resolvedEvents: [], lineage: { sourceId: '570' } }), getMusicalVariants: () => ({ kneePlans }),
     } },
     activeSessionSetup: { kneeStrikesEnabled: Boolean(kneePlans) },
-    activeMemorySongFamily: { bundle: { packages: metadata } }, sessionInputKind: 'xr', hostedVr: {},
+    activeMemorySongFamily: { bundle: { packages: metadata } }, sessionInputKind: 'xr', sessionXrMode: xrMode, hostedVr: {},
     adaptiveRun: adaptive ? { plan: {}, finish: () => ({ counted: true }) } : null, songLeaderboard: game.nextSongLeaderboard,
     athleteApi: signedIn ? { postPlay: async event => posts.push(event) } : null,
   });
@@ -136,6 +136,14 @@ test('one authenticated completed song, one pending post, unique per play, no mi
   assert.equal(fixed.posts.length, 1);
   assert.equal(fixed.posts[0].score.points, 150);
   assert.equal(fixed.posts[0].mode, undefined);
+});
+
+test('kp69: a song played in an AR session posts input ar; VR and unknown post vr', async () => {
+  for (const [xrMode, input] of [['ar', 'ar'], ['vr', 'vr'], [undefined, 'vr']]) {
+    const { posts, game } = finish({ xrMode });
+    await game.songPost.pending;
+    assert.equal(posts[0].input, input, String(xrMode));
+  }
 });
 
 test('standalone workouts post one playlist-of-one completion with a bare leaderboard ID', () => {
