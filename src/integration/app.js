@@ -4083,7 +4083,8 @@ async function openBilling(action) {
  * restoring the query the page had when it left for Stripe (t21x). */
 const billingReturn = (() => {
   const params = new URLSearchParams(location.search), value = params.get("billing");
-  if (!value) return null;
+  // Back from Stripe without a result (the browser's Back): drop the kept query, so a later return cannot restore it.
+  if (!value) { try { sessionStorage.removeItem(BILLING_QUERY_KEY); } catch { /* Nothing kept. */ } return null; }
   params.delete("billing");
   let left = null;
   try { left = sessionStorage.getItem(BILLING_QUERY_KEY); sessionStorage.removeItem(BILLING_QUERY_KEY); } catch { /* Nothing kept. */ }
