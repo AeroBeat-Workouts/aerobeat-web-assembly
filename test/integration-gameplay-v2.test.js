@@ -568,7 +568,7 @@ test('Playing public HUD keeps shared score plane, host zero/combo and native si
     const p = f.find('hud-score'), ray = f.kit.ctx.rayAt(p.x, p.y);
     assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10);
     assert.equal(p.panel, f.find('hud-panel')); assert.equal(p.depth, p.panel.depth);
-    assert.equal(p.kind, 'plate'); assert.equal(p.hudPlate, true);
+    assert.equal(p.kind, 'plate'); assert.equal(p.reuseTexture, true);
     assert.equal(p.order, undefined, 'score uses the kit’s panel-relative plate ordering');
     assert.deepEqual(f.draw('hud-score').painted, ['SCORE', '0', 'Combo', '0', 'Multiplier', '1x']);
     assert.ok(!f.draw().painted.includes('Turn left')); assert.equal(f.find('hud-panel').fade, .55); assert.equal(f.find('hud-pause').fade, .6);
@@ -617,7 +617,7 @@ test('feedback remains an unselectable unplated public word with actual host ton
     const f = fixture(renderPlayingV2, { feedback: { label, ageSec: 0 } }, {}, { eager: true });
     try {
       const p = f.find('hud-feedback'), out = f.draw(p.name);
-      assert.equal(p.kind, 'plate'); assert.equal(p.noMat, true); assert.equal(p.hudPlate, true); assert.equal(p.order, 21);
+      assert.equal(p.kind, 'plate'); assert.equal(p.noMat, true); assert.equal(p.reuseTexture, true); assert.equal(p.order, 21);
       assert.equal(p.onSelect, undefined); assert.equal(p.target, undefined); assert.equal(p.hidden, false); assert.equal(p.fade, 1);
       assert.equal(out.fills.length, 0); assert.ok(out.texts.some(t => t.text === label && t.ink === ink && /^800 84px /.test(t.font)));
       assert.ok(out.outlines.some(t => t.text === label && t.ink === palette.panelFill && t.width >= 12)); assert.deepEqual(f.calls, []);

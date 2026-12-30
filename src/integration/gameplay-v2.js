@@ -44,7 +44,7 @@ function present(factory, kit, initial, actions, model, intents, playing = false
   const shared = factory({ kit, menu: kit.menu }, { model: snapshot(), actions: intents(getView, actions) });
   const syncHudLock = () => {
     if (!playing) return;
-    // Keep every left HUD/scroll part screen-stable regardless of hudPlate.
+    // Keep every left HUD/scroll part screen-stable regardless of reuseTexture.
     // Intentional world-anchored feedback retains its separate native policy.
     const parts = shared.parts.filter(part => part.name !== 'hud-feedback' && part.name !== 'hud-feedback-right');
     if (lockedXr === view.xr && parts.length === lockedParts.length && parts.every((part, i) => part === lockedParts[i])) return;
