@@ -1381,7 +1381,8 @@ async function beginCalibrationSetup() {
   } catch (error) {
     if (owner === calibrationUi.generation) {
       game.setWebcamCalibrationCaptureEnabled(false);
-      calibrationUi.error = message(error); calibrationUi.native = null;
+      calibrationUi.error = input === "webcam" ? trackingFailureReason(error?.name) : message(error);
+      calibrationUi.native = null;
     }
   } finally {
     if (owner === calibrationUi.generation) {

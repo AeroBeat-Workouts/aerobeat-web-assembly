@@ -356,6 +356,13 @@ for (const [name, reason] of [['NotAllowedError', 'Camera is blocked'], ['NotFou
 }
 
 for (const [name, reason] of [['NotFoundError', 'Camera unavailable'], ['NotAllowedError', 'Camera is blocked']]) {
+  test(`Webcam reentry with a ready model classifies ${name} during camera reacquisition`, async () => {
+    const h = host();
+    h.game.tracking.state = 'ready';
+    h.game.requestBodyCalibration = async () => { throw new DOMException('internal device details', name); };
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.equal(h.run('webcamView().error'), reason);
+  });
   test(`Webcam reentry classifies ${name} before the preparation rejection settles`, async () => {
     const h = host();
     const early = [];
