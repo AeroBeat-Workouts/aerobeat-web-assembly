@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 30, 12:39 PM ET — P3 staged QA passed; #2551 still installed.** a1c9 reported 199/199 on the unchanged package: history 53, guest 41, billing 53, username 52. No checkout or Stripe calls. No jobs or workers were outstanding at Pico’s restart. First recovery heap reading 2,334 MB at 12:37 PM ET. bb75 confirmed GO if the 12:43 PM ET reading is below 3,800 MB. 81cf must notify 4a82, hold Chip slot 1, verify all 355 checksums again immediately before installing and confirm the served files. Then notify 4a82 and have a1c9 check installed Latest.
+
+Next: restack #2520 on verified P3, repeat staged QA, notify 4a82 before and after installation, and have 4e22 test installed calibration. The earlier #2515 window expired unused. After #2520, explicitly renew slot 2 for 4e22’s read-only kit use (Moto idea 2 then 1, test only). Slot 1 continues with #2607 proof, then #2605 test build. Use internal Chip disk only with 8 GiB free.
+
 **December 30, 11:53 AM ET — P3 staged, not installed.** Run33 cleared at 11:44 AM ET. Internal Chip `p3dec30/retained` passed 193/193 focused tests with no skips. All 355 checksums passed on Chip and again after transfer to Pico. Entry `integration-xHL_NF1p.js` SHA256 `1566e6acd30b1bc6d78dd9357616f6d87740ee533afa1bc864e4d129332fcaa0`. Deployment preflight passed. Await a1c9 staged recheck, then notify 4a82, reverify checksums and install. Scratch is now `p3dec30/game`. The calibration merge preview `89e646d93` is clean; confirm actual Latest before restacking.
 
 After bb75 and 9d8e clearance, 81cf removed idle generated packages from `cgfinal29`, `histbill29`, `hitch30` and their used test scratch, transfer patches and hitch npm cache. Free space rose from 8,894,872 to 9,440,540 KiB during cleanup with concurrent use. No retained `1402abd90` found in this kit. Recheck capacity before #2515. Preserve `cg30`, `split30`, `warm30`, `p3dec30` and `aerobeat-66iaw`.
