@@ -1738,8 +1738,9 @@ function playlistSaved(playlist) {
 }
 /** Bookmarked Search songs for this athlete, as the same one-song playlists Search opens. */
 function savedSearchSongs() {
-  const owner = auth.athlete?.athleteId, storage = pickerStorage(), songs = [];
+  const owner = auth.athlete?.athleteId, storage = pickerStorage(), songs = [], uncovered = [];
   if (!owner || !storage) return songs;
+  bookmarkCovers ??= new Map();
   try {
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
@@ -1749,10 +1750,31 @@ function savedSearchSongs() {
       if (who !== owner || !/^beatsaver:[0-9a-f]+$/.test(id)) continue;
       const map = JSON.parse(storage.getItem(key) ?? 'null');
       // A song bookmarked from Recent or a playlist may have no version: Preview reads it from BeatSaver (8ok2).
-      if (map?.provider === 'beatsaver' && typeof map.mapId === 'string' && (map.versionHash == null || typeof map.versionHash === 'string')) songs.push(searchSongPlaylist({ id: map.mapId, ...map }));
+      if (map?.provider === 'beatsaver' && typeof map.mapId === 'string' && (map.versionHash == null || typeof map.versionHash === 'string')) {
+        // 8yh0: a song bookmarked before its BeatSaver details arrived has no cover; show the one looked up on this page.
+        const lookup = !map.cover && !map.coverVariants ? map.mapId.toLowerCase() : null, cover = lookup && bookmarkCovers.get(lookup);
+        if (lookup && !bookmarkCovers.has(lookup)) uncovered.push(lookup);
+        songs.push(searchSongPlaylist({ id: map.mapId, ...map, ...(typeof cover === 'string' && cover !== 'loading' && { cover }) }));
+      }
     }
   } catch { /* A damaged entry is skipped, never shown. */ }
+  if (uncovered.length) lookUpBookmarkCovers(uncovered);
   return songs;
+}
+/** BeatSaver cover URLs for bookmarked songs saved without one (8yh0), by lowercase map id:
+ * the URL, null when none was found, or 'loading'. Looked up once per page. @type {Map<string, string|null>|undefined} */
+var bookmarkCovers;
+function lookUpBookmarkCovers(ids) {
+  for (const id of ids) bookmarkCovers.set(id, 'loading');
+  void beatsaverDetails([{ songs: ids.map(mapId => ({ provider: 'beatsaver', mapId })) }], fetch).then(details => {
+    let found = false;
+    for (const id of ids) {
+      const cover = details.get(id)?.cover;
+      bookmarkCovers.set(id, typeof cover === 'string' ? cover : null);
+      found ||= typeof cover === 'string';
+    }
+    if (found && state.mode === 'menu' && ['library', 'search', 'preview'].includes(vertical.route)) refreshRound5();
+  });
 }
 /** Bookmarked API playlists the loaded catalog no longer lists (8ok2), fetched once per athlete.
  * byId: the playlist, null when the API no longer offers it, 'loading', or 'failed' (retried on the next Library visit).

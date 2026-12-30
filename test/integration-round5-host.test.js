@@ -2973,6 +2973,29 @@ test('8ok2: a song bookmark without a version hash appears in Library and toggle
   assert.equal(JSON.parse(values.get(key)).versionHash, undefined);
 });
 
+test('8yh0: a song bookmarked without a cover shows its BeatSaver cover in Library, looked up once', async () => {
+  const key = `aerobeat.bookmark.v1:${JSON.stringify(['one', 'beatsaver:8d90'])}`;
+  const covered = `aerobeat.bookmark.v1:${JSON.stringify(['one', 'beatsaver:b7aa'])}`;
+  const values = new Map([[key, JSON.stringify({ id: '8d90', provider: 'beatsaver', mapId: '8d90', songName: 'Freesia' })],
+    [covered, JSON.stringify({ id: 'b7aa', provider: 'beatsaver', mapId: 'b7aa', songName: 'Kept', cover: 'https://cdn.example/kept.jpg' })]]);
+  const storage = { get length() { return values.size; }, key: i => [...values.keys()][i] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const { context: c } = fixture();
+  c.pickerStorage = () => storage;
+  c.auth.athlete = { athleteId: 'one' };
+  c.musicIdentity = () => null; c.myMusic = { owner: null };
+  const looked = [];
+  c.beatsaverDetails = async lists => { looked.push(...lists[0].songs.map(s => s.mapId));
+    return new Map([['8d90', { id: '8d90', cover: 'https://cdn.example/8d90.jpg' }]]); };
+  const covers = () => Object.fromEntries(c.libraryView('library').libraryFeeds.bookmarks.map(p => [p.maps[0].mapId, p.cover]));
+  assert.deepEqual(covers(), { '8d90': null, b7aa: 'https://cdn.example/kept.jpg' });
+  await new Promise(setImmediate);
+  assert.deepEqual(covers(), { '8d90': 'https://cdn.example/8d90.jpg', b7aa: 'https://cdn.example/kept.jpg' });
+  assert.equal(c.libraryView('library').libraryFeeds.bookmarks.find(p => p.maps[0].mapId === '8d90').maps[0].cover, 'https://cdn.example/8d90.jpg');
+  assert.deepEqual(looked, ['8d90'], 'only the song without a cover is looked up, and only once');
+  assert.equal(JSON.parse(values.get(key)).cover, undefined, 'the stored bookmark is not rewritten');
+});
+
 test('wlds: a Preview song bookmark stores the lowercase map id in both id and mapId', () => {
   const at = source.indexOf('setSongSaved: (id, saved) => {'), body = source.slice(at, source.indexOf('\n          },', at));
   const songBookmarkValue = song => JSON.stringify({ id: song.id, mapId: song.mapId, provider: song.provider });
