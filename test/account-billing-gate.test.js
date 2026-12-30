@@ -75,18 +75,24 @@ test('the locked-part tip offers Upgrade to Pro through openBilling; a guest sig
 test('Stripe returns to this page: returnPath is the page path, ?billing= is read once and removed', () => {
   const open = app.slice(app.indexOf('async function openBilling'), app.indexOf('\n}', app.indexOf('async function openBilling')));
   assert.match(open, /body: \{ returnPath: location\.pathname \}/);
+  assert.match(open, /sessionStorage\.setItem\(BILLING_QUERY_KEY, location\.search\)[^\n]*location\.assign\(url\)/, 't21x: the query is kept before leaving');
   const ret = app.slice(app.indexOf('const billingReturn = '), app.indexOf('})();', app.indexOf('const billingReturn = ')) + 5);
-  const run = (search) => {
-    const calls = [];
+  const run = (search, kept = null) => {
+    const calls = [], store = new Map(kept === null ? [] : [['aerobeat.billing.query.v1', kept]]);
     const location = { search, pathname: '/review/latest-game/integration.html', hash: '' };
     const history = { state: null, replaceState: (_s, _t, url) => calls.push(url) };
-    return { value: new Function('location', 'history', `${ret}; return billingReturn;`)(location, history), calls };
+    const sessionStorage = { getItem: k => store.get(k) ?? null, removeItem: k => store.delete(k) };
+    const value = new Function('location', 'history', 'sessionStorage', 'BILLING_QUERY_KEY', `${ret}; return billingReturn;`)(location, history, sessionStorage, 'aerobeat.billing.query.v1');
+    return kept === null ? { value, calls } : { value, calls, left: store.size };
   };
   assert.deepEqual(run('?billing=success'), { value: 'success', calls: ['/review/latest-game/integration.html'] });
   assert.deepEqual(run('?dev=1&billing=cancelled'), { value: 'cancelled', calls: ['/review/latest-game/integration.html?dev=1'] });
   assert.deepEqual(run('?billing=portal'), { value: 'portal', calls: ['/review/latest-game/integration.html'] });
   assert.deepEqual(run('?billing=<x>'), { value: null, calls: ['/review/latest-game/integration.html'] }, 'unknown values are dropped silently');
   assert.deepEqual(run('?dev=1'), { value: null, calls: [] });
+  // t21x: the query the page had when it left for Stripe comes back (once), without overriding the return's own.
+  assert.deepEqual(run('?billing=portal', '?dev=1&build=abc'), { value: 'portal', calls: ['/review/latest-game/integration.html?dev=1&build=abc'], left: 0 });
+  assert.deepEqual(run('?billing=success&dev=0', '?dev=1&billing=x'), { value: 'success', calls: ['/review/latest-game/integration.html?dev=0'], left: 0 });
   const finish = fn('finishBillingReturn');
   assert.match(finish, /auth\.athlete\?\.athleteId !== id/, 'an account switch during the wait says nothing');
   assert.match(finish, /Checkout cancelled\. Nothing was charged\./);

@@ -2920,7 +2920,9 @@ function showRound5(route, supplied = null, actions = null) {
             if (!map) return;
             if (!auth.athlete) { void showAccountPlace(); return; }
             const key = songBookmarkKey(map);
-            if (key) toggleBookmark(key, saved, songBookmarkValue({ ...map, provider: 'beatsaver', mapId: map.mapId.toLowerCase() }));
+            // wlds: the stored song uses the lowercase map id everywhere, as a Search bookmark does.
+            const mapId = map.mapId.toLowerCase();
+            if (key) toggleBookmark(key, saved, songBookmarkValue({ ...map, provider: 'beatsaver', mapId, ...(typeof map.id === 'string' && map.id.toLowerCase() === mapId ? { id: mapId } : {}) }));
           },
           onBoardAudience(tab) {
             if (!current() || vertical.boardAudience === tab) return;
@@ -4051,6 +4053,8 @@ function showPremiumTip(kit, message) {
     }, onClose: () => { premiumTip = null; } });
 }
 let billingBusy = false;
+/** The page's query while it is away at Stripe (t21x). */
+const BILLING_QUERY_KEY = "aerobeat.billing.query.v1";
 /** Opens Stripe through the existing API only when live; otherwise says so honestly. @param {"manage-billing" | "upgrade"} action */
 async function openBilling(action) {
   if (!BILLING_LIVE) { say(action === "upgrade" ? "Upgrading to Pro from here is coming soon." : "Managing billing from here is coming soon."); return; }
@@ -4064,17 +4068,22 @@ async function openBilling(action) {
     if (auth.athlete?.athleteId !== id) return;
     const url = typeof body?.url === "string" && /^https:\/\/(?:[a-z0-9-]+\.)*stripe\.com\//.test(body.url) ? body.url : null;
     // Only ever leave for a real Stripe page; Pro granted outside Stripe has nothing to manage there.
-    if (status === 200 && url) { location.assign(url); return; }
+    // t21x: Stripe returns to the plain path; keep this page's query (dev or review flags) for the return.
+    if (status === 200 && url) { try { sessionStorage.setItem(BILLING_QUERY_KEY, location.search); } catch { /* Return without it. */ } location.assign(url); return; }
     say(status === 404 && action === "manage-billing" ? "No paid subscription to manage." : "Couldn't open billing. Please try again.");
   } catch { if (auth.athlete?.athleteId === id) say("Couldn't open billing. Please try again."); }
   finally { billingBusy = false; }
 }
 
-/** Stripe sends the athlete back with ?billing=success|cancelled|portal (bfbg.1/.2). Read once, then drop it from the URL. */
+/** Stripe sends the athlete back with ?billing=success|cancelled|portal (bfbg.1/.2). Read once, then drop it from the URL,
+ * restoring the query the page had when it left for Stripe (t21x). */
 const billingReturn = (() => {
   const params = new URLSearchParams(location.search), value = params.get("billing");
   if (!value) return null;
   params.delete("billing");
+  let left = null;
+  try { left = sessionStorage.getItem(BILLING_QUERY_KEY); sessionStorage.removeItem(BILLING_QUERY_KEY); } catch { /* Nothing kept. */ }
+  for (const [k, v] of new URLSearchParams(left ?? "")) if (k !== "billing" && !params.has(k)) params.append(k, v);
   try { history.replaceState(history.state, "", location.pathname + (String(params) ? `?${params}` : "") + location.hash); } catch { /* Keep the page. */ }
   return ["success", "cancelled", "portal"].includes(value) ? value : null;
 })();
@@ -4279,6 +4288,9 @@ async function applyAthlete() {
   void friendsCtl.refresh((name, send) => backgroundRead(`friends/${name}`, send,
     { priority: 11, screens: ["friends", "privacy", "settings-friends"] })).then(() => { overlays?.reset(); syncFriendsOverlays(); refreshRound5(); });
   if (sms.open && auth.athlete?.athleteId !== smsOwner) { closeSms(); void showAccountPlace(); }
+  // hk2a: a handle screen opened for another athlete has inert buttons. Leave it for Home, as a sign-out does;
+  // the setup check below opens this athlete's own handle screen when they still need one.
+  if (auth.athlete && setup.handleOpen && setup.handleOwner !== auth.athlete.athleteId) { setup.handleOpen = false; setup.editing = false; kitHost?.close(); showRound5("home"); }
   if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
   if (accountSetup && auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
     if (note.textContent === "Opening sign-in…") say("");
@@ -4854,7 +4866,7 @@ async function showHandlePlace(birthday, editing) {
   if (setup.handleOpen && vertical.route === "handle") return;
   const athleteId = auth.athlete?.athleteId;
   const view = { names: handleSuggestions(), draft: editing ?? "", typing: false, saving: false, error: "", editing: Boolean(editing) };
-  setup.ageOpen = false; setup.handleOpen = true;
+  setup.ageOpen = false; setup.handleOpen = true; setup.handleOwner = athleteId;
   overlays?.reset();
   const current = () => setup.handleOpen && auth.athlete?.athleteId === athleteId;
   function paint() {
@@ -4884,7 +4896,9 @@ async function showHandlePlace(birthday, editing) {
       if (editing) { setup.handleOpen = false; say(`You're ${me.handle}`); await showAccountPlace(); return; }
       setup.handleOpen = false; kitHost?.close(); showRound5('home'); say(`You're ${me.handle}`);
     } catch (error) {
-      view.error = error?.status === 409 || error?.code === "handle_taken" ? "Handle taken. Try another."
+      // e7vt: both are 409; only handle_taken means the name is taken.
+      view.error = error?.code === "input_stale" ? "Your profile changed. Try again."
+        : error?.code === "handle_taken" || error?.status === 409 ? "Handle taken. Try another."
         : /30 days/.test(error?.message ?? "") ? "You can change your username once every 30 days."
         : error?.status === 400 ? "Choose another handle." : "Could not save. Try again.";
     } finally { view.saving = false; paint(); }
