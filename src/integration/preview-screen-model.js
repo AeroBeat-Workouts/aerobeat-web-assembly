@@ -33,6 +33,14 @@ export function songChartChoice(map, settings, edit) {
   return { difficulty, charts: map.beatsaverDifficulties.includes(difficulty) ? 'beatsaver' : 'aerobeat' };
 }
 
+// Preview repaints its leaderboard when this object changes, so an equal one keeps its identity (66iaw).
+let lastProgress = { key: '', value: null };
+function sameProgress(value) {
+  const key = JSON.stringify(value);
+  if (key !== lastProgress.key) lastProgress = { key, value };
+  return lastProgress.value;
+}
+
 /** @param {object} view Complete actual Root preview snapshot, including raw playlist. */
 export function previewScreenModel(view) {
   const playlist = view.playlist, maps = view.previewOrder ?? playlist?.maps ?? [];
@@ -189,7 +197,7 @@ export function previewScreenModel(view) {
     settings,
     theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,
       name: theme.name, artwork: view.themeImage, disabled: locked } : null,
-    progress,
+    progress: sameProgress(progress),
     ...(view.sessionBoard ? { sessionBoard: view.sessionBoard } : {}),
     start: { label: 'Workout', enabled: startEnabled,
       // The converting hint only ever describes a Workout the athlete can press.

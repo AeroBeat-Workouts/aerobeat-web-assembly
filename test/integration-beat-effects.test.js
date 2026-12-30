@@ -21,6 +21,17 @@ test('free Beat Effects row defaults on and never advertises a score factor', ()
     assert.equal(row.selected, value !== false);
   }
 });
+test('Preview keeps the same leaderboard object until its content changes (66iaw)', () => {
+  const view = (points, extra) => ({ playlist: { maps: [] }, modifiers: { speed: 1 }, mode: 'flow', signedIn: true, handle: 'me',
+    progress: { mine: { points }, friends: [{ handle: 'pal', points: 5, rank: 1 }] }, imageFor: () => null, ...extra });
+  const first = previewScreenModel(view(10)).progress;
+  assert.equal(previewScreenModel(view(10)).progress, first);
+  assert.equal(previewScreenModel(view(10, { mode: 'boxing' })).progress, first, 'a mode change alone leaves it');
+  const next = previewScreenModel(view(20)).progress;
+  assert.notEqual(next, first);
+  assert.equal(next.best.value, '20');
+  assert.equal(previewScreenModel(view(10)).progress.best.value, '10');
+});
 test('actual public Preview adapter forwards the native Beat Effects toggle', () => {
   const adapter = readFileSync(new URL('../src/integration/preview-v2.js', import.meta.url), 'utf8');
   let supplied;

@@ -77,3 +77,19 @@ test('a screen without a surroundings slot can still receive normal state update
   const bars = Object.assign([], { update() {} });
   assert.doesNotThrow(() => syncSurroundingsUtility(bars, {}, initial(), {}));
 });
+
+test('the header is only repainted when its AR or mode button changed (66iaw)', () => {
+  const view = initial(), fullscreen = () => {}, enterVr = () => {}, patches = [];
+  const part = { name: 'v2-utility-surroundings', id: 'surroundings-target' }, target = { name: 'surroundings-target' };
+  const menu = { xr: { active: true, mode: 'vr' }, hands: { targets: [target] }, surroundings: { view: () => view.surroundings, toggle() {}, enterVr } };
+  const ar = menuSurroundings(menu, () => view), bars = Object.assign([part], { update: patch => patches.push(patch) });
+  ar.utilities(); ar.mode(fullscreen);
+  ar.sync(bars); ar.sync(bars);
+  assert.equal(patches.length, 0, 'nothing changed since the header was built');
+  view.loading = true; ar.sync(bars);
+  assert.deepEqual([patches.length, target.disabled], [0, true], 'busy still gates the button');
+  view.loading = false; view.surroundings.locked = true; ar.sync(bars); ar.sync(bars);
+  assert.equal(patches.length, 1); assert.equal(patches[0].utilities[0].locked, true);
+  menu.xr.mode = 'ar'; ar.sync(bars);
+  assert.equal(patches.length, 2); assert.equal(patches[1].utilities[1].icon, 'headset');
+});
