@@ -2234,7 +2234,8 @@ test('real async Account snapshots and every patch receive current metadata; nat
   c.auth.athlete = { athleteId: 'source-athlete', ageRequired: false, friends: { handle: 'ActualAthlete#1234', ageBand: 'adult' } };
   c.auth.api = { friends: { async me() { return { handle: 'ActualAthlete#1234', code: 'SYNTHETIC', ageBand: 'adult' }; } } };
   const account = source.slice(source.indexOf('async function showAccountPlace()'), source.indexOf('function saveAccountJson('));
-  vm.runInContext(`${account}\nthis.accountProbe = {showAccountPlace,updateAccountDataView};`, c);
+  const handleRow = ['handleCooldownDate', 'handleRowValue'].map(n => source.slice(source.indexOf(`function ${n}(`), source.indexOf('\n}\n', source.indexOf(`function ${n}(`)) + 3)).join('\n');
+  vm.runInContext(`${handleRow}\n${account}\nthis.accountProbe = {showAccountPlace,updateAccountDataView};`, c);
   c.vertical.error = 'Unrelated playlist error';
   const pending = c.accountProbe.showAccountPlace();
   assert.equal(f.calls.findLast(v => v[0] === 'account-v2-render')[1].saving, true);
