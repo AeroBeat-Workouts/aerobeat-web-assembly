@@ -931,8 +931,8 @@ export function activityBody(event) {
       ...start, completed: true, partial: f.partial, score: { points: f.points, ...(f.partial === false && !event.playlist.singleSong && f.awards) },
       ...(f.durationSec !== null ? { durationSec: Math.max(0, Math.round(f.durationSec)) } : {}),
       ...(workout ? { completionId: f.completionId, context: 'workout' } : {}),
-      // Workout history row (bfbg.50): only a full workout carries its Results summary.
-      ...(workout && f.run ? { run: f.run } : {}),
+      // Workout history row (bfbg.50): any finished run carries its Results summary, partial ones too (jc61).
+      ...(f.run ? { run: f.run } : {}),
       ...(ranked ? { leaderboard: f.leaderboard } : {})
     };
   }
