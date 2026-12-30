@@ -1754,27 +1754,27 @@ function savedSearchSongs() {
         // 8yh0: a song bookmarked before its BeatSaver details arrived has no cover; show the one looked up on this page.
         const lookup = !map.cover && !map.coverVariants ? map.mapId.toLowerCase() : null, cover = lookup && bookmarkCovers.get(lookup);
         if (lookup && !bookmarkCovers.has(lookup)) uncovered.push(lookup);
-        songs.push(searchSongPlaylist({ id: map.mapId, ...map, ...(typeof cover === 'string' && cover !== 'loading' && { cover }) }));
+        songs.push(searchSongPlaylist({ id: map.mapId, ...map, ...(typeof cover === 'string' && { cover }) }));
       }
     }
   } catch { /* A damaged entry is skipped, never shown. */ }
   if (uncovered.length) lookUpBookmarkCovers(uncovered);
   return songs;
 }
-/** BeatSaver cover URLs for bookmarked songs saved without one (8yh0), by lowercase map id:
- * the URL, null when none was found, or 'loading'. Looked up once per page. @type {Map<string, string|null>|undefined} */
+/** BeatSaver cover URLs for bookmarked songs saved without one (8yh0), by lowercase map id: the URL,
+ * else null (looking it up, or none found). Looked up once per page. @type {Map<string, string|null>|undefined} */
 var bookmarkCovers;
 function lookUpBookmarkCovers(ids) {
-  for (const id of ids) bookmarkCovers.set(id, 'loading');
+  for (const id of ids) bookmarkCovers.set(id, null);
   void beatsaverDetails([{ songs: ids.map(mapId => ({ provider: 'beatsaver', mapId })) }], fetch).then(details => {
     let found = false;
     for (const id of ids) {
       const cover = details.get(id)?.cover;
-      bookmarkCovers.set(id, typeof cover === 'string' ? cover : null);
-      found ||= typeof cover === 'string';
+      if (typeof cover === 'string') { bookmarkCovers.set(id, cover); found = true; }
     }
-    if (found && state.mode === 'menu' && ['library', 'search', 'preview'].includes(vertical.route)) refreshRound5();
-  });
+    // refreshRound5 repaints whichever menu page is open (History re-reads its known playlists) and never a workout.
+    if (found) refreshRound5();
+  }, () => {});
 }
 /** Bookmarked API playlists the loaded catalog no longer lists (8ok2), fetched once per athlete.
  * byId: the playlist, null when the API no longer offers it, 'loading', or 'failed' (retried on the next Library visit).
