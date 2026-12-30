@@ -496,7 +496,7 @@ const switcher = createThemeSwitcher({
       equipmentRayOrigin: (hand) => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'
         ? game.graph?.renderer?.getXrEquipmentRayOrigin?.(hand) ?? null : null,
       // A headset recentre makes the athlete's new forward zero.
-      onXrRecentre: () => { menuYaw = 0; },
+      onXrRecentre: () => { menuYaw = 0; game.recentreHostedVr?.({ reset: true }); },
       onXrEntry: () => { menuYaw = 0; return game.holdContentForXrEntry(); },
       // Hosted gameplay draws in this app: its frames keep synchronous links (its pools are warmed).
       deferProgramLinks: () => state.mode === "menu" });
@@ -1156,7 +1156,8 @@ function syncBetween(gameplay) {
     score: outgoing?.score, outgoingSummary: outgoing, completionText: outgoing?.end === "completed" ? "Song complete" : "",
     nextSong: view.playlist.songs[run.position], lastSong: outgoing ? view.playlist.songs[run.position - 1] : undefined,
     mode: gameplayMode(), countdownPaused: false, remainingSec: value,
-    loadingPhase: counting ? value === undefined ? "Native countdown" : `Starts in ${value}` : session.state === "paused_tracking" ? "Tracking paused" : "Waiting for native calibration" });
+    needsPose: run.xr && game.hostedNeedsPose === true,
+    loadingPhase: !counting && run.xr ? game.radioCountIdle?.(gameplay) ? "session-start" : "body-readiness" : counting ? value === undefined ? "Native countdown" : `Starts in ${value}` : session.state === "paused_tracking" ? "Tracking paused" : "Waiting for native calibration" });
   return true;
 }
 function syncFlatGameplay(gameplay = flatUi.session) {
@@ -1271,9 +1272,20 @@ function hasSavedSetupCalibration(snapshot) {
   return (calibrationUi.returning || Boolean(calibrationUi.savedCommit)) &&
     !calibrationProfile.setup({ activeHand: calibrationProfile.activeHand() }).needsCalibration;
 }
+function trackingFailureReason(name) {
+  if (["NotAllowedError", "SecurityError"].includes(name)) return "Camera is blocked";
+  if (["NotFoundError", "NotReadableError", "OverconstrainedError"].includes(name)) return "Camera unavailable";
+  return "Tracking couldn't load";
+}
 function webcamView() {
   const snapshot = game.getBodyTrackingSnapshot();
-  const error = calibrationUi.error || (calibrationUi.tracking && snapshot.error) || null;
+  let error = calibrationUi.error || null;
+  if (!error && calibrationUi.tracking && snapshot.error) {
+    // The snapshot can precede the rejection and carries only a sanitized message.
+    // The video facade clears lastError on each new camera request.
+    const failure = game.graph?.video?.describeStatus().lastError;
+    error = trackingFailureReason(failure?.code === "camera_request_failed" ? failure.name : null);
+  }
   if (calibrationUi.tracking && snapshot.downloading && !error) {
     const bytes = snapshot.progress;
     const progress = bytes?.verified === true && Number.isFinite(bytes.receivedBytes) && Number.isFinite(bytes.totalBytes) &&
@@ -1328,7 +1340,8 @@ function beginCameraTracking({ retry = false } = {}) {
     if (owner !== calibrationUi.generation || !calibrationUi.tracking || snapshot.state !== "ready") return;
     continueCameraSetup();
   }).catch((error) => {
-    if (owner === calibrationUi.generation && calibrationUi.tracking && error?.name !== "AbortError") calibrationUi.error = message(error);
+    if (owner !== calibrationUi.generation || !calibrationUi.tracking || error?.name === "AbortError") return;
+    calibrationUi.error = trackingFailureReason(error?.name);
   }).finally(() => { if (owner === calibrationUi.generation) refreshRound5(); });
   refreshRound5();
 }
@@ -1369,7 +1382,8 @@ async function beginCalibrationSetup() {
   } catch (error) {
     if (owner === calibrationUi.generation) {
       game.setWebcamCalibrationCaptureEnabled(false);
-      calibrationUi.error = message(error); calibrationUi.native = null;
+      calibrationUi.error = input === "webcam" ? trackingFailureReason(error?.name) : message(error);
+      calibrationUi.native = null;
     }
   } finally {
     if (owner === calibrationUi.generation) {
@@ -1510,6 +1524,7 @@ function enterCalibrationVr() {
   const entry = calibrationUi.vrEntry?.host === host && calibrationUi.vrEntry.pending
     ? calibrationUi.vrEntry : { host, pending: true, session: null, promise: null };
   calibrationUi.vrEntry = entry;
+  calibrationUi.error = "";
   entry.promise = host.xr.enter(calibrationUi.xrMode ?? "vr");
   void entry.promise.then(() => {
     entry.pending = false; entry.session = host.app.xr.session;
@@ -1517,9 +1532,13 @@ function enterCalibrationVr() {
       calibrationUi.enteredInput = "vr";
       return beginCalibrationSetup();
     }
-  }).catch((error) => {
-    if (calibrationUi.vrEntry === entry) calibrationUi.vrEntry = null;
-    if (owner === calibrationUi.generation && vertical.route === "setup-vr") say(message(error));
+  }).catch(() => {
+    if (calibrationUi.vrEntry !== entry) return;
+    calibrationUi.vrEntry = null;
+    if (owner === calibrationUi.generation && vertical.route === "setup-vr") {
+      calibrationUi.error = calibrationUi.xrMode === "ar" ? "Couldn't start AR" : "Couldn't start VR";
+      refreshRound5();
+    }
   });
 }
 function releaseCalibrationVrEntry() {
@@ -2951,7 +2970,9 @@ function showRound5(route, supplied = null, actions = null) {
             if (!map) return;
             if (!auth.athlete) { void showAccountPlace(); return; }
             const key = songBookmarkKey(map);
-            if (key) toggleBookmark(key, saved, songBookmarkValue({ ...map, provider: 'beatsaver', mapId: map.mapId.toLowerCase() }));
+            // wlds: the stored song uses the lowercase map id everywhere, as a Search bookmark does.
+            const mapId = map.mapId.toLowerCase();
+            if (key) toggleBookmark(key, saved, songBookmarkValue({ ...map, provider: 'beatsaver', mapId, ...(typeof map.id === 'string' && map.id.toLowerCase() === mapId ? { id: mapId } : {}) }));
           },
           onBoardAudience(tab) {
             if (!current() || vertical.boardAudience === tab) return;
@@ -4082,6 +4103,8 @@ function showPremiumTip(kit, message) {
     }, onClose: () => { premiumTip = null; } });
 }
 let billingBusy = false;
+/** The page's query while it is away at Stripe (t21x). */
+const BILLING_QUERY_KEY = "aerobeat.billing.query.v1";
 /** Opens Stripe through the existing API only when live; otherwise says so honestly. @param {"manage-billing" | "upgrade"} action */
 async function openBilling(action) {
   if (!BILLING_LIVE) { say(action === "upgrade" ? "Upgrading to Pro from here is coming soon." : "Managing billing from here is coming soon."); return; }
@@ -4095,17 +4118,23 @@ async function openBilling(action) {
     if (auth.athlete?.athleteId !== id) return;
     const url = typeof body?.url === "string" && /^https:\/\/(?:[a-z0-9-]+\.)*stripe\.com\//.test(body.url) ? body.url : null;
     // Only ever leave for a real Stripe page; Pro granted outside Stripe has nothing to manage there.
-    if (status === 200 && url) { location.assign(url); return; }
+    // t21x: Stripe returns to the plain path; keep this page's query (dev or review flags) for the return.
+    if (status === 200 && url) { try { sessionStorage.setItem(BILLING_QUERY_KEY, location.search); } catch { /* Return without it. */ } location.assign(url); return; }
     say(status === 404 && action === "manage-billing" ? "No paid subscription to manage." : "Couldn't open billing. Please try again.");
   } catch { if (auth.athlete?.athleteId === id) say("Couldn't open billing. Please try again."); }
   finally { billingBusy = false; }
 }
 
-/** Stripe sends the athlete back with ?billing=success|cancelled|portal (bfbg.1/.2). Read once, then drop it from the URL. */
+/** Stripe sends the athlete back with ?billing=success|cancelled|portal (bfbg.1/.2). Read once, then drop it from the URL,
+ * restoring the query the page had when it left for Stripe (t21x). */
 const billingReturn = (() => {
   const params = new URLSearchParams(location.search), value = params.get("billing");
-  if (!value) return null;
+  // Back from Stripe without a result (the browser's Back): drop the kept query, so a later return cannot restore it.
+  if (!value) { try { sessionStorage.removeItem(BILLING_QUERY_KEY); } catch { /* Nothing kept. */ } return null; }
   params.delete("billing");
+  let left = null;
+  try { left = sessionStorage.getItem(BILLING_QUERY_KEY); sessionStorage.removeItem(BILLING_QUERY_KEY); } catch { /* Nothing kept. */ }
+  for (const [k, v] of new URLSearchParams(left ?? "")) if (k !== "billing" && !params.has(k)) params.append(k, v);
   try { history.replaceState(history.state, "", location.pathname + (String(params) ? `?${params}` : "") + location.hash); } catch { /* Keep the page. */ }
   return ["success", "cancelled", "portal"].includes(value) ? value : null;
 })();
@@ -4310,6 +4339,9 @@ async function applyAthlete() {
   void friendsCtl.refresh((name, send) => backgroundRead(`friends/${name}`, send,
     { priority: 11, screens: ["friends", "privacy", "settings-friends"] })).then(() => { overlays?.reset(); syncFriendsOverlays(); refreshRound5(); });
   if (sms.open && auth.athlete?.athleteId !== smsOwner) { closeSms(); void showAccountPlace(); }
+  // hk2a: a handle screen opened for another athlete has inert buttons. Leave it for Home, as a sign-out does;
+  // the setup check below opens this athlete's own handle screen when they still need one.
+  if (auth.athlete && setup.handleOpen && setup.handleOwner !== auth.athlete.athleteId) { setup.handleOpen = false; setup.editing = false; kitHost?.close(); showRound5("home"); }
   if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
   if (accountSetup && auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
     if (note.textContent === "Opening sign-in…") say("");
@@ -4885,7 +4917,7 @@ async function showHandlePlace(birthday, editing) {
   if (setup.handleOpen && vertical.route === "handle") return;
   const athleteId = auth.athlete?.athleteId;
   const view = { names: handleSuggestions(), draft: editing ?? "", typing: false, saving: false, error: "", editing: Boolean(editing) };
-  setup.ageOpen = false; setup.handleOpen = true;
+  setup.ageOpen = false; setup.handleOpen = true; setup.handleOwner = athleteId;
   overlays?.reset();
   const current = () => setup.handleOpen && auth.athlete?.athleteId === athleteId;
   function paint() {
@@ -4915,7 +4947,9 @@ async function showHandlePlace(birthday, editing) {
       if (editing) { setup.handleOpen = false; say(`You're ${me.handle}`); await showAccountPlace(); return; }
       setup.handleOpen = false; kitHost?.close(); showRound5('home'); say(`You're ${me.handle}`);
     } catch (error) {
-      view.error = error?.status === 409 || error?.code === "handle_taken" ? "Handle taken. Try another."
+      // e7vt: both are 409; only handle_taken means the name is taken.
+      view.error = error?.code === "input_stale" ? "Your profile changed. Try again."
+        : error?.code === "handle_taken" || error?.status === 409 ? "Handle taken. Try another."
         : /30 days/.test(error?.message ?? "") ? "You can change your username once every 30 days."
         : error?.status === 400 ? "Choose another handle." : "Could not save. Try again.";
     } finally { view.saving = false; paint(); }

@@ -106,3 +106,16 @@ export function restoreXrBodyMetrics(profile, options) {
     return null;
   }
 }
+
+/**
+ * The same athlete, placed where they stand now (after a headset pause or recentre). Measured
+ * proportions when known, else the head estimate with the current arm span. The athlete faces the
+ * CURRENT lane, so a song already turned by `headingDegrees` keeps its base facing.
+ * @param {unknown} profile @param {Readonly<XrCalibration>} body
+ * @param {Readonly<{head:XrPose,grips:Readonly<{left?:unknown,right?:unknown}>,activeHand?:ActiveHand,headingDegrees?:number}>} options
+ * @returns {Readonly<XrCalibration>}
+ */
+export function placeXrBody(profile, body, { head, grips, activeHand, headingDegrees = 0 }) {
+  const placed = restoreXrBodyMetrics(profile, { head, grips, activeHand })?.calibration ?? xrCalibrationFromHead(head, { armSpanM: body.armSpanM });
+  return headingDegrees ? createXrCalibration({ ...placed, facingYawRad: placed.facingYawRad + headingDegrees * Math.PI / 180 }) : placed;
+}

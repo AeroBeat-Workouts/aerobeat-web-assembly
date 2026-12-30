@@ -1869,6 +1869,15 @@ test('webcam start and tracking recovery keep the HUD and retire preparation on 
   assert.equal(run.preparation, preparation);
 });
 
+test('yx7sj: a VR song waiting for its controllers says so instead of a loading label', () => {
+  const f = fixture(), { context: c } = f, run = runFixture(f);
+  run.xr = true; c.menu.xr = { ...c.menu.xr, active: true };
+  const label = () => { c.probe.syncFlatGameplay({ session: { state: 'paused_tracking' } }); return c.flatUi.view; };
+  assert.equal(label().loadingPhase, 'body-readiness'); assert.equal(label().needsPose, false); assert.equal(c.round5Host.route, 'between');
+  c.game.hostedNeedsPose = true; assert.equal(label().needsPose, true);
+  c.game.radioCountIdle = () => true; assert.equal(label().loadingPhase, 'session-start');
+});
+
 test('Pause projects whole audio steps without rewriting saved gains and round-trips each channel', () => {
   const f = fixture(), { context: c } = f;
   runFixture(f, false);
@@ -2971,6 +2980,20 @@ test('8ok2: a song bookmark without a version hash appears in Library and toggle
   assert.equal(c.primaryView().model.playlist.saved, true);
   assert.deepEqual([...values.keys()].filter(k => k.includes('"one"')), [key]);
   assert.equal(JSON.parse(values.get(key)).versionHash, undefined);
+});
+
+test('wlds: a Preview song bookmark stores the lowercase map id in both id and mapId', () => {
+  const at = source.indexOf('setSongSaved: (id, saved) => {'), body = source.slice(at, source.indexOf('\n          },', at));
+  const songBookmarkValue = song => JSON.stringify({ id: song.id, mapId: song.mapId, provider: song.provider });
+  const stored = [];
+  const setSongSaved = vm.runInNewContext(`({ ${body}\n} }).setSongSaved`, {
+    current: () => true, playlist: { maps: [{ id: '29BE2', mapId: '29BE2', provider: 'beatsaver' }, { id: 'up-1', mapId: 'ABC', provider: 'beatsaver' }] },
+    bookmarkableSong: m => m, auth: { athlete: { athleteId: 'one' } }, songBookmarkKey: m => `k:${m.mapId.toLowerCase()}`,
+    toggleBookmark: (key, saved, value) => stored.push([key, JSON.parse(value)]), songBookmarkValue, showAccountPlace() {},
+  });
+  setSongSaved('29BE2', true);
+  setSongSaved('up-1', true);
+  assert.deepEqual(stored, [['k:29be2', { id: '29be2', mapId: '29be2', provider: 'beatsaver' }], ['k:abc', { id: 'up-1', mapId: 'abc', provider: 'beatsaver' }]]);
 });
 
 test('irbkq: phone Requests survives portrait->desktop->portrait reframing', async t => {

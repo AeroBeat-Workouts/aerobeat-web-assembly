@@ -90,3 +90,29 @@ test('6xrhs: Handle opens again after VR setup replaced it, but never restarts w
   assert.equal(vertical.route, 'handle');
   assert.equal(opened.length, 3);
 });
+
+test('e7vt: Save shows "Your profile changed" for 409 input_stale, "Handle taken" only for handle_taken', async () => {
+  const show = app.match(/async function showHandlePlace[\s\S]*?\n}/)[0];
+  for (const [error, text] of [[{ status: 409, code: 'input_stale' }, 'Your profile changed. Try again.'], [{ status: 409, code: 'handle_taken' }, 'Handle taken. Try another.'],
+    [{ status: 409 }, 'Handle taken. Try another.'], [{ status: 400, message: 'handles can be changed once every 30 days' }, 'You can change your username once every 30 days.']]) {
+    const setup = { ageOpen: false, handleOpen: false }, vertical = { route: 'account' }, opened = [];
+    const showHandlePlace = runInNewContext(`(${show})`, {
+      setup, vertical, auth: { athlete: { athleteId: 'a' }, api: { friends: { update: async () => { throw error; } } } }, overlays: null,
+      handleSuggestions: () => ['one'], showRound5: (route, view, actions) => { vertical.route = route; opened.push({ view, actions }); },
+    });
+    await showHandlePlace(undefined, 'OldName');
+    opened.at(-1).actions.change('NewName');
+    await opened.at(-1).actions.save();
+    assert.equal(opened.at(-1).view.error, text, JSON.stringify(error));
+  }
+});
+
+test('hk2a: another athlete signing in leaves a handle screen opened for the first one', () => {
+  const start = app.indexOf('  // hk2a:'), line = app.slice(start, app.indexOf('\n  if (!auth.athlete && !setup.under13Notice', start));
+  for (const [owner, now, closes] of [['a', 'b', true], ['a', 'a', false]]) {
+    const setup = { handleOpen: true, handleOwner: owner, editing: true }, shown = [];
+    runInNewContext(line, { auth: { athlete: { athleteId: now } }, setup, kitHost: { close() {} }, showRound5: r => shown.push(r) });
+    assert.deepEqual([setup.handleOpen, shown], closes ? [false, ['home']] : [true, []]);
+  }
+  assert.match(app, /setup\.handleOpen = true; setup\.handleOwner = athleteId;/);
+});

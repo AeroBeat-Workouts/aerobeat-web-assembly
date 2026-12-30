@@ -22,7 +22,7 @@ import { gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds } 
 import { equipmentColliderAnchors } from '../src/equipment-collider-anchors.js';
 import { createSongFever } from '../src/song-fever.js';
 import { syncHazardHeadFeedback } from '../src/hazard-muffle.js';
-import { restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
+import { captureXrBodyMetrics, placeXrBody, restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createXrCalibration, xrCalibrationFromHead, xrGloveScale, xrEquipmentFrame, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration } from '../src/xr-equipment-source.js';
 
 const production = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
@@ -112,7 +112,7 @@ function harness(t) {
   };
   const timeline = createAuthoredTransitionTimeline({ schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs: 60000, plans: [modePlan, headingPlan], stanceActions: [] });
   const prepared = { graph, packageId: flow.packageId, generation: 1, flow, boxing, timeline, segments: [{ startMs: 0, endMs: 10000, content: flow }, { startMs: 10000, endMs: 40000, content: boxing }, { startMs: 40000, endMs: Infinity, content: flow }] };
-  const imports = { playCountdown, syncHazardHeadFeedback, xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
+  const imports = { playCountdown, syncHazardHeadFeedback, xrCalibrationFromHead, captureXrBodyMetrics, placeXrBody, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
     xrEquipmentFrame: options => { samples.push(options); return xrEquipmentFrame(options); },
     XR_TPOSE_HOLD_MS: 1000, XR_LOSS_PAUSE_MS: 300,
     // Unrelated visual tuning/UI adapters have no bearing on gear construction.
@@ -129,7 +129,7 @@ function harness(t) {
     syncXrBoxingPresentationConfig() {},
     rendererFrame: () => ({ presentation: game.getSnapshot().selectedVariant.mode === 'flow' ? 'flow' : 'boxing_collider' })
   };
-  for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrPlayFrame', 'renderGameplay']) host[name] = method(name, imports);
+  for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrPlayFrame', 'renderGameplay', 'recentreHostedVr']) host[name] = method(name, imports);
   // The production one-line method does not fit this extractor's closing-brace rule; same body here.
   host.xrGloveFrameOptions = (mode, calibration) => ({ ...(mode === 'boxing' ? { scale: xrGloveScale(calibration, xrGloveMetresPerModelUnit()) } : {}), controllers: { left: host.xrHandSources?.left === 'controller', right: host.xrHandSources?.right === 'controller' } });
   return { host, graph, game, body, grips, head, samples, rigs, renders, calibrationId };
@@ -149,7 +149,8 @@ for (const profile of [null, { version: -1 }]) test(`hosted VR starts from live 
   } };
   await method('awaitHostedGameplayReady', {}).call(host, { gameplay }, 1, host.hostedVr, { onProgress: p => progress.push(p) });
   assert.equal(progress[0].needsPose, false);
-  const input = now => host.xrPlayFrame(graph, game.getSnapshot().session, now).input;
+  const playing = { ...game.getSnapshot().session, state: 'playing' };
+  const input = now => host.xrPlayFrame(graph, playing, now).input;
   graph.renderer.getXrViewerPose = () => null;
   assert.equal(input(10).calibration.calibrationId, null);
   graph.renderer.getXrViewerPose = () => head;
@@ -164,7 +165,64 @@ for (const profile of [null, { version: -1 }]) test(`hosted VR starts from live 
   assert.equal(input(40), null);
   assert.equal(input(341).calibration.readiness, 'paused_tracking');
   host.xrInputPoses = () => grips;
-  assert.equal(input(350).calibration.readiness, 'calibration_required');
+  assert.equal(input(350).calibration.readiness, 'countdown', 'hosted play goes on once the controllers are back, without a T-pose');
+  host.hostedVr = null;
+  host.xrInputPoses = () => ({ left: null, right: null });
+  input(360); input(700);
+  host.xrInputPoses = () => grips;
+  assert.equal(input(710).calibration.readiness, 'calibration_required', 'standalone still asks for a T-pose');
+});
+
+test('yx7sj: a song paused by hand keeps its calibration while the controllers sleep, and Resume waits for them', t => {
+  const { host, graph, game, grips, calibrationId } = harness(t);
+  host.hostedVr = {};
+  const sample = now => host.xrPlayFrame(graph, game.getSnapshot().session, now)?.input ?? null;
+  const step = now => { const input = sample(now); game.advance({ timestampMs: now, ...(input && { input }), clock: { positionSeconds: 0, contextTimeSeconds: 0, playing: false } }); };
+  assert.equal(game.getSnapshot().session.pauseReason, 'manual');
+  host.xrInputPoses = () => ({ left: null, right: null });
+  assert.equal(sample(10), null); assert.equal(sample(5000), null);
+  assert.equal(host.xrPresentation.playCalibrationId, calibrationId);
+  game.resume(5001);
+  // The first frame only starts the 300 ms grace.
+  sample(5001); step(5400);
+  assert.equal(game.getSnapshot().session.state, 'paused_tracking');
+  step(9000);
+  assert.equal(game.getSnapshot().session.state, 'paused_tracking', 'waits as long as it takes');
+  host.xrInputPoses = () => grips;
+  step(9001);
+  assert.equal(game.getSnapshot().countdown.reason, 'tracking_resume');
+  for (const now of [9002, 9003, 9004]) step(now);
+  assert.equal(game.getSnapshot().session.state, 'playing');
+});
+
+test('y3oqh: Resume puts the measured body where the athlete now stands, facing the current lane', t => {
+  const { host, graph, game, grips, rigs, calibrationId } = harness(t);
+  host.hostedVr = {};
+  const xr = host.xrPresentation;
+  xr.measuredProfile = { version: 1, units: 'metres', armSpanM: 1.7, shoulderHeightM: 1.4, eyeToShoulderM: 0.3, spanMeasurement: 'both' };
+  const before = xr.body;
+  graph.renderer.getXrViewerPose = () => ({ position: { x: 0.5, y: 1.4, z: 0.2 }, orientation: { x: 0, y: 0, z: 0, w: 1 } });
+  const at = (state, timelinePositionMs, now) => host.xrPlayFrame(graph, { ...game.getSnapshot().session, state, timelinePositionMs }, now);
+  host.recentreHostedVr();
+  at('paused_manual', 0, 10); at('playing', 0, 20);
+  assert.equal(xr.body, before, 'never while paused or mid-swing');
+  host.xrInputPoses = () => ({ left: null, right: null }); at('countdown', 0, 30);
+  assert.equal(xr.body, before, 'waits for tracked controllers');
+  host.xrInputPoses = () => grips; at('countdown', 0, 40);
+  assert.ok(Math.abs(xr.body.shoulderHeightM - 1.1) < 1e-9, 'measured eye-to-shoulder height, on the new floor');
+  assert.ok(Math.abs(xr.body.facingYawRad) < 1e-9);
+  assert.equal(xr.playCalibrationId, calibrationId, 'the same run and calibration');
+  assert.deepEqual(rigs.at(-1), xrRendererRig(xrModeCalibration(xr.body, 'flow')));
+  const placed = xr.body; at('countdown', 0, 50);
+  assert.equal(xr.body, placed, 'once');
+  host.recentreHostedVr({ reset: true });
+  assert.equal(xr.spaceReset, true, 'the menu faces the new forward at once');
+  at('countdown', 0, 55);
+  assert.equal(xr.spaceReset, false, 'and follows the lane again once the body is placed');
+  // The song has turned the lane 30 degrees left (heading 330) and the athlete faces that lane.
+  host.recentreHostedVr(); at('countdown', 20000, 60);
+  const lane = authoredXrLaneState(xr.calibration, 330).calibration.facingYawRad;
+  assert.ok(Math.abs(Math.atan2(Math.sin(lane), Math.cos(lane))) < 1e-9, 'the turned lane is straight ahead');
 });
 
 test('hosted XR system menu pauses without losing calibration or auto-resuming', async t => {
@@ -203,10 +261,20 @@ test('hosted XR system menu pauses without losing calibration or auto-resuming',
     game.advance({ timestampMs, input, clock: { positionSeconds: 0, contextTimeSeconds: 0, playing: false } });
   }
   assert.equal(game.getSnapshot().session.state, 'playing');
-  assert.equal(presentation.body, initialBody, 'resume keeps the original body and facing');
+  assert.notEqual(presentation.body, initialBody, 'resume places the playfield where the athlete now stands');
+  assert.equal(presentation.body.armSpanM, initialBody.armSpanM);
+  // The controllers slept first: taking the headset off must still end on the Pause menu, not restart by itself.
+  host.xrInputPoses = () => ({ left: null, right: null }); sample(810);
+  const lost = sample(1200); game.advance({ timestampMs: 1200, input: lost.input, clock: { positionSeconds: 0, contextTimeSeconds: 0, playing: false } });
+  assert.equal(game.getSnapshot().session.state, 'paused_tracking');
+  host.pause = async reason => { pauses++; game.pause(1201, reason); };
+  visibility('hidden');
+  assert.equal(game.getSnapshot().session.state, 'paused_manual');
+  assert.equal(pauses, 2);
+  visibility('visible');
   method('releaseHostedVr', {}).call(host);
   visibility('hidden');
-  assert.equal(pauses, 1);
+  assert.equal(pauses, 2);
 });
 
 test('hosted webcam sends start, resume and tracking recovery digits to the lane sign', t => {
