@@ -14,7 +14,7 @@ const MAX_RUN_SONGS = 64;
 /** @typedef {{status: number, body: ReplyBody}} Reply */
 /** @typedef {(path: string, options?: {method?: string, body?: unknown}) => Promise<Reply>} HistoryRequest */
 /** @typedef {{song: string | null, title: string | null, artist: string | null, score: number | null, grade: string | null, accuracy: number | null, hits: number | null, misses: number | null}} HistorySong */
-/** @typedef {{id: string, kind: string | null, at: string | null, playlist: string | null, title: string | null, mode: string | null, input: string | null, grade: string | null,
+/** @typedef {{id: string, kind: string | null, at: string | null, playlist: string | null, title: string | null, cover: string | null, mode: string | null, input: string | null, grade: string | null,
  *   accuracy: number | null, feverKept: boolean | null, points: number | null, durationSec: number | null, calories: number | null, songs: HistorySong[]}} HistoryItem */
 /** @typedef {{cursor?: string | null, limit?: number, q?: string, from?: string, to?: string, mode?: string, input?: string, grade?: string}} HistoryFilters */
 
@@ -54,7 +54,7 @@ const historySong = (s) => ({ song: str(s?.song), title: str(s?.title), artist: 
 /** @param {Record<string, unknown> | null | undefined} item @returns {HistoryItem | null} */
 function historyItem(item) {
   if (!item || typeof item !== "object" || typeof item.id !== "string" || !item.id) return null;
-  return { id: item.id, kind: str(item.kind), at: str(item.at), playlist: str(item.playlist), title: str(item.title), mode: str(item.mode),
+  return { id: item.id, kind: str(item.kind), at: str(item.at), playlist: str(item.playlist), title: str(item.title), cover: str(item.cover), mode: str(item.mode),
     input: str(item.input), grade: str(item.grade), accuracy: num(item.accuracy), feverKept: typeof item.feverKept === "boolean" ? item.feverKept : null,
     points: num(item.points), durationSec: num(item.durationSec), calories: num(item.calories),
     songs: Array.isArray(item.songs) ? item.songs.map(historySong) : [] };
