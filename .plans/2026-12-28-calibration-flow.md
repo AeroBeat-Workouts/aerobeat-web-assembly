@@ -1,5 +1,9 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 4:13 PM ET — both wrist choices verified on stage
+
+Game 01557b706 and UI eb909fabb, entry DODbb2dG. Both wrist beakers are visible on desktop, phone touch and simulated stereo. Each selected and stored Wrist + Confirm (Right). The first desktop runner tried to scroll past the disabled arrow. Checking enabled state fixed the runner without product changes. Slot released. Evidence: Pico `.review/webcam27/DODbb2dG/{wrist1551flat/webcam-412*,wrist1553desktop,wrist1553vr}`. Tracker owner session-4e2252c4-e0db-4ca7-acbe-f683be732275: `mpop7-{desktop,touch,stereo,installed}`, `z5kb0-{center,installed}`. Fresh reviewer e2a4abc9-cedb-4021-8dc8-6392c29f5edc inspected 12 screenshots and three reports: staged GO, no unexpected additions or mismatch. Requested Coordinator decision. Next after GO: 81cf installation and Latest checks including next-song reuse. No installation claimed.
+
 ### Dec 30, 3:10 PM ET — staged, not installed
 
 #2613 z5kb0 and #2522 mpop7: independent QA 4aeff7d0-7f39-444a-ba62-e34109c9d44a verified running, then reviewed actual DODbb2dG stereo and flat screens and reports for centering, short copy, default, beakers and reload. No change requested. Desktop, phone touch and IWER all passed None → Two-Hand Hold → reload → None. Stereo restored Home silently, not a song check. Evidence on Pico under `.review/webcam27/DODbb2dG/{touch,vr}`. Both wrist rows need an additional scrolled capture. The supplemental slot exited 75; requested a new window from 81cf before GO.
