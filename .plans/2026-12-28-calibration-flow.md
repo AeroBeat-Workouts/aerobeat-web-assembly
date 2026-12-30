@@ -4,7 +4,7 @@
 
 UI d0b06be: the new VR assertion failed at 516.67 vs 491.67. After targeting the midpoint, `scripts/validate-menu-kit-api.js` passed including active and completion states. Source only. No copy edit pending the saved setup and next-song checks. Flow proposal reviewer 4d6c5d07-03a6-41ed-b558-ed818fc292fc verified running, then reported no actionable mismatch against pinned scoring source. Almost awards 50 base points and combo credit despite a raw miss diagnostic. No replay or individual attribution.
 
-Owner 4e22. Game b3cc0a117 and UI 28306e91f. Source only until Chip renewal. Check saved setup and next-song prompts in current Latest IWER; preserve the approved active prompt. Stage centered UI on flat, phone and IWER, get fresh review, then request Coordinator GO. Record results here; no public API change.
+Owner 4e22. Rebased from Game b3cc0a117 and UI 28306e91f onto P3 Game bcefb6615 and UI 91dbfc872. UI 1370daa passed the full menu kit validator again. Flow replay and scoring remain on hold pending athlete approval. Source only until Chip renewal. Check saved setup and next-song prompts in current Latest IWER; preserve the approved active prompt. Stage centered UI on flat, phone and IWER, get fresh review, then request Coordinator GO. Record results here; no public API change.
 
 Problem: VR calibration position and reported long text after calibration.
 Observed symptom: Dec 29 report; prior Ch4GcN3m stereo completion shows ring about six pixels below panel midpoint but only “Calibration complete.”
