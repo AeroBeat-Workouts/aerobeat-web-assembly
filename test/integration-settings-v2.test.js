@@ -319,10 +319,26 @@ test('public Data download/review capability and unknown/disabled controls remai
   assert.equal(missing.find('account-delete-confirm').disabled, true); assert.equal(missing.find('account-delete-cancel').disabled, true); missing.cleanup();
 });
 
+test('Experiments shows the saved camera choice and closes on synchronous host publication', () => {
+  const controls = createCameraMenuControls({ storage: { getItem: () => '"point-swipe"', setItem() {} } });
+  const f = fixture(renderCameraMenuControlsV2, controls.model(), { callbacks: {
+    setCameraControls(id) { controls.set(id); f.screen.update(controls.model()); },
+  } });
+  try {
+    f.screen.reveal();
+    assert.ok(f.draw().includes('Point & Swipe'));
+    f.select('camera-menu-controls-dropdown');
+    f.select('camera-menu-controls-mouse-only');
+    assert.equal(f.find('camera-menu-controls-mouse-only'), undefined);
+    assert.ok(f.draw().includes('None'));
+  } finally { f.cleanup(); }
+});
+
 test('Settings camera intent remains separate from recalibration; public camera model and native input remain exact', t => {
   let now = 1000;
   t.mock.method(performance, 'now', () => now);
   const settings = fixture(renderSettingsV2, { signedIn: false });
+  assert.ok(settings.draw().includes('Experiments'));
   const camera = settings.find('settings-camera-menu-controls');
   settings.select(camera.name); settings.select('v2-utility-calibrate');
   assert.deepEqual(settings.calls, [['camera-menu-controls', camera, 'native-test'], ['calibrate']]); settings.cleanup();
@@ -330,6 +346,8 @@ test('Settings camera intent remains separate from recalibration; public camera 
   const f = fixture(renderCameraMenuControlsV2, { ...model, signedIn: false }); f.screen.reveal();
   assert.ok(f.find('camera-menu-controls-panel')); assert.equal(f.find('camera-menu-controls-v2-panel'), undefined);
   for (const option of model.options) {
+    assert.equal(f.find('camera-menu-controls-' + option.id), undefined);
+    f.select('camera-menu-controls-dropdown');
     const row = f.find('camera-menu-controls-' + option.id), input = { type: 'native-test', id: option.id };
     for (let step = 0; row.disabled && step < model.options.length; step++) {
       f.select('camera-menu-controls-down');
@@ -341,14 +359,15 @@ test('Settings camera intent remains separate from recalibration; public camera 
     assert.ok(!row.disabled && !row.target.disabled, `${option.id} reachable after scrolling`);
     row.target.onSelect({}, input); assert.equal(f.calls.length, model.options.indexOf(option));
     f.select(row.name, input); assert.deepEqual(f.calls.at(-1), ['setCameraControls', option.id, row, input]);
-    assert.equal(controls.value, 'two-hand-hold', 'no optimistic persistence');
+    assert.equal(controls.value, 'mouse-only', 'no optimistic persistence');
   }
+  f.select('camera-menu-controls-dropdown');
   f.screen.update({ ...model, enabled: false }); assert.equal(f.find('camera-menu-controls-point-swipe').target.disabled, true);
   f.screen.update({ ...model, options: model.options.map(o => ({ ...o, enabled: o.id !== 'point-swipe' })) });
   f.select('camera-menu-controls-point-swipe'); assert.equal(f.calls.length, model.options.length);
   assert.equal(f.find('v2-utility-back'), undefined); assert.equal(f.find('back'), undefined); f.cleanup();
   const missing = fixture(renderCameraMenuControlsV2, model, { callbacks: { setCameraControls: undefined } });
-  assert.equal(missing.find('camera-menu-controls-point-swipe').target.disabled, true); missing.cleanup();
+  assert.equal(missing.find('camera-menu-controls-dropdown').target.disabled, true); missing.cleanup();
 });
 
 test('public geometry and target minima follow the real profile in phone/XR and both palettes, no header Back', () => {
