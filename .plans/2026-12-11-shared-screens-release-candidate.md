@@ -1,5 +1,30 @@
 # Latest shared-screen release candidate
 
+**#2607 diagnostic report — December 30, 11:20 AM ET.**
+
+- **Exact observed failure:** Derrick on Quest 3 Daily, Half: “they appear in front of my face” on the correct lane. No exact song frame supplied.
+- **Expected behavior:** Show approaching notes in their destination lane as the player turns. Preserve time to contact, judgement and Off.
+- **Execution path:** Assembly `b3cc0a117` `preparedFamily` segments events by mode only. `src/index.js:5972–5985` drops projected targets at or beyond `nextRenderCutMs`, including during a heading warning. `authoredXrLaneFrames` sends the destination during that warning. Renderer `569499457` `lanePreview` classifies arriving IDs by cut time and rotates their entities at line 1713, but receives none. Glass starts on the old final note or spawn lead, before the cut.
+- **Most likely root cause:** Half/Full withhold the next lane until the cut. The approach clock still runs. A note due just after the cut first appears with only that short interval left.
+- **Alternative hypotheses:** 1. Short cue or late projection also limits distance; compare projected spawn and warning times. 2. A renderer cull might hide an admitted target; compare input IDs with visible entities. Neither explains the unconditional upstream exclusion.
+- **Why previous fixes failed:** The prior zero-before-cut test protected lane ownership by hiding everything, not by checking rendered yaw. A fast post-cut appearance did not prove useful distance.
+- **Unknowns:** Actual first visible depth and yaw on Daily; sample these against the song clock in a built XR run.
+- **Minimal reproduction:** In the timeline test, at 6999 ms a note due at 7100 ms is filtered by the 7000 ms cut even if already projected. Off bypasses this filter.
+- **Proposed verification:** Test pre-warning, warning, cut, next turn, stance and mode boundaries. In XR compare first visible time, distance and heading with glass movement on Half/Full and Off. Check departing notes remain stationary in their own lane.
+- **Recommended fix:** Allow exactly one incoming heading segment during its XR turn warning using existing renderer destination transforms. Keep later turns and mode changes gated. Do not move the judge or retime notes.
+
+```text
+Problem: #2607 late incoming VR notes
+Observed symptom: correct lane, too close
+Root cause: confirmed pre-cut exclusion; physical effect needs built proof
+Evidence: Assembly 5972–5985, renderer 1615 and 1713
+Failed approaches: suppress all pre-cut notes
+Corrective action: admit only active XR turn destination
+Verification test: warning boundaries plus visible yaw and distance
+Related files/components: authored-transition-timeline, index, renderer-facade
+Remaining uncertainty: Daily timing and real headset perception
+```
+
 **December 30, 11:18 AM ET — #2520 held, #2607 diagnosis active.** 4e22 passed 6/8 on DBEIE5XQ. Back → Webcam on attempt three still said blocked for a missing camera in both layouts. Verified the named-error mapping in the staged bytes. 4e22 traced warm reacquisition bypassing that mapping. QA merge `6968b9707` adds `c7b60513f` to `08501bbb9`. Stage only after 5ba9 clears Chip, reuse reentry30/game, retain the 8 GiB floor and return to 4e22 for both layouts. No installation authorized.
 
 **#2551 installed check passed.** 9d8e matched all 355 public files and resumed the same song twice without page errors in simulated VR. Account and song services simulated; no sign-in or physical speed claim. Evidence `live-b3cc0a117` in cg4q6 notes. Preserve split30, cg30 and aerobeat-66iaw. After Quest, #2605 test-only `f63ea3bb0` replaces `a38d8aceb`. Never install it.
