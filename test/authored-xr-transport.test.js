@@ -225,6 +225,23 @@ test('y3oqh: Resume puts the measured body where the athlete now stands, facing 
   assert.ok(Math.abs(Math.atan2(Math.sin(lane), Math.cos(lane))) < 1e-9, 'the turned lane is straight ahead');
 });
 
+test('y3oqh: a new T-pose clears the pending re-placement, so the body just measured is not moved again', t => {
+  const { host, graph, game, rigs } = harness(t), xr = host.xrPresentation;
+  const head = { position: { x: 0, y: 1.6, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };
+  const hand = x => ({ position: { x, y: 1.4, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } });
+  graph.renderer.getXrViewerPose = () => head; host.xrInputPoses = () => ({ left: hand(-0.8), right: hand(0.8) });
+  Object.assign(xr, { playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, replaceBody: true, spaceReset: true });
+  const at = now => host.xrPlayFrame(graph, { ...game.getSnapshot().session, state: 'countdown' }, now);
+  at(10); assert.equal(xr.replaceBody, true, 'still pending before the pose is held');
+  rigs.length = 0;
+  at(5010);
+  assert.notEqual(xr.playCalibrationId, null, 'the T-pose was measured');
+  assert.equal(xr.replaceBody, false); assert.equal(xr.spaceReset, false);
+  assert.equal(rigs.length, 1, 'placed once, by the measurement');
+  const measured = xr.body; at(5020);
+  assert.equal(xr.body, measured);
+});
+
 test('hosted XR system menu pauses without losing calibration or auto-resuming', async t => {
   const { host, graph, game, grips, calibrationId } = harness(t);
   const session = Object.assign(new EventTarget(), { visibilityState: 'visible' });
