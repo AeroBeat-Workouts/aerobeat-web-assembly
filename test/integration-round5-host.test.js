@@ -1924,7 +1924,7 @@ test('XR Pause binds supported public intents, never camera recovery, and resume
 
 test('unified queued start binds native incoming observer only after owned ready hosted start', () => {
   const play = source.slice(source.indexOf('async function playSong('), source.indexOf('async function playDownloaded('));
-  assert.match(play, /await playLibrarySong\(run, selection, options, check, recipe\);\s*check\(\);/);
+  assert.match(play, /await playLibrarySong\(run, selection, options, check, recipe, choice\.charts\);\s*check\(\);/);
   assert.match(play, /if \(!owns\(\)\) return;\s*run\.preparation = null;\s*run\.hostedStarted = true;\s*say\(""\);\s*mountFlatGameplay\(run\);/);
   assert.match(play, /const playOptions = \{ \.\.\.options, purpose: run\.purpose, awaitReady: true, afterCompletedSong \}/);
   assert.match(play, /mountFlatGameplay\(run\);\s*scheduleNextSong\(run\);/, 'next-song prep is armed only after the owned ready start');
