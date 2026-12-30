@@ -128,12 +128,14 @@ function fixture(t) {
     say: text => notes.push(text), message: error => error.message,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); },
     tierLabel: tier => tier, currentProfileIcon: () => undefined, isRemovedSong: () => false,
+    // 8yh0: covers for song bookmarks saved without one; no BeatSaver in this fixture.
+    bookmarkCovers: undefined, beatsaverDetails: async () => new Map(), fetch: () => assert.fail('no network in this fixture'),
   });
   const identity = source.match(/^const musicIdentity = .*;$/m);
   assert.ok(identity, 'musicIdentity');
   vm.runInContext(identity[0], context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
-  vm.runInContext(['accountHandle', 'menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'songBookmarkValue', 'playlistSaved', 'savedSearchSongs', 'savedPlaylists', 'retryStoredPlaylists', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
+  vm.runInContext(['accountHandle', 'menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'songBookmarkValue', 'playlistSaved', 'savedSearchSongs', 'lookUpBookmarkCovers', 'savedPlaylists', 'retryStoredPlaylists', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
     'openRemovedPlaylist', 'playSimilar', 'menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
     'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'previewReadinessView', 'leaveRound5', 'legacyPlace', 'chooseCalibrationHand', 'showRound5'].map(hook).join('\n'), context);
   t.after(() => { host.dispose(); for (const [key, value] of globals) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
