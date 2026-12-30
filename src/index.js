@@ -2044,7 +2044,7 @@ export class AeroGame extends HTMLElement {
           const retained = graph.video.getRetainedCameraStream();
           if (!retained || !retained.getVideoTracks().some(track => track.readyState === "live")) {
             const result = await graph.video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: "aero.mediapipe.live", mirrored: true }), { signal: this.activeAbort.signal });
-            if (result.status !== "granted") throw new Error(result.message || "Camera unavailable");
+            if (result.status !== "granted") throw new DOMException(result.message || "Camera unavailable", result.errorName || "NotFoundError");
           }
           if (!current() || !state.running) { await this.cancelBodyCalibration({ preserveRequest: true }); return this.getBodyCalibrationSnapshot(); }
           this.attachRetainedCamera();
