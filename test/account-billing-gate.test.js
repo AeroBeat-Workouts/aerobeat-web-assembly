@@ -67,7 +67,7 @@ test('billing rows: admins can subscribe and manage; free upgrades; paid manages
 test('the locked-part tip offers Upgrade to Pro through openBilling; a guest signs in first', () => {
   assert.match(app, /kit\.onPremiumNotice = message => showPremiumTip\(kit, message\);/);
   const tip = fn('showPremiumTip');
-  assert.match(tip, /\{ key: "upgrade", label: "Upgrade to Pro", primary: true \}/);
+  assert.match(tip, /\{ key: "upgrade", label: "Upgrade", primary: true \}/);
   assert.ok(tip.indexOf('if (!auth.athlete?.athleteId)') < tip.indexOf('openBilling("upgrade")'), 'a guest never reaches checkout');
   assert.match(tip, /premiumTip\?\.isOpen\(\)/, 'one tip at a time');
 });

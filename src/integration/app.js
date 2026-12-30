@@ -4041,7 +4041,7 @@ function showPremiumTip(kit, message) {
   const centre = kit.layout?.homeCentre;
   premiumTip = modalPopup({ kit, menu }, { name: "premium-tip", ...(centre ? { x: centre.x, y: centre.y } : {}), w: Math.min(560, centre?.w ?? 560), frontFacing: Boolean(menu.xr.active), columns: 2,
     message: `${message}. Pro unlocks trends, every theme and more for $5 a month.`,
-    rows: [{ key: "later", label: "Not now" }, { key: "upgrade", label: "Upgrade to Pro", primary: true }],
+    rows: [{ key: "later", label: "Not now" }, { key: "upgrade", label: "Upgrade", primary: true }],
     onSelect: key => {
       if (key !== "upgrade") return;
       if (!auth.athlete?.athleteId) { say("Sign in to upgrade to Pro."); void showAccountPlace(); return; }
