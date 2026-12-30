@@ -2932,3 +2932,16 @@ test('irbkq: phone Requests survives portrait->desktop->portrait reframing', asy
   assert.ok(f.part('social-card-other'), 'Requests kept on desktop');
   assert.ok(!f.part('social-card-pal'), 'Friends list not shown instead');
 });
+
+test('66iaw: a menu page builds inside one kit batch, and a kit without batch still builds', () => {
+  const listeners = new Set(), menu = { app: { on: (_, fn) => listeners.add(fn), off: (_, fn) => listeners.delete(fn) }, onDestroy: () => () => {}, targets: [] };
+  for (const batched of [true, false]) {
+    const calls = [];
+    const kit = { items: new Set(), clear() {}, dispose() {},
+      ...(batched && { batch(build) { calls.push('start'); const page = build(); calls.push('end'); return page; } }) };
+    const host = createRound5Host({ menu, pc: {}, makeKit: () => kit, makeSharedKit: () => kit });
+    host.show('home', () => { calls.push('build'); return { reveal() { calls.push('reveal'); }, remove() {} }; });
+    assert.deepEqual(calls, batched ? ['start', 'build', 'end', 'reveal'] : ['build', 'reveal']);
+    host.dispose();
+  }
+});
