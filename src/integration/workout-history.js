@@ -6,7 +6,8 @@
 
 export const HISTORY_DEFAULT_LIMIT = 20, HISTORY_MAX_LIMIT = 50;
 const MODES = new Set(["flow", "boxing", "mixed"]);
-const INPUTS = new Set(["webcam", "vr", "mouse", "touch", "gamepad", "keyboard"]);
+const INPUTS = new Set(["webcam", "vr", "ar", "mouse", "touch", "gamepad", "keyboard"]);
+
 const MAX_RUN_SONGS = 64;
 
 /** @typedef {{code?: unknown, message?: unknown, items?: unknown, nextCursor?: unknown, removed?: unknown, rating?: unknown} | null | undefined} ReplyBody */

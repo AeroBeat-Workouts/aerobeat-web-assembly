@@ -110,7 +110,7 @@ import { bindPointerWorkout } from "./pointer-workout.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
 import { createXrCaptureRecorder } from "./xr-capture.js";
 import { createCaptureSink } from "./capture-upload.js";
-import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, difficultyLevels, effectiveAthleteDifficulty, initialPreparedDifficulty, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
+import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, difficultyLevels, effectiveAthleteDifficulty, initialPreparedDifficulty, planAdaptiveSong, recordAdaptiveSong, songPlayEvent, xrInput as activityXrInput } from "./athlete-adaptive.js";
 import { applyThemeKitGameplay, themeKitGameplay } from "./theme-kit-gameplay.js";
 import { athleteDevOverlayLines, devModeFromUrl } from "./athlete-dev-overlay.js";
 import { createXrCalibration, xrGloveScale, xrBoxingTargetWorldY, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
@@ -4916,6 +4916,8 @@ export class AeroGame extends HTMLElement {
     const windowLoopActive = this.frameTimer !== 0;
     try {
       presentation.xrMode = this.hostedVr?.app?.xr?.type === "immersive-ar" ? "ar" : "vr";
+      // kp69: song_play names the session a song played in, even when it is posted after that session ended.
+      this.sessionXrMode = presentation.xrMode;
       await graph.renderer.startXrPresentation({
         mode: presentation.xrMode,
         rig: xrRendererRig(presentation.calibration),
@@ -5251,7 +5253,7 @@ export class AeroGame extends HTMLElement {
         const board = this.songLeaderboard;
         if (!(gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) && !this.adaptiveRun && this.athleteApi && (board || this.radioSlot)) {
           const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0], this.athleteWeightKg);
-          this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
+          this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? activityXrInput(this.sessionXrMode) : "webcam",
             song: this.radioSlot?.song ?? board.song ?? `${board.provider}:${board.id}`,
             ...((board?.playlist || this.radioSlot) && caloriesEstimate !== undefined ? { calories: caloriesEstimate } : {}),
             durationSec: Math.round(gameplay.session.timelinePositionMs / 1000), score: { points: this.songAward.score } });
@@ -5290,7 +5292,7 @@ export class AeroGame extends HTMLElement {
     const durationSec = Math.round(gameplay.session.timelinePositionMs / 1000);
     if (!(durationSec > 0)) return;
     const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0], this.athleteWeightKg);
-    this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
+    this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? activityXrInput(this.sessionXrMode) : "webcam",
       ...(caloriesEstimate === undefined ? {} : { calories: caloriesEstimate }), durationSec,
       score: { points: Number(gameplay.scorePartitions?.[0]?.score ?? 0) } });
   }
@@ -5313,7 +5315,7 @@ export class AeroGame extends HTMLElement {
     if (!this.livePartialPosted && durationSec > 0 && (this.radioSlot || reason === "completed" || (rated && durationSec >= 60))) {
       this.livePartialPosted = true;
       const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0], this.athleteWeightKg);
-      this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
+      this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? activityXrInput(this.sessionXrMode) : "webcam",
         ...(caloriesEstimate === undefined ? {} : { calories: caloriesEstimate }), durationSec,
         score: { points: this.songAward?.score ?? Number(gameplay.scorePartitions?.[0]?.score ?? 0) } }, joinedAtMs);
     }
@@ -5333,7 +5335,7 @@ export class AeroGame extends HTMLElement {
       const provider = lineage?.sourceProvider ?? lineage?.provider ?? "beatsaver", sourceId = lineage?.sourceId ?? null;
       const eventTypes = new Map(content.resolvedEvents.map((event) => [String(event.eventId), String(event.authoredBeat?.type ?? "")]));
       const region = typeof this.athleteRegion === "function" ? this.athleteRegion() : this.athleteRegion;
-      const event = songPlayEvent({ result, ...songActivity(gameplay.session, this.sessionInputKind, partition, this.athleteWeightKg), sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", score: { points: this.songAward?.score ?? Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
+      const event = songPlayEvent({ result, ...songActivity(gameplay.session, this.sessionInputKind, partition, this.athleteWeightKg), sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", xrMode: this.sessionXrMode, score: { points: this.songAward?.score ?? Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
       if (event) this.submitSongPlay(event);
     } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
   }

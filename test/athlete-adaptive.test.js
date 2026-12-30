@@ -198,6 +198,8 @@ test("song_play event: accuracy as a percent, sections 0-1, punches for Boxing o
   assert.equal(boxing.punches, 2, "hit straights/hooks/uppercuts only; guards, knees, misses and shadow judgements do not count");
   assert.equal(boxing.region, "US");
   assert.equal(boxing.input, "vr"); assert.equal(boxing.mode, "boxing"); assert.equal(boxing.ratingKey, "boxing-vr"); assert.equal(boxing.durationSec, 181);
+  // kp69: a counted song in an AR session posts input "ar".
+  assert.equal(songPlayEvent({ result, sections: [], song: null, completed: true, mode: "boxing", input: "xr", xrMode: "ar", score: { points: 1, combo: 1 }, judgements, eventTypes }).input, "ar");
   const flow = songPlayEvent({ result: { ...result, ratingKey: "flow-webcam" }, sections: [], song: null, completed: false, mode: "flow", input: "camera", score: { points: 1, combo: 1 }, judgements, eventTypes, region: "nope" });
   assert.ok(flow);
   assert.equal("calories" in flow, false, "Missing hit data is not zero calories");
