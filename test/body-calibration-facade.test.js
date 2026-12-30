@@ -957,8 +957,15 @@ for(const fails of [false,true])test(`actual cancel during camera/model preparat
   assert.equal(h.lease.snapshot().ownerInstanceId,null);
 });
 
-test('actual explicit model Retry replaces only failed adapter and keeps the same live camera observer',async t=>{
-  const h=trackingHarness(t,{failFirst:true});await assert.rejects(h.game.prepareBodyTracking(),/real controlled model failure/);await flushTracking();
+for(const afterFrame of [false,true])test(`explicit model Retry replaces failed adapter and keeps one camera observer (after frame: ${afterFrame})`,async t=>{
+  const gate=afterFrame?deferred():null,h=trackingHarness(t,{gate,failFirst:true});
+  const failed=assert.rejects(h.game.prepareBodyTracking(),/real controlled model failure/);
+  if(gate){
+    await flushTracking();h.present(1);
+    assert.equal(h.game.getBodyTrackingSnapshot().feed?.source,h.videoElement,'camera is showing frames before model failure');
+    gate.resolve();
+  }
+  await failed;await flushTracking();
   assert.equal(h.game.getBodyTrackingSnapshot().state,'failed');assert.equal(h.frames.size,1);
   await assert.rejects(h.game.prepareBodyTracking(),/real controlled model failure/);assert.equal(h.imports,1);
   await h.game.prepareBodyTracking({retry:true});assert.equal(h.imports,2);assert.equal(h.loads,2);assert.equal(h.disposed,1);

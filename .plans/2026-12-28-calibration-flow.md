@@ -1,5 +1,7 @@
 # Calibration flow — Dec 28
 
+**10:55 PM ET Dec 29 — 9n8ib model recovery.** The native facade test now also waits for the first synthetic camera frame before failing model loading. Retry returned tracking to ready with one camera observer. The original immediate failure case remains. All 416 source tests passed. The real panel, persistence and Back still need built evidence after the hold.
+
 **10:40 PM ET Dec 29 — 9n8ib source correction.** Reproduced `Error` instead of `NotAllowedError` through the real video facade. Preserved the browser exception name when starting tracking. Four new camera cases exercise the initial request and Retry. All 415 facade, host, onboarding and calibration tests passed. Next: built recovery checks when the timing hold ends and a browser slot is assigned.
 
 **10:39 PM ET Dec 29 — 9n8ib diagnosis.** Camera failures should say blocked or unavailable. The video facade returns `errorName` for a rejected browser request, but `prepareBodyTracking` throws a plain `Error`. The host therefore selects “Tracking couldn't load”. Earlier host tests supplied named exceptions directly. Rendering cannot restore lost names. A simultaneous model failure is also possible; isolate the camera by using a working model adapter and rejecting only `getUserMedia` through the actual video facade. Check the rejection name before changing the wrapper, then preserve permission, cancellation and unavailable categories there. Browser behavior remains unverified during the hold.
