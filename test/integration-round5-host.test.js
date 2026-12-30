@@ -1869,6 +1869,15 @@ test('webcam start and tracking recovery keep the HUD and retire preparation on 
   assert.equal(run.preparation, preparation);
 });
 
+test('yx7sj: a VR song waiting for its controllers says so instead of a loading label', () => {
+  const f = fixture(), { context: c } = f, run = runFixture(f);
+  run.xr = true; c.menu.xr = { ...c.menu.xr, active: true };
+  const label = () => { c.probe.syncFlatGameplay({ session: { state: 'paused_tracking' } }); return c.flatUi.view; };
+  assert.equal(label().loadingPhase, 'body-readiness'); assert.equal(label().needsPose, false); assert.equal(c.round5Host.route, 'between');
+  c.game.hostedNeedsPose = true; assert.equal(label().needsPose, true);
+  c.game.radioCountIdle = () => true; assert.equal(label().loadingPhase, 'session-start');
+});
+
 test('Pause projects whole audio steps without rewriting saved gains and round-trips each channel', () => {
   const f = fixture(), { context: c } = f;
   runFixture(f, false);

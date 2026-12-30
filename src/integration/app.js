@@ -496,7 +496,7 @@ const switcher = createThemeSwitcher({
       equipmentRayOrigin: (hand) => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'
         ? game.graph?.renderer?.getXrEquipmentRayOrigin?.(hand) ?? null : null,
       // A headset recentre makes the athlete's new forward zero.
-      onXrRecentre: () => { menuYaw = 0; },
+      onXrRecentre: () => { menuYaw = 0; game.recentreHostedVr?.({ reset: true }); },
       onXrEntry: () => { menuYaw = 0; return game.holdContentForXrEntry(); },
       // Hosted gameplay draws in this app: its frames keep synchronous links (its pools are warmed).
       deferProgramLinks: () => state.mode === "menu" });
@@ -1156,7 +1156,8 @@ function syncBetween(gameplay) {
     score: outgoing?.score, outgoingSummary: outgoing, completionText: outgoing?.end === "completed" ? "Song complete" : "",
     nextSong: view.playlist.songs[run.position], lastSong: outgoing ? view.playlist.songs[run.position - 1] : undefined,
     mode: gameplayMode(), countdownPaused: false, remainingSec: value,
-    loadingPhase: counting ? value === undefined ? "Native countdown" : `Starts in ${value}` : session.state === "paused_tracking" ? "Tracking paused" : "Waiting for native calibration" });
+    needsPose: run.xr && game.hostedNeedsPose === true,
+    loadingPhase: !counting && run.xr ? game.radioCountIdle?.(gameplay) ? "session-start" : "body-readiness" : counting ? value === undefined ? "Native countdown" : `Starts in ${value}` : session.state === "paused_tracking" ? "Tracking paused" : "Waiting for native calibration" });
   return true;
 }
 function syncFlatGameplay(gameplay = flatUi.session) {

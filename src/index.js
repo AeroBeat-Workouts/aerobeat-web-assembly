@@ -27,7 +27,7 @@ import {
 } from "@aerobeat/web-contracts";
 import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson, xrFlowRowY } from "@aerobeat/web-gameplay";
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
-import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
+import { captureXrBodyMetrics, isXrBodyMetrics, placeXrBody, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
 import { hostedFrameBreak } from "./hosted-frame-break.js";
 import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
@@ -135,7 +135,7 @@ const VISUAL_TEST_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_ses
 const XR_PLAY_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
 /** Hold the controller T-pose this long to calibrate camera-free VR Play. */
 const XR_TPOSE_HOLD_MS = 1000;
-/** Controllers missing this long pause VR Play for a fresh T-pose. */
+/** Controllers missing this long pause VR Play until they are back (standalone: a fresh T-pose). */
 const XR_LOSS_PAUSE_MS = 300;
 // T16 (0.0.75): per-mode camera defaults from Derrick's 0.0.74 playtest.
 // Flow: height 1, depth(Z) 5, pitch 0, yaw 0 (same as the shared default).
@@ -4409,9 +4409,10 @@ export class AeroGame extends HTMLElement {
     this.removeAttribute?.("data-hosted-native-hud-hidden");
     const xrSession = host.app.xr.session;
     const onVisibility = () => {
+      if (this.hostedVr === owner && xrSession.visibilityState !== "visible") this.recentreHostedVr();
       if (this.hostedVr !== owner || owner.preparing || this.hostedPlayEnding || xrSession.visibilityState === "visible") return;
       const session = graph.gameplay.getSnapshot().session;
-      if (session.purpose === "play" && session.state === "playing") void this.pause("xr_visibility").catch(error => this.handleError(error));
+      if (session.purpose === "play" && ["playing", "countdown", "paused_tracking"].includes(session.state)) void this.pause("xr_visibility").catch(error => this.handleError(error));
     };
     const owner = { ...host, preparing: true, afterCompletedSong: options.afterCompletedSong === true, removeVisibility: () => xrSession?.removeEventListener?.("visibilitychange", onVisibility) };
     xrSession?.addEventListener?.("visibilitychange", onVisibility, { signal: this.activeAbort.signal });
@@ -4434,14 +4435,23 @@ export class AeroGame extends HTMLElement {
     }
   }
 
+  /** The headset was off, left or recentred: place the playfield at the athlete again when the song resumes. */
+  recentreHostedVr({ reset = false } = {}) {
+    if (this.hostedVr && this.xrPresentation) { this.xrPresentation.replaceBody = true; if (reset) this.xrPresentation.spaceReset = true; }
+    else if (this.hostedVrCalibration) this.hostedVrCalibration.replaceBody = true; // Between two songs.
+  }
+
+  /** Whether hosted VR waits for a held T-pose (an asked-for recalibration), not just for tracked controllers. */
+  get hostedNeedsPose() { const xr = this.xrPresentation; return Boolean(this.hostedVr && xr && !xr.hostedStart && !xr.playCalibrationId && !xr.keptCalibration); }
+
   /** icydw: the VR/AR session ended mid-song and the paused song still belongs to this host (Workout Interrupted). */
   /** @returns {"vr"|"ar"|null} */
   get hostedInterrupted() { return this.hostedVr?.interrupted && !this.xrPresentation && !this.hostedPlayEnding ? this.hostedVr.interrupted.mode : null; }
 
   /**
    * icydw: take the interrupted paused song back into the host's new VR/AR session. Same run, song,
-   * clock and score; no new session start and no T-pose prompt (the head estimates the body, as on
-   * hosted entry). The song stays paused: the athlete resumes from the normal VR Pause.
+   * clock and score; no new session start and no T-pose prompt (the measured body is placed
+   * at the head on Resume). The song stays paused: the athlete resumes from the normal VR Pause.
    * @param {{app:any,camera:any,parent:any}} host
    */
   async rejoinHostedVr(host) {
@@ -4451,9 +4461,10 @@ export class AeroGame extends HTMLElement {
     graph.renderer.attachHosted(host);
     const xrSession = host.app.xr.session;
     const onVisibility = () => {
+      if (this.hostedVr === owner && xrSession.visibilityState !== "visible") this.recentreHostedVr();
       if (this.hostedVr !== owner || owner.preparing || this.hostedPlayEnding || xrSession.visibilityState === "visible") return;
       const session = graph.gameplay.getSnapshot().session;
-      if (session.purpose === "play" && session.state === "playing") void this.pause("xr_visibility").catch(error => this.handleError(error));
+      if (session.purpose === "play" && ["playing", "countdown", "paused_tracking"].includes(session.state)) void this.pause("xr_visibility").catch(error => this.handleError(error));
     };
     const owner = { ...host, preparing: true, afterCompletedSong: false, removeVisibility: () => xrSession?.removeEventListener?.("visibilitychange", onVisibility) };
     xrSession?.addEventListener?.("visibilitychange", onVisibility, { signal: this.activeAbort.signal });
@@ -4461,8 +4472,8 @@ export class AeroGame extends HTMLElement {
     try {
       await this.enterVr({ play: true, anySong: true, hostedOwner: owner });
       if (this.hostedVr !== owner || !this.xrPresentation) throw new Error("hosted_vr_rejoin_failed");
-      // The head places the athlete in the new session's space, as on hosted entry (no T-pose prompt).
-      Object.assign(this.xrPresentation, { hostedStart: true, rejoinCalibrationId: previous.interrupted.calibrationId ?? null, playCalibrationSeq: previous.interrupted.seq ?? 0 });
+      // The head places the athlete in the new session's space, with the proportions already measured (no T-pose prompt).
+      Object.assign(this.xrPresentation, { hostedStart: true, replaceBody: true, measuredProfile: previous.interrupted.profile ?? null, rejoinCalibrationId: previous.interrupted.calibrationId ?? null, playCalibrationSeq: previous.interrupted.seq ?? 0 });
       owner.preparing = false;
     } catch (error) {
       // Still interrupted: End workout must keep stopping this song.
@@ -4729,7 +4740,7 @@ export class AeroGame extends HTMLElement {
         if (this.graph !== graph || (this.hostedVr ?? this.hostedFlat) !== hostedOwner) return;
         // Keep the T-pose for the next song in this host session (playlist advance).
         const presentation = this.xrPresentation, xrSession = this.hostedVr?.app?.xr?.session ?? null;
-        if (presentation && !presentation.estimatedBody && presentation.playCalibrationId !== null && xrSession) this.hostedVrCalibration = { session: xrSession, body: presentation.body, mode: presentation.mode, seq: presentation.playCalibrationSeq };
+        if (presentation && !presentation.estimatedBody && presentation.playCalibrationId !== null && xrSession) this.hostedVrCalibration = { session: xrSession, body: presentation.body, mode: presentation.mode, seq: presentation.playCalibrationSeq, measuredProfile: presentation.bodyMetricsProfile ?? presentation.measuredProfile ?? null, replaceBody: presentation.replaceBody === true };
         if (flat) this.stopFrameLoop();
         // The next playlist song is ready: leave the finished track and sabers up until its first frame (tn7go).
         const keepScene = reason === "completed" && Boolean(this.hostedVr && this.hostedContinuationFeedback);
@@ -4910,6 +4921,8 @@ export class AeroGame extends HTMLElement {
       }
       presentation.recentred = true; presentation.playCalibrationSeq = kept.seq; presentation.keptCalibration = true;
       presentation.bodyMetricsProfile = kept.bodyMetricsProfile ?? null;
+      presentation.measuredProfile = kept.measuredProfile ?? null; // Proportions only: the kept body is not placed again.
+      presentation.replaceBody = kept.replaceBody === true;
       presentation.bodyMetricsHand = kept.activeHand; presentation.bodyMetricsSeated = kept.seated;
     }
     else this.hostedVrCalibration = null;
@@ -4942,12 +4955,12 @@ export class AeroGame extends HTMLElement {
           // icydw: a hosted song interrupted by the end of the VR/AR session stays this run's, paused
           // (Workout Interrupted): rejoinHostedVr takes it back into a new session, endHostedPlay stops it.
           // A lock-step station run still leaves the station, and a song still loading keeps its own cleanup.
-          if (this.hostedVr && !this.hostedVr.preparing && !this.hostedPlayEnding && !this.radioSlot && ended && this.sessionInputKind === "xr" && ended.purpose === "play" && ["playing", "countdown", "paused_manual"].includes(ended.state)) {
+          if (this.hostedVr && !this.hostedVr.preparing && !this.hostedPlayEnding && !this.radioSlot && ended && this.sessionInputKind === "xr" && ended.purpose === "play" && ["playing", "countdown", "paused_manual", "paused_tracking"].includes(ended.state)) {
             // The same calibration identity carries into the new session, so the song resumes as itself.
-            this.hostedVr.interrupted = { mode: presentation.xrMode === "ar" ? "ar" : "vr", calibrationId: presentation.playCalibrationId, seq: presentation.playCalibrationSeq };
+            this.hostedVr.interrupted = { mode: presentation.xrMode === "ar" ? "ar" : "vr", calibrationId: presentation.playCalibrationId, seq: presentation.playCalibrationSeq, profile: presentation.bodyMetricsProfile ?? presentation.measuredProfile ?? null };
           }
           this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false, ...(this.hostedVr ? { hosted: true } : {}) } }));
-          if (ended && !this.hostedPlayEnding && this.sessionInputKind === "xr" && ended.purpose === "play" && (ended.state === "playing" || ended.state === "countdown")) void this.pause("xr_exit").catch((error) => this.handleError(error));
+          if (ended && !this.hostedPlayEnding && this.sessionInputKind === "xr" && ended.purpose === "play" && ["playing", "countdown", "paused_tracking"].includes(ended.state)) void this.pause("xr_exit").catch((error) => this.handleError(error));
           if (this.testAutomaticFeedbackEnabled !== presentation.automaticFeedback) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; }
           if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
           const running = this.frameTimer !== 0;
@@ -5694,8 +5707,8 @@ export class AeroGame extends HTMLElement {
 
   /**
    * Camera-free Play can start from live tracking without a measured profile when hosted.
-   * Standalone entry, explicit recalibration and sustained tracking loss
-   * still require a held pose.
+   * Standalone entry, explicit recalibration and standalone sustained tracking
+   * loss still require a held pose.
    */
   xrPlayFrame(graph, session, frameNow, audioClock = null) {
     const presentation = this.xrPresentation, mode = this.equipmentModeForSession(session);
@@ -5738,8 +5751,21 @@ export class AeroGame extends HTMLElement {
         console.info(`[aerobeat] VR calibration measured from the current held pose; ${mode}`);
         presentation.body = /** @type {NonNullable<typeof tposeBody>} */ (tposeBody); presentation.mode = mode; presentation.calibration = tpose; presentation.recentred = true; presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
         presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
+        presentation.bodyMetricsProfile = null; presentation.replaceBody = false;
+        presentation.measuredProfile = captureXrBodyMetrics({ committed: true, calibrationId: presentation.playCalibrationId, calibration: presentation.body, head, grips, activeHand, seated });
         graph.renderer.setXrRig(xrRendererRig(tpose));
       }
+    }
+    // y3oqh: after the headset was off, left or recentred, the old place no longer means anything. Resume
+    // puts the same body where the athlete now stands; never mid-swing, and not while the menu is still up.
+    if (presentation.replaceBody && presentation.playCalibrationId !== null && tracked && ["calibrating", "countdown", "paused_tracking"].includes(session.state)) {
+      const prepared = this.authoredTransitionsForContent();
+      const headingDegrees = prepared ? authoredTransitionStateAt(prepared.timeline, authoredFrameSongMs(session, audioClock)).headingDegrees : 0;
+      const profile = presentation.bodyMetricsProfile ?? presentation.measuredProfile ?? null;
+      if (profile) presentation.estimatedBody = false; // Measured proportions: the next song keeps this body.
+      presentation.body = placeXrBody(profile, presentation.body, { head, grips, activeHand, headingDegrees });
+      presentation.mode = mode; presentation.calibration = xrModeCalibration(presentation.body, mode); presentation.replaceBody = false; presentation.spaceReset = false;
+      graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
     }
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
     const frameCalibration = presentation.frameCalibration = this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock));
@@ -5751,15 +5777,17 @@ export class AeroGame extends HTMLElement {
       return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: null, readiness: "calibration_required" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) };
     }
     if (!frame) {
-      // Render-only frames can lack grips until the system menu releases input.
-      if (session.state === "paused_manual" && session.pauseReason === "xr_visibility") {
+      // yx7sj: a held song needs no controllers (asleep, headset off, system menu): keep its calibration.
+      if (session.state === "paused_manual") {
         presentation.lostSinceMs = null;
         return { input: null };
       }
       if (presentation.lostSinceMs === null) presentation.lostSinceMs = frameNow;
       if (frameNow - presentation.lostSinceMs < XR_LOSS_PAUSE_MS) return { input: null };
       const lostCalibrationId = presentation.playCalibrationId;
-      presentation.playCalibrationId = null; presentation.lostSinceMs = null; this.xrEquipment = null;
+      // yx7sj: hosted play waits for the controllers and then counts back in by itself. Standalone asks for a new T-pose.
+      if (!this.hostedVr) { presentation.playCalibrationId = null; presentation.lostSinceMs = null; }
+      this.xrEquipment = null;
       return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: lostCalibrationId, readiness: "paused_tracking" }), tracking: Object.freeze({ gameplayPaused: true, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) };
     }
     presentation.lostSinceMs = null;
@@ -6068,7 +6096,8 @@ export class AeroGame extends HTMLElement {
     const kneeLook = (this.kneeStrikeTuning ?? defaultKneeStrikeTuning).look;
     const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).filter(({phases}) => phases.contactMs < nextCutMs).map(({eventId,endpointSide,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,endpointSide,phases,...kneeSpawnTiming(phases.contactMs,{spawnDistanceWorldUnits,flyInMs:skyMode==="prelude"?this.testPresentationConfig.skyPreludeDurationMs:0},kneeLook,canonicalWorldUnitsPerMs),ghostStartMs:phases.prepareStartMs,trails,view})).sort((a,b)=>a.beatCenterMs-b.beatCenterMs).slice(0,16) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
-    this.hostedHudYaw = this.hostedVr && this.xrPresentation
+    // A headset recentre makes straight ahead zero: the menu goes there at once, the playfield on Resume.
+    this.hostedHudYaw = this.hostedVr && this.xrPresentation && !this.xrPresentation.spaceReset
       ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? this.hudLaneYawDegrees(authored.timeline, nowMs) : 0) : 0;
     return {
       // A knee word without its strike (paused, hidden, or past the 16 cap) has nothing to draw against.
