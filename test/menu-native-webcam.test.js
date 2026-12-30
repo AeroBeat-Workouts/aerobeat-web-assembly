@@ -107,7 +107,8 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
   const tick = () => updates.emit('update');
   const mapped = () => { tick(); assert.equal(writes.at(-1)?.[0]?.x, 1360); };
   const disabled = () => { tick(); assert.equal(writes.at(-1), null); };
-  mapped();
+  assert.equal(m.hands.mode, 'mouse-only'); tick(); assert.equal(writes.length, 0, 'no wrist ownership before opt-in');
+  context.cameraMenuControls.set('two-hand-hold'); mapped();
   context.state.mode = 'game'; context.flatUi.phase = 'playing'; disabled(); assert.equal(m.selectorsVisible, false);
   context.flatUi.phase = 'paused'; mapped(); assert.equal(m.selectorsVisible, true);
   context.flatUi.calibration = {}; disabled(); context.flatUi.calibration = null;
@@ -133,12 +134,13 @@ test('normal integration never mounts the standalone camera/CV factory', () => {
 
 test('camera menu preference validates its closed enum, defaults and survives device-local reload', () => {
   assert.equal(CAMERA_MENU_CONTROL_OPTIONS[0].id, 'mouse-only');
-  assert.equal(CAMERA_MENU_CONTROL_OPTIONS[0].label, 'Mouse Only');
+  assert.equal(CAMERA_MENU_CONTROLS_SETTING.label, 'Experiments');
+  assert.equal(CAMERA_MENU_CONTROL_OPTIONS[0].label, 'None');
   assert.deepEqual(CAMERA_MENU_CONTROL_OPTIONS.map(option => option.id), WEBCAM_CONTROL_MODES);
   const rows = new Map(), storage = { getItem: key => rows.get(key) ?? null, setItem: (key, value) => rows.set(key, value) };
   for (const stored of [null, 'garbage', '"either"', '{}', '[]', '42', '"vr"']) {
     if (stored === null) rows.clear(); else rows.set(CAMERA_MENU_CONTROLS_KEY, stored);
-    assert.equal(createCameraMenuControls({ storage }).value, 'two-hand-hold');
+    assert.equal(createCameraMenuControls({ storage }).value, 'mouse-only');
   }
   const controls = createCameraMenuControls({ storage });
   for (const { id } of CAMERA_MENU_CONTROL_OPTIONS) {
@@ -153,7 +155,7 @@ test('camera menu preference validates its closed enum, defaults and survives de
 test('unavailable preference storage does not disable the current-page menu mode', () => {
   const storage = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
   const controls = createCameraMenuControls({ storage });
-  assert.equal(controls.value, 'two-hand-hold');
+  assert.equal(controls.value, 'mouse-only');
   assert.equal(controls.set('point-swipe'), true); assert.equal(controls.value, 'point-swipe');
   assert.deepEqual(controls.model(), { title: 'Camera Menu Controls', subtitle: null, value: 'point-swipe', enabled: true,
     options: CAMERA_MENU_CONTROL_OPTIONS, error: null });
@@ -210,7 +212,7 @@ test('actual Settings dispatch opens camera controls separately and synchronous 
   assert.equal(recalibrations, 1, 'header requests fresh measurement, not the input picker');
   rendered.actions['camera-menu-controls'](); assert.equal(host.route, 'camera-menu-controls');
   assert.equal(recalibrations, 1, 'opening controls does not recalibrate twice');
-  assert.equal(rendered.model.title, 'Camera Menu Controls'); assert.equal(rendered.model.value, 'two-hand-hold');
+  assert.equal(rendered.model.title, 'Camera Menu Controls'); assert.equal(rendered.model.value, 'mouse-only');
   assert.equal(rendered.model.options, CAMERA_MENU_CONTROL_OPTIONS);
   const nativePart = {}, input = { type: 'native-test' }, camera = rendered;
   camera.actions.setCameraControls('point-swipe', nativePart, input);
@@ -229,7 +231,7 @@ test('actual read-only actor port reports native frame and counters without expo
   assert.ok(start >= 0 && end > start);
   const port = vm.runInContext(`({${appSource.slice(start, end)}}).round5`, context);
   const observation = port.webcamMenu;
-  assert.equal(observation.mode, 'two-hand-hold'); assert.equal(observation.tracking, true);
+  assert.equal(observation.mode, 'mouse-only'); assert.equal(observation.tracking, true);
   assert.equal(observation.sourceId, frame.sourceId); assert.equal(observation.timestampMs, frame.timestampMs);
   assert.equal(observation.nativeCv, nativeCv); assert.equal(Object.isFrozen(observation), true);
   assert.equal(Object.getOwnPropertyDescriptor(port, 'webcamMenu').set, undefined);
