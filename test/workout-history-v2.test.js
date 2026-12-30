@@ -239,6 +239,23 @@ test('7ok0: old rows take names and covers from what the page knows, never a raw
   assert.ok(covers.every(([url, variants]) => url || variants), 'no cover lookup without art');
 });
 
+test('7ok0: a playlist the page does not know shows the cover the server names; a known cover wins', async () => {
+  const known = [{ id: 'mine', name: 'Mine', cover: 'https://img/local.png', maps: [] }];
+  const old = { mode: null, input: null, grade: null, accuracy: null, feverKept: null, points: null, durationSec: null, calories: null };
+  const t = setup(() => ({ status: 200, body: { items: [
+    item('p1', { ...old, title: 'Old Daily', cover: 'https://img/server.png', playlist: 'daily-old', songs: [] }),
+    item('p2', { ...old, title: 'Mine', cover: 'https://img/server2.png', playlist: 'mine', songs: [] }),
+    item('p3', { ...old, title: 'Removed', cover: null, playlist: 'gone', songs: [] }),
+    item('s1', { ...old, kind: 'song', title: 'Song', cover: 'https://img/server3.png', playlist: null, songs: [{ song: 'beatsaver:aa' }] }),
+  ], nextCursor: null } }), { known, coverImage: (url, variants) => ({ url, variants }) });
+  await t.controller.load();
+  const [p1, p2, p3, s1] = t.controller.model().rows;
+  assert.deepEqual(p1.cover, { url: 'https://img/server.png', variants: undefined });
+  assert.deepEqual(p2.cover, { url: 'https://img/local.png', variants: undefined }, 'known cover first');
+  assert.equal(p3.cover, null, 'a removed playlist has no cover');
+  assert.equal(s1.cover, null, 'song rows take covers only from known songs');
+});
+
 test('7ok0: the known list is read once per page, not on each keystroke', async () => {
   let reads = 0;
   const c = createHistoryController({ request: () => Promise.resolve({ status: 200, body: { items: [item('a')], nextCursor: null } }), isCurrent: () => true, refresh: () => {},

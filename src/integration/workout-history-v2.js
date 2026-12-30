@@ -110,7 +110,9 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
       songs: catalog?.maps?.length ? catalog.maps.map((m, i) => ({ id: String(i), title: m.songName || m.name || 'Unknown song', length: minutes(m.seconds) }))
         : songs.map(s => ({ id: s.id, title: s.title, length: null })) } : null;
     return { id: item.id, kind: playlist ? 'playlist' : 'song', title,
-      cover: cover(playlist ? catalog ?? (songs.length === 1 ? found[0] : null) ?? found.find(m => m?.cover || m?.coverVariants) : found[0]),
+      // Known covers first (they may be GPU-compressed variants); else the cover the server names for a released playlist.
+      cover: cover(playlist ? catalog ?? (songs.length === 1 ? found[0] : null) ?? found.find(m => m?.cover || m?.coverVariants) : found[0])
+        ?? (playlist && item.cover ? coverImage(item.cover, undefined) ?? null : null),
       modeLabel: MODE_LABELS.get(item.mode ?? '') ?? null, inputLabel: INPUT_LABELS.get(item.input ?? '') ?? null,
       dateLabel: valid ? at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) }) : null,
       timeLabel: clock(item.durationSec), caloriesLabel: typeof item.calories === 'number' ? `${Math.round(item.calories)} kcal` : null,

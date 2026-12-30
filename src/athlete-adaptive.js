@@ -387,11 +387,8 @@ export function recordAdaptiveSong(store, plan, finished, nowMs, reason) {
   });
 }
 
-/** kp69: record "ar" for a run in an AR session. The server rejects an unknown input (400), so this
- * must not ship before the server accepts "ar"; false records AR runs as "vr" again. */
-export const RECORD_AR_INPUT = true;
-/** The activity input an XR run records: "ar" in an AR session, else "vr". @param {unknown} xrMode @param {boolean} [record] */
-export const xrInput = (xrMode, record = RECORD_AR_INPUT) => (record && xrMode === "ar" ? "ar" : "vr");
+/** kp69: the activity input an XR run records: "ar" in an AR session, else "vr". @param {unknown} xrMode */
+export const xrInput = (xrMode) => (xrMode === "ar" ? "ar" : "vr");
 
 /** Boxing punch families the judge can register as hits (guards and knee strikes are not punches). */
 const PUNCH_TYPE = /^(straight|hook|uppercut)_(left|right)$/u;
