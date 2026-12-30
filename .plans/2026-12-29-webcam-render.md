@@ -1,5 +1,9 @@
 # Keep flat webcam tracking responsive under render load
 
+Dec 29, 7:48 PM ET — Coordinator approved private A/B only, hidden transport first and then scene submission. No install or Moto test. Chip internal disk, slot 2, 8 GiB floor. Require matched pixels, score and main-thread ms/s, then fresh review before proposing one Moto comparison.
+
+Private D7djrqbP omits the hidden presenter during hosted webcam Play, preserving opacity. Baseline BL5NeCJS vs candidate, 30 s CDP ThreadTime, A/B then B/A: 168.2 vs 170.6 and 160.2 vs 203.8 ms/s. The presenter left the sampled stack but no net benefit demonstrated. Both recovered to 60 draws/s. The 3/6/9/12 s replay scores match at 100/1150/1700/3100. Pixel check not yet usable: the unchanged baseline differed from itself by 13.6–15.5% of pixels; candidate differed by 10.6–12.1%. Reproduce animation timing before claiming parity. Scratch cpu29-{base,transport}-{1,2} and match29-{b1,b2,t1}. Keep this candidate private.
+
 Dec 29, 7:34 PM ET — Offline profile only. Chip Chromium Intel Xe, existing BL5NeCJS, 412×810 synthetic Pro Boxing, silent fixture and synthetic wrists. Added 125 ms to reported worker duration only to engage existing pacing. Actual pose throughput stayed near 15/s. Fast → paced → recovered draws were 60 → 19.7 → 60/s. No page errors. Not Moto CPU or worker contention evidence.
 
 Pico scratch `../cpu29a.log`, `../cpu29a/cpu.json`, `../cpu-summary29.mjs`. PlayCanvas frameupdate to frameend brackets captured 1,804 updates including 580 draws in about 30 seconds. Of 2,078 main-thread samples inside non-draw frames, 576 (28%) were renderGameplay, including 396 (19%) inside renderGameplayScene. The hidden transport refresh took another 116 (6%). These are nested stack counts, not additive across parent and child. Across all frames the transport used 158 samples including opacity work. Sampling is approximate, not an FPS prediction.

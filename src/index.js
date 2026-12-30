@@ -4209,7 +4209,10 @@ export class AeroGame extends HTMLElement {
         const sessionState = graph.gameplay.getSnapshot().session.state;
         if (sessionState === "idle" && !visualTest) { this.lastContentSyncAtMs = frameNow; this.syncContentPlayback(); } else this.handleError(error);
       }
-      this.observeEnvironmentLoad(graph); this.syncCameraPresentation(); const rendererStartedAtMs=performance.now(); this.renderGameplay(graph,this.currentEquipmentPoses); const rendererCpuMs=performance.now()-rendererStartedAtMs; this.privatePerformance.record({ timestampMs:frameNow, rendererCpuMs, poseTimestampMs:graph.cv.getStatus().running&&this.latestPoseTimestampMs>=0?this.latestPoseTimestampMs:null, cv:graph.cv.getPerformanceSample?.(), camera:cameraPerformanceFormat(graph,this.videoElement()) }); this.syncDebugCameraControlState(); this.renderVisualTestTransport();
+      this.observeEnvironmentLoad(graph); this.syncCameraPresentation(); const rendererStartedAtMs=performance.now(); this.renderGameplay(graph,this.currentEquipmentPoses); const rendererCpuMs=performance.now()-rendererStartedAtMs; this.privatePerformance.record({ timestampMs:frameNow, rendererCpuMs, poseTimestampMs:graph.cv.getStatus().running&&this.latestPoseTimestampMs>=0?this.latestPoseTimestampMs:null, cv:graph.cv.getPerformanceSample?.(), camera:cameraPerformanceFormat(graph,this.videoElement()) }); this.syncDebugCameraControlState();
+      // Integration hides the standalone transport, but opacity still follows gameplay.
+      if (webcamPlay && this.hostedFlat && this.hasAttribute("data-integration-hosted")) this.syncBottomUiOpacity();
+      else this.renderVisualTestTransport();
       if (graph.gameplay.getSnapshot().session.state === "completed") void this.reconcileTerminalServices(graph);
       this.syncAbDownloadButton(graph.gameplay.getSnapshot());
       this.displayFrameCount += 1; this.cadenceLatestFrameAtMs = frameNow;
