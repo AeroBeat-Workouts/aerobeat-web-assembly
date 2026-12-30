@@ -26,7 +26,7 @@ import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integrat
 import * as activity from '../src/activity-calories.js';
 import { profileIcon } from '@aerobeat/web-ui/menu-kit';
 import { profileChoices } from '../src/integration/profile-choices.js';
-import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
+import { ONBOARDING_V2_ROUTES, headsetPosePrompt } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { effectiveAthleteDifficulty, difficultyLevels } from '../src/athlete-adaptive.js';
@@ -446,7 +446,7 @@ function fixture({storage, search = ''} = {}) {
       async setWorkoutModifiers(next) {Object.assign(modifiers,next);calls.push(['modifiers',next]);},
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
     createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2, renderWeeklyGoal, guestWeek,
-    ONBOARDING_V2_ROUTES,
+    ONBOARDING_V2_ROUTES, headsetPosePrompt,
     // Record Root's actual route/view/actions while running the real public adapter.
     // Canvas/native kit doubles provide source lifecycle proof only.
     renderOnboardingV2(kit, route, view, actions) {
@@ -1136,13 +1136,52 @@ function signedPhone(t) {
     rotate() { Object.assign(viewport, { width: 810, height: 412 }); c.framingRefresh(); } };
 }
 
-test('Create reframing retains the open upload and typed link', t => {
+for (const outcome of ['save', 'back', 'offline', 'changed account']) test(`Add Song checks the account pledge: ${outcome}`, async t => {
+  const f = signedPhone(t), c = f.context;
+  f.kit.batch = build => build();
+  c.setup = {};
+  c.myMusic = { state: {}, subscribe(fn) { fn({ songs: [{ sha: 'failed', state: 'failed', title: 'Previous upload' }] }); }, refresh() {}, closeOverlay() {} };
+  const start = source.indexOf('function showRightsSetup(');
+  vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
+  let saved = false;
+  c.auth.api.request = async (path, options) => {
+    if (path === '/v1/me/rights') {
+      assert.equal(options.method, 'PUT'); assert.equal(options.body.accepted, true); saved = true;
+    } else assert.equal(path, '/v1/music');
+    return { status: outcome === 'offline' ? 503 : 200, body: { rightsAcceptedAt: saved ? 'accepted' : null } };
+  };
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  c.probe.showRound5('create', { openUpload: true });
+  if (outcome === 'changed account') c.auth.athlete = { athleteId: 'other' };
+  await flush();
+  assert.ok(!f.part('upload-link'));
+  if (outcome === 'offline' || outcome === 'changed account') { assert.equal(c.round5Host.route, 'create'); return; }
+  assert.equal(c.round5Host.route, 'rights', JSON.stringify(f.calls.slice(-2)));
+  assert.ok(!f.part('ob-tracker'));
+  if (outcome === 'back') f.click('back');
+  else { f.click('rights-checkbox'); f.click('rights-continue'); }
+  await flush();
+  assert.equal(c.round5Host.route, 'create');
+  assert.equal(saved, outcome === 'save');
+  assert.equal(Boolean(f.part('upload-link')), saved);
+  assert.equal(c.auth.signedIn, true);
+  if (saved) {
+    f.click('upload-close');
+    await flush();
+    assert.ok(!f.part('upload-link'));
+    assert.ok(f.part('create-retry-0'), 'Close returns to upload history with Retry');
+  }
+});
+
+test('Create reframing retains the open upload and typed link', async t => {
   const f = signedPhone(t), c = f.context;
   f.kit.batch = build => build();
   let entry;
   c.createTextEntry = () => ({ requestQuery(options) { entry = options; } });
   c.myMusic = { state: {}, subscribe() {}, refresh() {}, closeOverlay() {} };
+  c.auth.api.request = async path => { assert.equal(path, '/v1/music'); return { status: 200, body: { rightsAcceptedAt: 'accepted' } }; };
   c.probe.showRound5('create', { openUpload: true });
+  await new Promise(resolve => setImmediate(resolve));
   const screen = c.round5Host.screen;
   assert.ok(f.part('upload-link'), JSON.stringify(f.calls.slice(-2)));
   f.click('upload-link');
@@ -1336,7 +1375,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   }
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*(?:\/\/[^\n]*\n\s*)*syncGameWeight\(\);\s*if \(auth.athlete\?\.athleteId\) try \{ pickerStorage\(\)\?\.setItem\(LAST_ACCOUNT_KEY, auth.athlete.athleteId\); \} catch \{[^\n]*\}\s*void checkOffline\(\);\s*completion.reset\(musicIdentity\(\)\);\s*if \(historyRoutes.includes\(vertical.route\) && !auth.athlete\?\.ageRequired\) completion.ensure\(musicIdentity\(\)\);\s*syncBookmarks\(\);\s*if \(vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity\(\)\) \{[\s\S]*?\n  \}\s*accountChoices\(\);\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(\) \{\s*(?:\/\/[^\n]*\n\s*)*const accountSetup = [^\n]+;\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*(?:\/\/[^\n]*\n\s*)*syncGameWeight\(\);\s*if \(auth.athlete\?\.athleteId\) try \{ pickerStorage\(\)\?\.setItem\(LAST_ACCOUNT_KEY, auth.athlete.athleteId\); \} catch \{[^\n]*\}\s*void checkOffline\(\);\s*completion.reset\(musicIdentity\(\)\);\s*if \(historyRoutes.includes\(vertical.route\) && !auth.athlete\?\.ageRequired\) completion.ensure\(musicIdentity\(\)\);\s*syncBookmarks\(\);\s*if \(vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity\(\)\) \{[\s\S]*?\n  \}\s*accountChoices\(\);\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.songEdits\?\.get\(run.map\)\?\.difficulty \?\? run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 
@@ -1530,10 +1569,10 @@ test('host passes the selected pointer mode only to flat play', async () => {
 
 test('host binds all six public onboarding routes to actual actions without manufacturing native readiness', () => {
   const { context: c, calls } = fixture();
-  const actions = { action() {}, cancel() {}, pick() {}, more() {}, toggle() {}, save() {} };
+  const actions = { action() {}, cancel() {}, back() {}, pick() {}, more() {}, toggle() {}, save() {} };
   const view = { month: 1, day: null, year: 2000, names: ['Existing#1234'], checked: false };
   const expected = { setup: ['selectInput', 'signIn', 'switchAccount'], 'setup-webcam': ['allowCamera', 'retry', 'back', 'continue'],
-    'setup-vr': ['enterVr', 'back'], birthday: ['action', 'cancel'], handle: ['pick', 'more', 'cancel'], rights: ['toggle', 'save', 'cancel'] };
+    'setup-vr': ['enterVr', 'back'], birthday: ['action', 'cancel'], handle: ['pick', 'more', 'cancel'], rights: ['toggle', 'save', 'back'] };
   for (const route of ONBOARDING_V2_ROUTES) {
     c.probe.showRound5(route, view, actions);
     const rendered = calls.filter(call => call[0] === 'onboarding-render' && call[1] === route).at(-1);
@@ -1570,9 +1609,17 @@ test('returning Webcam selection requires a fresh measured T pose despite compat
   c.game.getBodyCalibrationSnapshot = () => ({ source: 'webcam', status: 'measured', fresh: true,
     tracking: true, calibrationId: 'new-pose', measuredProfile: measured });
   c.game.captureBodyMetrics = () => measured;
+  let now = Date.now();
+  c.Date = class extends Date { static now() { return now; } };
   c.pollCalibrationSetup();
   await flush();
   assert.deepEqual(c.calibrationProfile.metrics().profiles.webcam, measured);
+  now += 934;
+  c.pollCalibrationSetup();
+  assert.equal(c.round5Host.route, 'setup-webcam');
+  now += 66; // Next eligible poll, exactly one second after measurement.
+  c.pollCalibrationSetup();
+  await flush();
   assert.equal(c.round5Host.route, 'home');
 });
 
@@ -2136,6 +2183,16 @@ test('Pause missing real native actions and last-song Next remain honestly unava
   assert.equal(actions.nextSong, undefined); assert.equal(actions.restart, undefined); assert.equal(actions.recalibrate, undefined);
   await c.probe.flatGameCommand('restart'); await c.probe.flatGameCommand('nextSong');
   assert.equal(f.calls.filter(v => v[0] === 'play-song').length, 0);
+});
+
+test('Home waits for the calibration fade only after headset or webcam setup', () => {
+  const kit = kitFixture(), delays = [];
+  const host = createRound5Host({ menu: menuFixture(), pc: {}, makeKit: () => kit });
+  for (const route of ['setup-webcam', 'home', 'setup-vr', 'home', 'setup', 'home']) {
+    host.show(route, () => ({ remove() {}, reveal({ delay }) { delays.push(delay); } }));
+  }
+  assert.deepEqual(delays, [0.15, 0.32, 0.15, 0.32, 0.15, 0.15]);
+  host.dispose();
 });
 
 test('registered actual onboarding routes retain one shared kit and retire it before an unported route',()=>{
