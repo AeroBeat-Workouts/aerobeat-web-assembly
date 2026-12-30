@@ -18,8 +18,10 @@ const songKey = map => {
   const provider = map?.provider ?? (map?.id ? 'beatsaver' : ''), mapId = map?.mapId ?? map?.id;
   return provider && mapId ? `${provider}:${provider === 'beatsaver' ? String(mapId).toLowerCase() : mapId}` : null;
 };
-/** A stored title, unless it is empty or a raw "provider:id" key (never shown). @param {string | null} t */
-const titled = t => (t && t.trim() && !/^[a-z]+:\S+$/.test(t) ? t : null);
+/** A raw song or playlist key: a known provider and an id ("beatsaver:1a2b", "upload:…"), never a title like "re:member" (iqcm). */
+const RAW_KEY = /^(?:beatsaver|upload|aerobeat):[\w.-]+$/i;
+/** A stored title, unless it is empty or a raw key (never shown). @param {string | null} t */
+const titled = t => (t && t.trim() && !RAW_KEY.test(t.trim()) ? t : null);
 const points = n => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : null);
 /** 1450 → "24:10", 3725 → "1:02:05". @param {number|null} s */
 const clock = s => {
@@ -73,7 +75,8 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
     else state.moreFailed = true; // Keep the cursor: the list offers "Couldn't load more · Retry".
     show();
   }
-  /** Known playlists by id and their songs by key, built again when a page arrives (never per keystroke). */
+  /** Known playlists by id and their songs by key, built again when a page arrives or the page's playlists change
+   * (knownChanged, yb9x), never per keystroke. */
   function lookup() {
     const playlists = new Map(), songs = new Map();
     for (const p of known()) {
@@ -107,7 +110,7 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
     const minutes = s => (typeof s === 'number' && s > 0 ? `${Math.max(1, Math.round(s / 60))} min` : null);
     // The Search/Library playlist hover: the catalog playlist's songs and lengths when known, else the run's songs.
     const hover = playlist ? { summary: [`${songs.length} ${songs.length === 1 ? 'song' : 'songs'}`, clock(item.durationSec)].filter(Boolean).join(' · '),
-      songs: catalog?.maps?.length ? catalog.maps.map((m, i) => ({ id: String(i), title: m.songName || m.name || 'Unknown song', length: minutes(m.seconds) }))
+      songs: catalog?.maps?.length ? catalog.maps.map((m, i) => ({ id: String(i), title: titled(m.songName || m.name || null) ?? 'Unknown song', length: minutes(m.seconds) }))
         : songs.map(s => ({ id: s.id, title: s.title, length: null })) } : null;
     return { id: item.id, kind: playlist ? 'playlist' : 'song', title,
       // Known covers first (they may be GPU-compressed variants); else the cover the server names for a released playlist.
@@ -160,5 +163,7 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
     openPlaylist(rowId) { const item = state.items.find(i => i.id === rowId); if (item?.playlist) openPlaylist?.(item.playlist); },
     deleteRun: id => { void remove(id); },
   };
-  return { state, model, actions, load: () => load(true) };
+  /** The page learned more playlists (catalog, My Music, a bookmark list): names and covers are read again on the next paint. */
+  const knownChanged = () => { index = null; };
+  return { state, model, actions, load: () => load(true), knownChanged };
 }

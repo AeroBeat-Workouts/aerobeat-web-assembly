@@ -68,10 +68,17 @@ for (const [name, answer, logged] of [
     // Account rechecks load again while still signed in: no second upload (1qjn: 13 POSTs after one sign-in).
     for (let i = 0; i < 5; i++) assert.equal(await h.sync.load('alice'), false);
     assert.equal(h.calls.length, 1, 'one upload per sign-in');
+    // The connection returns: one more try this sign-in, then none until the next sign-in (z9cy).
+    h.sync.online();
+    assert.equal(await h.sync.load('alice'), false);
+    assert.equal(h.calls.length, 2, 'one retry on reconnect');
+    h.sync.online();
+    assert.equal(await h.sync.load('alice'), false);
+    assert.equal(h.calls.length, 2, 'only once per sign-in');
     h.sync.signedOut();
     assert.equal(await h.sync.load('alice'), false, 'tried again after the next sign-in');
-    assert.equal(h.calls.length, 2);
-    assert.equal(h.calls[1][0], '/v1/me/bookmarks/merge');
+    assert.equal(h.calls.length, 3);
+    assert.equal(h.calls[2][0], '/v1/me/bookmarks/merge');
   });
 }
 

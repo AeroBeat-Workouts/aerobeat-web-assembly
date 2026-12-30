@@ -239,6 +239,33 @@ test('7ok0: old rows take names and covers from what the page knows, never a raw
   assert.ok(covers.every(([url, variants]) => url || variants), 'no cover lookup without art');
 });
 
+test('iqcm/s95j: a real title with a colon shows; raw keys in a catalog hover never do', async () => {
+  const known = [{ id: 'cat-1', name: 'Mixed', maps: [{ id: 'aa', songName: 'beatsaver:aa' }, { id: 'bb', songName: 're:member' }, { id: 'cc', name: '' }] }];
+  const old = { mode: null, input: null, grade: null, accuracy: null, feverKept: null, points: null, durationSec: null, calories: null };
+  const t = setup(() => ({ status: 200, body: { items: [
+    item('p1', { ...old, title: 're:member', playlist: 'gone', songs: [{ song: 'beatsaver:aa', title: 'Note:Two' }] }),
+    item('p2', { ...old, title: null, playlist: 'cat-1', songs: [{ song: 'beatsaver:aa' }] }),
+    item('p3', { ...old, title: 'UPLOAD:x1', playlist: 'gone-3', songs: [{ song: 'upload:x1', title: 'aerobeat:daily-1' }] }),
+  ], nextCursor: null } }), { known });
+  await t.controller.load();
+  const [p1, p2, p3] = t.controller.model().rows;
+  assert.deepEqual([p1.title, p1.songs[0].title], ['re:member', 'Note:Two'], 'iqcm: lowercase word:word titles are real names');
+  assert.deepEqual(p2.hover.songs.map(s => s.title), ['Unknown song', 're:member', 'Unknown song'], 's95j: hover names skip raw keys and blanks');
+  assert.deepEqual([p3.title, p3.songs[0].title], ['Unknown playlist', 'Unknown song'], 'provider keys in any case stay hidden');
+});
+
+test('yb9x: a playlist the page learns after the list loaded names its rows on the next paint', async () => {
+  const known = [];
+  const old = { title: null, mode: null, input: null, grade: null, accuracy: null, feverKept: null, points: null, durationSec: null, calories: null };
+  const t = setup(() => ({ status: 200, body: { items: [item('p1', { ...old, playlist: 'late-1', songs: [{ song: 'beatsaver:aa' }] })], nextCursor: null } }), { known });
+  await t.controller.load();
+  assert.equal(t.controller.model().rows[0].title, 'Unknown playlist');
+  known.push({ id: 'late-1', name: 'Late Daily', maps: [{ id: 'aa', songName: 'Late Song' }] });
+  assert.equal(t.controller.model().rows[0].title, 'Unknown playlist', 'no rebuild per paint');
+  t.controller.knownChanged();
+  assert.deepEqual([t.controller.model().rows[0].title, t.controller.model().rows[0].songs[0].title], ['Late Daily', 'Late Song']);
+});
+
 test('7ok0: a playlist the page does not know shows the cover the server names; a known cover wins', async () => {
   const known = [{ id: 'mine', name: 'Mine', cover: 'https://img/local.png', maps: [] }];
   const old = { mode: null, input: null, grade: null, accuracy: null, feverKept: null, points: null, durationSec: null, calories: null };

@@ -545,6 +545,8 @@ setInterval(() => { if (vertical.route === "home" && state.mode === "menu" && !s
 addEventListener("offline", () => { networkLost = true; void checkOffline(); });
 addEventListener("online", () => {
   networkLost = false;
+  // A bookmark upload that failed while offline gets one more try (z9cy).
+  bookmarkSync.online(); syncBookmarks();
   // A Retry already running began without a connection, so it is likely to fail.
   void Promise.resolve(dailyRetry).then(reconnectHome);
 });
@@ -2557,8 +2559,8 @@ function refreshRound5() {
   else if (vertical.route === "camera-menu-controls") round5Host.update(cameraMenuControls.model());
   else if (vertical.route === "themes") round5Host.update(themesView());
   else if (["library", "archive", "for-you"].includes(vertical.route)) round5Host.update(libraryView(vertical.route));
-  // 7ok0: a late history cover repaints its row.
-  else if (vertical.route === "history" && vertical.history) round5Host.update(menuIdentityView({}));
+  // 7ok0: a late history cover repaints its row; yb9x: playlists that arrived meanwhile name old rows.
+  else if (vertical.route === "history" && vertical.history) { vertical.history.controller.knownChanged?.(); round5Host.update(menuIdentityView({})); }
 }
 function onboardingView(route, data = {}) {
   data ??= {};
@@ -3925,7 +3927,8 @@ function backToMenu() {
       ...(awards && { awards }),
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId,
         // bfbg.50 Workout history row: the same Results summary Playlist Complete shows.
-        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? xrInput(run.xrMode) : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
+        // l8wf: the session the songs actually played in wins over the mode chosen at start (an XR run may start before presenting).
+        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? xrInput(game?.sessionXrMode ?? run.xrMode) : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (sameOwner) rememberOfflineRun(run);
