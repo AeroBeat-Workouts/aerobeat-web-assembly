@@ -15,7 +15,7 @@ import { createRound5Host } from '../src/integration/round5-host.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
 import { REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT } from '../src/integration/dmca-ui.js';
 import { isApiPlaylist, priorDailies, toMenuPlaylist } from '../src/integration/api-content.js';
-import { readView, toMusicPlaylist } from '../src/integration/my-music.js';
+import { readView, songsPlaylist, toMusicPlaylist } from '../src/integration/my-music.js';
 import { guestProgress } from '../src/integration/playlist-scores.js';
 import { boardChoices } from '../src/integration/song-boards.js';
 import { previewQueue } from '../src/integration/preview-order.js';
@@ -236,6 +236,39 @@ test('Recent resolves signed plays in activity order, deduplicates and opens the
   assert.equal(h.host.route, 'preview', h.notes.join('\n'));
   assert.equal(h.vertical.playlist.maps.length, 1);
   assert.equal(h.vertical.playlist.maps[0].mapId, '63ea');
+});
+
+test('jc61: Workout history Open on a song row opens the song alone; a playlist row opens the playlist', async t => {
+  const h = fixture(t), requests = [], lookups = [];
+  h.context.songsPlaylist = songsPlaylist;
+  h.context.content.playlistOfTheDay = { id: 'known', name: 'Known', source: 'aerobeat-api', maps: [
+    { provider: 'beatsaver', mapId: '63EA', songName: 'Played song' }, { provider: 'beatsaver', mapId: 'bb', songName: 'Other' },
+  ] };
+  Object.assign(h.context.auth, { signedIn: true, athlete: { athleteId: 'alice' }, api: { request: async path => { requests.push(path); return { status: 404, body: null }; } } });
+  h.context.myMusic = { owner: 'alice', state: { view: readView({ songs: [
+    { provider: 'upload', mapId: 'pkg-one', songId: 'upload-one', title: 'My upload', state: 'ready', sha: 'hash' },
+  ] }) } };
+  h.context.beatsaverDetails = async playlists => { lookups.push([...playlists[0].songs].map(s => s.mapId).join());
+    return new Map([['af9', { id: 'af9', songName: 'Looked up', mapper: 'Mapper', cover: 'https://cdn.example/af9.jpg' }]]); };
+  h.run(['historyCatalog', 'historyKnown', 'openHistoryPlaylist', 'openHistorySong', 'selectPlaylist'].map(hook).join('\n'));
+  const open = async id => { h.vertical.route = 'history'; h.vertical.playlist = null; await h.run(`openHistoryPlaylist(${JSON.stringify(id)})`); h.settle(); return h.vertical.playlist && JSON.parse(JSON.stringify(h.vertical.playlist)); };
+  // A song the page knows opens alone, with no lookup.
+  let opened = await open('beatsaver:63ea');
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  assert.deepEqual([opened.id, opened.source, opened.maps.map(m => m.mapId)], ['beatsaver:63ea', 'beatsaver-search', ['63EA']]);
+  // An unknown BeatSaver song is read from BeatSaver, never fetched as a playlist.
+  opened = await open('beatsaver:af9');
+  assert.deepEqual([opened.name, opened.maps.length, opened.maps[0].provider, opened.maps[0].mapId, opened.cover], ['Looked up', 1, 'beatsaver', 'af9', 'https://cdn.example/af9.jpg']);
+  assert.deepEqual(lookups, ['af9']);
+  // An upload My Music has opens alone; one it no longer has does not open.
+  opened = await open('upload:upload-one');
+  assert.deepEqual([opened.id, opened.source, opened.maps.map(m => m.songId)], ['upload:upload-one', 'my-music', ['upload-one']]);
+  opened = await open('upload:upload-gone');
+  assert.equal(opened, null); assert.match(h.notes.at(-1), /not available/);
+  // A playlist row still opens the whole playlist.
+  opened = await open('known');
+  assert.deepEqual([opened.id, opened.maps.length], ['known', 2]);
+  assert.deepEqual(requests.filter(path => path.startsWith('/v1/playlists/')), [], 'no playlist fetch for a song key');
 });
 
 test('Recent ignores late history after sign-out and never requests history for Guest', async t => {

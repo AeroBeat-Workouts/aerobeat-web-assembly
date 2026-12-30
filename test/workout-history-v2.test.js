@@ -42,9 +42,25 @@ test('history rows: Playlist Complete facts, catalog title and hover, older song
     { title: 'Daily Mix', date: 'Dec 28', time: '24:10', kcal: '210 kcal', points: '21,500', grade: 'A', fever: true, open: true });
   assert.deepEqual(run.songs.map(s => [s.title, s.grade, s.pointsLabel]), [['Pulse', 'A', '12,000']]);
   assert.deepEqual(run.hover, { summary: '1 song · 24:10', songs: [{ id: '0', title: 'Pulse', length: '4 min' }] });
-  assert.deepEqual({ kind: song.kind, title: song.title, songs: song.songs, open: song.openable, grade: song.grade }, { kind: 'song', title: 'Old Song', songs: [], open: false, grade: null });
+  assert.deepEqual({ kind: song.kind, title: song.title, songs: song.songs, open: song.openable, grade: song.grade }, { kind: 'song', title: 'Old Song', songs: [], open: true, grade: null });
   t.controller.actions.openPlaylist('run-1');
   assert.deepEqual(t.opened, ['daily-2026-12-28'], 'Open reaches the playlist Preview route');
+  t.controller.actions.openPlaylist('ev-2');
+  assert.deepEqual(t.opened, ['daily-2026-12-28', 'beatsaver:aa'], 'a song row opens its song alone');
+});
+
+test('jc61: song rows open their song; an upload opens only when My Music knows it', async () => {
+  const known = [{ id: 'my-music-songs', source: 'my-music', maps: [{ provider: 'upload', mapId: 'pkg-1', songId: 'upload-mine', songName: 'Mine' }] }];
+  const songRow = (id, song, playlist = null) => item(id, { kind: 'song', playlist, songs: song ? [{ song, title: 'S', score: 1 }] : [] });
+  const t = setup(() => ({ status: 200, body: { items: [
+    songRow('bs', 'beatsaver:AF9'), songRow('key', null, 'beatsaver:af9'), songRow('up', 'upload:upload-mine'),
+    songRow('gone', 'upload:upload-gone'), songRow('none', null), songRow('title', 're:member'),
+  ], nextCursor: null } }), { known });
+  await t.controller.load();
+  assert.deepEqual(t.controller.model().rows.map(r => [r.id, r.openable]),
+    [['bs', true], ['key', true], ['up', true], ['gone', false], ['none', false], ['title', false]]);
+  for (const id of ['bs', 'key', 'up', 'gone', 'none']) t.controller.actions.openPlaylist(id);
+  assert.deepEqual(t.opened, ['beatsaver:af9', 'beatsaver:af9', 'upload:upload-mine']);
 });
 
 test('history pages with the cursor once and filters/search restart from page one', async () => {

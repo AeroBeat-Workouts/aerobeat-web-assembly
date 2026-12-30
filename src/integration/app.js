@@ -5251,11 +5251,29 @@ function historyKnown() {
   return [...catalog, ...bookmarked, ...savedSearchSongs(), ...(music?.playlists.map(p => toMusicPlaylist(p, music.songs)) ?? []),
     ...(music ? [songsPlaylist(music)] : []), last, ...deviceRecent(pickerStorage(), owner).map(row => row.playlist)];
 }
-/** Workout history Open: the playlist's Preview, as its album art in Search opens it. @param {string} id */
+/** Workout history Open: the playlist's Preview, as its album art in Search opens it; a song key
+ * ("beatsaver:af9", "upload:upload-…") opens that song's Preview alone, as Library Recent does (jc61). @param {string} id */
 function openHistoryPlaylist(id) {
   // The row may be named from a bookmark, My Music or this device's Recent: open that playlist, not a lookalike.
   const known = historyKnown().find((p) => p?.id === id && p.source !== "loading" && p.maps?.length);
-  return known ? selectPlaylist(known) : playSimilar(id);
+  return known ? selectPlaylist(known) : /^(?:beatsaver|upload):/.test(id) ? openHistorySong(id) : playSimilar(id);
+}
+/** A history song alone: a known map, else (BeatSaver only) its details from BeatSaver. An upload My Music no longer has stays closed. @param {string} key */
+async function openHistorySong(key) {
+  const [provider, id] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+  const matches = (map) => provider === "upload" ? map?.provider === "upload" && map.songId === id
+    : map?.provider === "beatsaver" && String(map.mapId ?? map.id ?? "").toLowerCase() === id;
+  let map = historyKnown().flatMap((p) => p?.source !== "loading" ? p?.maps ?? [] : []).find(matches);
+  if (!map && provider === "beatsaver") {
+    const screen = round5Host.screen;
+    const details = await beatsaverDetails([{ songs: [{ provider: "beatsaver", mapId: id }] }], fetch).catch(() => new Map());
+    if (round5Host.screen !== screen || state.mode !== "menu") return;
+    const found = details.get(id);
+    map = found && { ...found, provider: "beatsaver", mapId: id };
+  }
+  if (!map) { say("That song is not available right now."); return; }
+  selectPlaylist({ id: key, name: map.songName || map.name, source: provider === "upload" ? "my-music" : "beatsaver-search",
+    owner: map.mapper, cover: map.cover ?? null, ...(map.coverVariants && { coverVariants: map.coverVariants }), maps: [map] });
 }
 
 /** A removed library song: its card and "Learn more". @param {Record<string, any>} song */
