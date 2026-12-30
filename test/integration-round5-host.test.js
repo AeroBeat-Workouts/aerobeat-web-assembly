@@ -408,7 +408,7 @@ function fixture({storage, search = ''} = {}) {
     getAudioMixSnapshot: () => ({ ...mix }), setAudioMixSnapshot(value) { Object.assign(mix, value); calls.push(['mix', value]); },
     state: { mode: 'menu', beatEffects: true, athleteTier: 'paid', prefs: { regionOptOut: false }, premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, contentError: '', covers: new Map(),
     camera: { session: null, video: { readyState: 0 }, busy: false, status: '', setVisible(on) { calls.push(['camera-visible', on]); } },
-    friendsCtl: null, kitHost: null, overlays: { reset() {} },
+    friendsCtl: null, kitHost: null, overlays: { reset() {} }, premiumTip: null,
     window: { open(...args) { calls.push(['popup', ...args]); } }, stopMenuCamera() { calls.push(['camera-stop']); },
     auth: { athlete: null, async signIn() { calls.push(['sign-in']); }, api: { async request(path, options) {
       if (path === '/v1/me/leaderboard' && !options?.method) {

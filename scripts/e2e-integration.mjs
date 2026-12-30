@@ -2302,9 +2302,14 @@ async function round5FirstVertical(J) {
   const inputs = [], inputAttempts = [], probes = [], popupChecks = [];
   let world = null, installNativeObservation = null, returningEvidence = null;
   const route = (id, timeout = 20000) => until(page, (wanted) => window.__integration?.round5.route === wanted && !window.__integration.menu.moving, id, timeout);
-  const premiumMessage = 'Part of AeroBeat Premium';
-  const premiumVisible = () => ev(menuToastMatches, premiumMessage);
-  const expectPremium = async () => must(`${J.j} Premium replaces the top bar`, await until(page, menuToastMatches, premiumMessage, 2500));
+  // bfbg.1: a locked press opens the Premium tip (Not now / Upgrade); the check closes it with Not now.
+  const tipOpen = () => [...(window.__integration?.round5?.kit?.items ?? [])].some(i => i.name === 'premium-tip-later' && i.alive && !i.removing);
+  const premiumVisible = () => ev(tipOpen);
+  const expectPremium = async () => {
+    must(`${J.j} Premium tip opens`, await until(page, tipOpen, null, 2500));
+    await sleep(400); await select('premium-tip-later');
+    must(`${J.j} Premium tip closes with Not now`, await until(page, () => ![...(window.__integration?.round5?.kit?.items ?? [])].some(i => i.name === 'premium-tip-later' && i.alive && !i.removing), null, 4000));
+  };
   const probe = async (label) => {
     const state = await ev(() => {
       const x = window.__integration, g = x.game, session = g.graph?.gameplay.getSnapshot().session;
@@ -4700,7 +4705,7 @@ async function round5FirstVertical(J) {
     must(`${J.j} top bar visible before actual selection`, await ev(menuToastMatches, null));
     await pressPreview('preview-mod-noObstacles'); await expectPremium(); await snapshot('premium');
     await target('preview-workout-cta'); await expectModal(null);
-    must(`${J.j} top bar returns without dismissal`, await until(page, menuToastMatches, null, 6500));
+    must(`${J.j} top bar shows no Premium toast`, await until(page, menuToastMatches, null, 6500));
     must(`${J.j} no paid grant, all choices restored, no implicit Play`, !await premiumVisible()
       && JSON.stringify(await options()) === JSON.stringify(baseline));
     }
