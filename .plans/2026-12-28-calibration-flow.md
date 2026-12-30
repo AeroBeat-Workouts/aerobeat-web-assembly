@@ -1,5 +1,7 @@
 # Calibration flow — Dec 28
 
+**11:13 PM ET Dec 29 — ready to queue #2520.** Reviewer 036ff0f8 returned GO after inspecting 12 screenshots and all eight traces. No actionable mismatch. Retry renewed requests under continued failure; success after clearing faults was not tested in the browser. Await the combined build from 81cf.
+
 **11:12 PM ET Dec 29 — private build CFXi2kNI.** d1962f391 on fd1299371 passed 8/8 browser recovery cases. Blocked camera, missing camera and model failure after the first camera frame ran on desktop and emulated portrait phone. IWER rejected VR and AR before entry. Each panel persisted beyond 6.5 seconds, Retry made another request and Back reopened setup. No page errors. Fresh QA 036ff0f8-230f-4c7e-a37a-1324d3f6a1dd verified running to inspect reasons, persistence, layout and actions in `recovery-CFXi2kNI` (32 PNGs and eight traces under Pico `.review/webcam27`).
 
 The same build passed the synthetic Create retest in `add-CFXi2kNI`. The profile request began on Home. Back left the pledge, accepting opened the form and reopening skipped the pledge. Both Close actions returned to Upload Songs history. Retry sent one request. No real account, upload, physical device or install. Removed the private Chip directory after transfer. Next: relay reviewed refs to 81cf, check the combined candidate, then verify Latest after Coordinator approval.
