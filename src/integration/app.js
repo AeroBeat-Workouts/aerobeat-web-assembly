@@ -4089,7 +4089,7 @@ async function openBilling(action) {
     const url = typeof body?.url === "string" && /^https:\/\/(?:[a-z0-9-]+\.)*stripe\.com\//.test(body.url) ? body.url : null;
     // Only ever leave for a real Stripe page; Pro granted outside Stripe has nothing to manage there.
     if (status === 200 && url) { location.assign(url); return; }
-    say(status === 404 && action === "manage-billing" ? "This Pro account has no paid subscription to manage." : "Couldn't open billing. Please try again.");
+    say(status === 404 && action === "manage-billing" ? "No paid subscription to manage." : "Couldn't open billing. Please try again.");
   } catch { if (auth.athlete?.athleteId === id) say("Couldn't open billing. Please try again."); }
   finally { billingBusy = false; }
 }

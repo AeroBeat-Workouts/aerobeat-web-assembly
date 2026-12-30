@@ -12,7 +12,7 @@ test('billing reaches Stripe only through openBilling behind the BILLING_LIVE sw
   assert.equal((app.match(/\/v1\/billing\/(checkout|portal)/g) ?? []).length, 2, 'only openBilling reaches billing');
   assert.equal((app.match(/auth\.api\.(subscribe|manageBilling)\(/g) ?? []).length, 0, 'SDK helpers navigate to undefined on errors; not used');
   assert.match(open, /stripe\\\.com/, 'navigates only to a Stripe URL');
-  assert.match(open, /no paid subscription to manage/, 'Pro without Stripe subscription gets an honest message');
+  assert.match(open, /No paid subscription to manage/, 'Pro without Stripe subscription gets an honest message');
 });
 
 test('Account lists a Billing & Pro category with tier-specific rows', () => {
