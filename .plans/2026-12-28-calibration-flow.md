@@ -1,5 +1,9 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 1:01 PM ET — #2520 post-P3 staged check (9n8ib)
+
+Game a7b8c09fb / UI 91dbfc872 passed both missing-camera journeys on Chip. The pinned BZuWvMWo build kept “Camera unavailable” through Retry and direct Back → Webcam without expanding the chooser. Desktop and phone both reached Home on request four after the simulated device returned. No page errors. Checked both reopened screenshots and both traces under ../BZuWvMWo/evidence. Released slot 1 and sent the result to 81cf. Next: 4e22 verifies Latest after 81cf supplies the installed pin and slot.
+
 ### Dec 30, 11:34 AM ET — #2520 staged pass (9n8ib)
 
 Game 6968b9707 (BvKoq_Q2) passed 8/8 on Chip. Both layouts kept “Camera unavailable” on reentry. All six webcam cases recovered to Guest Home after Retry. Emulated VR and AR rejections passed through Back. No page errors. Fresh QA af7d8ae0-2af8-4736-9181-98dcf057b89c (verified running, then finished) checked persistence, copy, controls and reentry in 15 screenshots and all eight traces under ../BvKoq_Q2/evidence. No actionable mismatch. Staged checks expanded the chooser before reentry. Next: 81cf installs after P3 per bb75, then check direct Back → Webcam without expansion on Latest. No physical-device claim.
