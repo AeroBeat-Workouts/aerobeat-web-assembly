@@ -82,6 +82,7 @@ test('Game HTML only hosts the game, menu, XR retry gesture and hidden return bu
 <script type="module" src="./src/integration/preparation-worker.js"></script>
 <script type="module" src="./src/integration/audio-hash.js"></script>
 <script type="module" src="./src/integration/song-package.js"></script>
+<script type="module" src="./src/integration/package-gzip.js"></script>
 <script type="module" src="./src/index.js"></script>
 <script type="module" src="./src/integration/app.js"></script>`);
 });

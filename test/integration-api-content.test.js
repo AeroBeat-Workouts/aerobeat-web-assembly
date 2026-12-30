@@ -1298,6 +1298,21 @@ test('background variants are GET-only, never imported, and a miss or denial is 
   assert.equal(h.calls.slice(before).some(call => call.url.pathname.endsWith('/package')), false);
 });
 
+test('background variants are compressed by the page worker, or here when it has no answer (66iaw)', async t => {
+  const key = Symbol.for('aerobeat.web-assembly.package-gzip'), asked = [];
+  t.after(() => { delete globalThis[key]; });
+  for (const answers of [true, false]) {
+    const entries = variantCache(t), fixture = await sourceAudioFixture(), h = variantTransport(fixture);
+    globalThis[key] = async body => { asked.push(body); return answers ? new Response(body.stream().pipeThrough(new CompressionStream('gzip'))).blob() : undefined; };
+    assert.equal(await h.content.cacheVariants(map, [variant('boxing', 'off', true)], new AbortController().signal), 1);
+    const [stored] = entries.values();
+    assert.equal(stored.headers.get('x-aerobeat-encoding'), 'gzip');
+    assert.deepEqual(await new Response(stored.body.pipeThrough(new DecompressionStream('gzip'))).json(), fixture.bundle);
+  }
+  assert.equal(asked.length, 2);
+  assert.ok(asked.every(body => body instanceof Blob));
+});
+
 test('Guest gets no background variant GETs', async t => {
   variantCache(t);
   const h = variantTransport(await sourceAudioFixture(), { signedIn: false });

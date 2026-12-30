@@ -106,7 +106,7 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
       signal?.throwIfAborted();
       return { status: response.status, body, ...(jsonText === undefined ? {} : { jsonText }) };
     },
-    /** The unread native response, for a caller that streams its body into storage.
+    /** The unread native response, for a caller that stores its body unread.
      * @param {string} path @param {{auth?: boolean, signal?: AbortSignal}} [o] @returns {Promise<Response>} */
     async getResponse(path, { auth = true, signal } = {}) {
       signal?.throwIfAborted();
@@ -459,13 +459,14 @@ const selectedPrefix = 'https://aerobeat.invalid/selected/';
 export const SELECTED_PACKAGE_CACHE_LIMIT = 64;
 /** @param {string} digest @param {string} path */
 const selectedPackageKey = (digest, path) => `${selectedPrefix}${encodeURIComponent(digest)}${path}`;
-/** Stored gzip-compressed (about 0.5 MB instead of 7 MB); readers inflate it.
- * @param {string | ReadableStream<Uint8Array>} body */
-function storedPackage(body) {
-  const stream = /** @type {ReadableStream<Uint8Array>} */ (new Response(body).body);
-  return typeof CompressionStream === 'function'
-    ? new Response(stream.pipeThrough(new CompressionStream('gzip')), { headers: { 'x-aerobeat-encoding': 'gzip' } })
-    : new Response(stream);
+/** Stored gzip-compressed (about 0.5 MB instead of 7 MB); readers inflate it. The page's worker compresses
+ * when it has one (package-gzip.js); no answer compresses here.
+ * @param {Blob} body @returns {Promise<Response>} */
+async function storedPackage(body) {
+  if (typeof CompressionStream !== 'function') return new Response(body);
+  const gzip = /** @type {any} */ (globalThis)[Symbol.for('aerobeat.web-assembly.package-gzip')];
+  const packed = gzip && await gzip(body);
+  return new Response(packed ?? body.stream().pipeThrough(new CompressionStream('gzip')), { headers: { 'x-aerobeat-encoding': 'gzip' } });
 }
 /** @param {Response} hit */
 const storedPackageText = (hit) => hit.headers.get('x-aerobeat-encoding') === 'gzip' && hit.body
@@ -529,9 +530,10 @@ async function cacheSelectedVariant(api, song, selector, signal) {
   if (known) { void known.body?.cancel().catch(() => {}); return true; }
   const response = await api.getResponse(path, { signal });
   if (response.status !== 200 || !response.body) { void response.body?.cancel().catch(() => {}); return false; }
-  // Stream the body straight into compressed storage; never hold or parse the text.
+  // A blob keeps the bytes off this thread; the text is never read or parsed here.
+  const stored = await songPreparationWait(storedPackage(await songPreparationWait(response.blob(), signal)), signal);
   // The trim is chained to the write itself, so a cancel after the put commits still trims.
-  const write = cache.put(key, storedPackage(response.body)).then(() => evictSelectedPackages(cache, key, path));
+  const write = cache.put(key, stored).then(() => evictSelectedPackages(cache, key, path));
   write.catch(() => {});
   await songPreparationWait(write, signal);
   return true;
@@ -561,7 +563,7 @@ async function selectedBeatSaverPackage(api, path, digest, metadata, signal, raw
     await metadata;
     // Store only after authorization, off the song-start path: compressing must not delay Play.
     const jsonText = response.jsonText;
-    void Promise.resolve().then(() => cache.put(key, storedPackage(jsonText))).then(() => evictSelectedPackages(cache, key, path)).catch(() => {});
+    void Promise.resolve().then(() => storedPackage(new Blob([jsonText]))).then(stored => cache.put(key, stored)).then(() => evictSelectedPackages(cache, key, path)).catch(() => {});
   }
   return response;
 }
