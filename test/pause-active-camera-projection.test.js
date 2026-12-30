@@ -83,7 +83,7 @@ test('XR Pause and Resume targets stay with the score after a 180 degree turn', 
   const playing = renderPlayingV2(kit, view, { pause() {} });
   playing.reveal();
   for (let i = 0; i < 20; i++) frame();
-  const score = playing.parts.find(p => p.name === 'hud-score');
+  const score = playing.parts.find(p => p.name === 'hud-panel');
   const pause = playing.parts.find(p => p.name === 'hud-pause');
   game.hostedHudYaw = 180;
   frame();
