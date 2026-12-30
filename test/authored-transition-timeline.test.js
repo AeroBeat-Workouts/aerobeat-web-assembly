@@ -12,6 +12,15 @@ test('Early Spawn stops at real mode and lane cuts, not announcements, repeated 
   }
 });
 
+test('XR Early Spawn admits only the incoming lane at warning start without moving judgement', () => {
+  const timeline = createAuthoredTransitionTimeline(annotations());
+  for (const [now, end] of [[1000, 4000], [5999, 7000], [6000, 11000], [6999, 11000], [7000, 11000], [9999, 11000], [10000, 23000], [11000, 23000], [14500, 23000], [20000, 23000], [23000, Infinity], [5999, 7000]]) {
+    assert.equal(nextRenderCutMs(timeline, now, true), end, `at ${now}`);
+  }
+  assert.equal(authoredTransitionStateAt(timeline, 6999).headingDegrees, 0);
+  assert.equal(authoredTransitionStateAt(timeline, 7000).headingDegrees, 330);
+});
+
 test('HUD turns both ways across north, reaches the lane at cut and rewinds with audio', () => {
   const timeline = createAuthoredTransitionTimeline(annotations());
   for (const [ms, yaw] of [[4000, 0], [6650, 0], [6825, 15], [7000, 30], [10650, 30], [10825, 15], [11000, 0], [14500, 0], [6825, 15]]) {
