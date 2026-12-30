@@ -1,5 +1,9 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 11:34 AM ET — #2520 staged pass (9n8ib)
+
+Game 6968b9707 (BvKoq_Q2) passed 8/8 on Chip. Both layouts kept “Camera unavailable” on reentry. All six webcam cases recovered to Guest Home after Retry. Emulated VR and AR rejections passed through Back. No page errors. Fresh QA af7d8ae0-2af8-4736-9181-98dcf057b89c (verified running, then finished) checked persistence, copy, controls and reentry in 15 screenshots and all eight traces under ../BvKoq_Q2/evidence. No actionable mismatch. Staged checks expanded the chooser before reentry. Next: 81cf installs after P3 per bb75, then check direct Back → Webcam without expansion on Latest. No physical-device claim.
+
 ### Dec 30, 11:17 AM ET — #2520 correction (9n8ib)
 
 Both ready-model regressions failed with internal device details before c7b60513f. All 420 affected tests passed after it. Requested a new package from 81cf. Next: verify eight staged journeys, then fresh review. Source only.
