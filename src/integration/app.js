@@ -2528,8 +2528,8 @@ function refreshRound5() {
   else if (vertical.route === "camera-menu-controls") round5Host.update(cameraMenuControls.model());
   else if (vertical.route === "themes") round5Host.update(themesView());
   else if (["library", "archive", "for-you"].includes(vertical.route)) round5Host.update(libraryView(vertical.route));
-  // 7ok0: a late history cover repaints its row.
-  else if (vertical.route === "history" && vertical.history) round5Host.update(menuIdentityView({}));
+  // 7ok0: a late history cover repaints its row; yb9x: playlists that arrived meanwhile name old rows.
+  else if (vertical.route === "history" && vertical.history) { vertical.history.controller.knownChanged?.(); round5Host.update(menuIdentityView({})); }
 }
 function onboardingView(route, data = {}) {
   data ??= {};
