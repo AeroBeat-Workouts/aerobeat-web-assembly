@@ -1,5 +1,9 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 3:10 PM ET — staged, not installed
+
+#2613 z5kb0 and #2522 mpop7: independent QA 4aeff7d0-7f39-444a-ba62-e34109c9d44a verified running, then reviewed actual DODbb2dG stereo and flat screens and reports for centering, short copy, default, beakers and reload. No change requested. Desktop, phone touch and IWER all passed None → Two-Hand Hold → reload → None. Stereo restored Home silently, not a song check. Evidence on Pico under `.review/webcam27/DODbb2dG/{touch,vr}`. Both wrist rows need an additional scrolled capture. The supplemental slot exited 75; requested a new window from 81cf before GO.
+
 ### Dec 30, 2:53 PM ET — Experiments ready for staged checks
 
 Coder 94ae33af-ac25-48a3-b37c-02bfed49cc9b finished. UI eb909fa includes #2613; Game ff34e7d45 changes the menu default while keeping existing preference IDs. Full menu validator and 54 focused Game tests passed against sibling source dependencies. Parent inspected both commits and updated README. Asked 81cf for a combined stage. No browser acceptance or installation yet.
