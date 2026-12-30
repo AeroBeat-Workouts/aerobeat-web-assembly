@@ -545,6 +545,8 @@ setInterval(() => { if (vertical.route === "home" && state.mode === "menu" && !s
 addEventListener("offline", () => { networkLost = true; void checkOffline(); });
 addEventListener("online", () => {
   networkLost = false;
+  // A bookmark upload that failed while offline gets one more try (z9cy).
+  bookmarkSync.online(); syncBookmarks();
   // A Retry already running began without a connection, so it is likely to fail.
   void Promise.resolve(dailyRetry).then(reconnectHome);
 });

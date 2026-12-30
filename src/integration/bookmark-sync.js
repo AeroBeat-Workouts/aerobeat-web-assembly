@@ -61,6 +61,8 @@ export function createBookmarkSync({ request, storage, owner: signedIn, log = (.
   const uploads = new Map();
   /** Athletes whose upload was tried since they signed in: a failed one waits for the next sign-in or page load. */
   const tried = new Set();
+  /** Athletes whose failed upload was already retried once on reconnect this sign-in (z9cy). */
+  const retried = new Set();
   /** Per key: the newest write in flight, and the value the account last had before it. */
   const writes = new Map(), confirmed = new Map();
   const edited = owner => edits.get(owner) ?? 0;
@@ -128,7 +130,9 @@ export function createBookmarkSync({ request, storage, owner: signedIn, log = (.
       return running.get(owner);
     },
     /** Signed out: the next sign-in tries a failed upload again. */
-    signedOut() { tried.clear(); },
+    signedOut() { tried.clear(); retried.clear(); },
+    /** The connection came back: a failed upload may be tried once more this sign-in (z9cy). */
+    online() { for (const owner of tried) if (!retried.has(owner)) { tried.delete(owner); retried.add(owner); } },
     /**
      * A Preview toggle: write the cache now (throws when storage fails), then PUT or DELETE.
      * Resolves false after reverting the cache when the server refused or could not be reached; an
