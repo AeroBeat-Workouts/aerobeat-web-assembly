@@ -1,5 +1,11 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 2:47 PM ET — Experiments and calibration
+
+Owner 4e22. #2522 mpop7 now precedes kgu1r. Coder 94ae33af-ac25-48a3-b37c-02bfed49cc9b verified running: implement Settings → Experiments → Camera Menu Controls, default None (desktop mouse or mobile touch), preserve saved choices and mark all five camera options with beakers. Parent handles docs, desktop/phone/IWER and reload checks, independent review, Coordinator GO and Latest checks. Voice is separate (#2523 zh3r4); wait for Backend3 upload hold and stop time before any Spark C pilot.
+
+#2613 z5kb0: Latest 78a7bbd / CpGaDZO_ Guest IWER showed short completion, then Home with no repeated prompt on reload. Separate silent local playlist fixture on the same installed bundle reached calibrated XR play via Home and Preview with no T-pose text drawn. Its runner exited 1 after recording the result because an in-flight static fetch outlived the page. Not a clean suite pass. Evidence: Pico `.review/webcam27/CpGaDZO_/{evidence,next}`. No copy edits. UI 1370daa requested for staging after #2607; not installed.
+
 ### Dec 30, 1:07 PM ET — controlled Flow replay (kgu1r, from #2609)
 
 No athlete swing capture exists. The Coordinator approved scripted IWER examples only, on Chip after the installed #2520 check and within the existing load limits. Owner 4e22. Pair each wrist flick with little grip travel, wrong-way grip with blade contact, depth offset and timing offset with a clean hit. Record Hit, Almost or Miss and the reason. Compare replay against the original judgment. Check tracking, hand, 3D contact, timing and direction. Only if grip motion alone repeatedly rejects valid contacts, test blade-contact direction offline with wrong-way and stationary controls. Report findings and a proposal here. Do not attribute these examples to a specific play or change scoring. No public interface or documentation change.
