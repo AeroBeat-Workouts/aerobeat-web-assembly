@@ -2282,6 +2282,7 @@ export class AeroGame extends HTMLElement {
       presentation.playCalibrationSeq += 1;
       presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
       presentation.tposeSinceMs = null; presentation.lostSinceMs = null; presentation.recalibrate = false; presentation.recentred = true;
+      presentation.replaceBody = false; presentation.spaceReset = false; // Just measured here: Resume must not place it again.
       presentation.bodyMetricsProfile = state.measuredProfile; presentation.bodyMetricsHand = state.activeHand; presentation.bodyMetricsSeated = state.seated;
       state.graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
       state.appliedCalibrationId = snapshot.calibrationId;
@@ -5751,7 +5752,7 @@ export class AeroGame extends HTMLElement {
         console.info(`[aerobeat] VR calibration measured from the current held pose; ${mode}`);
         presentation.body = /** @type {NonNullable<typeof tposeBody>} */ (tposeBody); presentation.mode = mode; presentation.calibration = tpose; presentation.recentred = true; presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
         presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
-        presentation.bodyMetricsProfile = null; presentation.replaceBody = false;
+        presentation.bodyMetricsProfile = null; presentation.replaceBody = false; presentation.spaceReset = false;
         presentation.measuredProfile = captureXrBodyMetrics({ committed: true, calibrationId: presentation.playCalibrationId, calibration: presentation.body, head, grips, activeHand, seated });
         graph.renderer.setXrRig(xrRendererRig(tpose));
       }

@@ -215,6 +215,10 @@ test('y3oqh: Resume puts the measured body where the athlete now stands, facing 
   assert.deepEqual(rigs.at(-1), xrRendererRig(xrModeCalibration(xr.body, 'flow')));
   const placed = xr.body; at('countdown', 0, 50);
   assert.equal(xr.body, placed, 'once');
+  host.recentreHostedVr({ reset: true });
+  assert.equal(xr.spaceReset, true, 'the menu faces the new forward at once');
+  at('countdown', 0, 55);
+  assert.equal(xr.spaceReset, false, 'and follows the lane again once the body is placed');
   // The song has turned the lane 30 degrees left (heading 330) and the athlete faces that lane.
   host.recentreHostedVr(); at('countdown', 20000, 60);
   const lane = authoredXrLaneState(xr.calibration, 330).calibration.facingYawRad;
