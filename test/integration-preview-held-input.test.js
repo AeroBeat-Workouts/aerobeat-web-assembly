@@ -161,7 +161,7 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   const host = vm.createContext({ vertical, state: { mode: 'menu', athleteTier: tier, lastResult: { playlist } }, menu,
     auth: { athlete: guest ? null : { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
     pickerStorage: () => storage, readPlaylistThemeToggle, isThemePickerTier, tierLabel: value => value,
-    currentProfileIcon: () => undefined, completionState: () => 'loading', playlistSaved: () => null,
+    currentProfileIcon: () => undefined, completionState: () => 'loading', playlistSaved: () => null, songSaved: () => undefined,
     boardChoices, songBoard, friendsCtl: null, songPosts: new Map(),
     createRunRecipe, selectedApiRecipe, apiContent: { signedIn: !guest },
     themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
