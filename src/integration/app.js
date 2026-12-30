@@ -1271,9 +1271,20 @@ function hasSavedSetupCalibration(snapshot) {
   return (calibrationUi.returning || Boolean(calibrationUi.savedCommit)) &&
     !calibrationProfile.setup({ activeHand: calibrationProfile.activeHand() }).needsCalibration;
 }
+function trackingFailureReason(name) {
+  if (["NotAllowedError", "SecurityError"].includes(name)) return "Camera is blocked";
+  if (["NotFoundError", "NotReadableError", "OverconstrainedError"].includes(name)) return "Camera unavailable";
+  return "Tracking couldn't load";
+}
 function webcamView() {
   const snapshot = game.getBodyTrackingSnapshot();
-  const error = calibrationUi.error || (calibrationUi.tracking && snapshot.error) || null;
+  let error = calibrationUi.error || null;
+  if (!error && calibrationUi.tracking && snapshot.error) {
+    // The snapshot can precede the rejection and carries only a sanitized message.
+    // The video facade clears lastError on each new camera request.
+    const failure = game.graph?.video?.describeStatus().lastError;
+    error = trackingFailureReason(failure?.code === "camera_request_failed" ? failure.name : null);
+  }
   if (calibrationUi.tracking && snapshot.downloading && !error) {
     const bytes = snapshot.progress;
     const progress = bytes?.verified === true && Number.isFinite(bytes.receivedBytes) && Number.isFinite(bytes.totalBytes) &&
@@ -1328,7 +1339,8 @@ function beginCameraTracking({ retry = false } = {}) {
     if (owner !== calibrationUi.generation || !calibrationUi.tracking || snapshot.state !== "ready") return;
     continueCameraSetup();
   }).catch((error) => {
-    if (owner === calibrationUi.generation && calibrationUi.tracking && error?.name !== "AbortError") calibrationUi.error = message(error);
+    if (owner !== calibrationUi.generation || !calibrationUi.tracking || error?.name === "AbortError") return;
+    calibrationUi.error = trackingFailureReason(error?.name);
   }).finally(() => { if (owner === calibrationUi.generation) refreshRound5(); });
   refreshRound5();
 }
@@ -1510,6 +1522,7 @@ function enterCalibrationVr() {
   const entry = calibrationUi.vrEntry?.host === host && calibrationUi.vrEntry.pending
     ? calibrationUi.vrEntry : { host, pending: true, session: null, promise: null };
   calibrationUi.vrEntry = entry;
+  calibrationUi.error = "";
   entry.promise = host.xr.enter(calibrationUi.xrMode ?? "vr");
   void entry.promise.then(() => {
     entry.pending = false; entry.session = host.app.xr.session;
@@ -1517,9 +1530,13 @@ function enterCalibrationVr() {
       calibrationUi.enteredInput = "vr";
       return beginCalibrationSetup();
     }
-  }).catch((error) => {
-    if (calibrationUi.vrEntry === entry) calibrationUi.vrEntry = null;
-    if (owner === calibrationUi.generation && vertical.route === "setup-vr") say(message(error));
+  }).catch(() => {
+    if (calibrationUi.vrEntry !== entry) return;
+    calibrationUi.vrEntry = null;
+    if (owner === calibrationUi.generation && vertical.route === "setup-vr") {
+      calibrationUi.error = calibrationUi.xrMode === "ar" ? "Couldn't start AR" : "Couldn't start VR";
+      refreshRound5();
+    }
   });
 }
 function releaseCalibrationVrEntry() {

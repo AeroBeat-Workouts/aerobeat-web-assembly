@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
+import { createBrowserVideoMediaFacade, createLiveCameraSourceDescriptor } from '@aerobeat/web-video';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile } from '../src/integration/calibration-profile.js';
 import * as pc from 'playcanvas';
@@ -84,7 +85,7 @@ function host(rows = new Map()) {
     friendsCtl: { state: { me: null }, refresh: async () => {} }, overlays: null, syncFriendsOverlays() {}, sms: { open: false }, setup: {},
     showAgePlace: async () => {}, showHandlePlace: async () => {},
   });
-  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'onboardingView', 'webcamView', 'vrSetupView',
+  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'onboardingView', 'trackingFailureReason', 'webcamView', 'vrSetupView',
     'calibrationSource', 'chooseCalibrationHand', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
     'persistCurrentBodyCalibration', 'pollCalibrationSetup', 'chooseCalibrationInput', 'enterCalibrationVr', 'releaseCalibrationVrEntry',
     'finishCalibrationSetup', 'finishInputSetup', 'requestRecalibration', 'cancelCalibrationSetup', 'closeCalibrationForPlay', 'applyAthlete'];
@@ -171,14 +172,21 @@ test('Pro AR requests immersive AR on the choice stack and shares VR calibration
   assert.equal(h.setupRequests()[0].source, 'xr');
 });
 
-test('free AR requests a session on both initial choice and headset retry', async () => {
+for (const mode of ['vr', 'ar']) test(`free ${mode} shows a plain entry error and retries the chosen mode`, async () => {
   const h = host();
   h.context.paidWorkoutAccess = () => false;
   h.menu.xr.enter = async mode => { h.calls.push(['enter', mode]); throw new Error('refused'); };
-  h.run('chooseCalibrationInput("ar")'); await flush();
+  const notices = [];
+  h.context.say = text => notices.push(text);
+  h.run(`chooseCalibrationInput("${mode}")`); await flush();
   assert.equal(h.vertical.route, 'setup-vr');
-  h.run('enterCalibrationVr()'); await flush();
-  assert.deepEqual(h.calls.filter(Array.isArray), [['enter', 'ar'], ['enter', 'ar']]);
+  assert.equal(h.ui.error, `Couldn't start ${mode.toUpperCase()}`);
+  h.run('enterCalibrationVr()');
+  assert.equal(h.ui.error, '');
+  await flush();
+  assert.equal(h.ui.error, `Couldn't start ${mode.toUpperCase()}`);
+  assert.deepEqual(notices, []);
+  assert.deepEqual(h.calls.filter(Array.isArray), [['enter', mode], ['enter', mode]]);
 });
 
 function mouseSetup() {
@@ -331,6 +339,48 @@ test('auth transitions never fetch/save/reset local calibration, setup completio
   assert.doesNotMatch(source, /function (?:applyCalibrationAccount|stageSignInCalibrationDraft|takeSignInCalibrationDraft|adoptSignInCalibrationDraft)\(/);
   assert.doesNotMatch(source, /calibrationProfile\.setAccount\(|bodyMetrics\s*[,}]\s*\}|body:\s*\{\s*bodyMetrics/);
 });
+for (const [name, reason] of [['NotAllowedError', 'Camera is blocked'], ['NotFoundError', 'Camera unavailable'], ['NotReadableError', 'Camera unavailable'], ['Error', "Tracking couldn't load"]]) {
+  test(`webcam ${name} persists a plain reason until Retry`, async () => {
+    const h = host();
+    h.game.tracking.state = 'loading';
+    h.game.prepareBodyTracking = async ({ retry }) => {
+      if (!retry) throw Object.assign(new Error('internal device details'), { name });
+      return h.game.tracking;
+    };
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.equal(h.run('webcamView().step'), 'blocked');
+    assert.equal(h.run('webcamView().error'), reason);
+    h.run('beginCameraTracking({ retry: true })'); await flush();
+    assert.equal(h.run('webcamView().error'), null);
+  });
+}
+
+for (const [name, reason] of [['NotFoundError', 'Camera unavailable'], ['NotAllowedError', 'Camera is blocked']]) {
+  test(`Webcam reentry classifies ${name} before the preparation rejection settles`, async () => {
+    const h = host();
+    const early = [];
+    const video = createBrowserVideoMediaFacade({ document: null, mediaDevices: {
+      async getUserMedia() { throw new DOMException('synthetic device failure', name); }
+    } });
+    h.game.graph = { video };
+    h.game.tracking.state = 'loading';
+    h.game.prepareBodyTracking = async () => {
+      const result = await video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: 'test', mirrored: true }));
+      Object.assign(h.game.tracking, { state: 'failed', error: 'AeroBeat operation failed' });
+      early.push(h.run('webcamView().error'));
+      throw new DOMException(result.message, result.errorName);
+    };
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.equal(h.run('webcamView().error'), reason);
+    h.run('beginCameraTracking({ retry: true })'); await flush();
+    assert.equal(h.run('webcamView().error'), reason);
+    await h.run('cancelCalibrationSetup()');
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.deepEqual(early, [reason, reason, reason]);
+    assert.equal(h.run('webcamView().error'), reason);
+  });
+}
+
 test('Back cancels model preparation and generation guards suppress late failure', async () => {
   const h = host(); let fail;
   h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => new Promise((_resolve, reject) => { fail = reject; });
