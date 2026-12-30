@@ -51,7 +51,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     workoutPlaylist, bookmarkKey:()=>null, AbortController, pendingMusic:null, refreshHomeWeek(){}, chooseGoal(){},
     historyRoutes:['preview','home'], completion:{ensure(){}}, musicIdentity:()=>null, completionState:()=>null,
     songChartChoice, boardChoices, songBoard, songBoards:createSongBoards(async()=>[],()=>{}), songPosts:new Map(),
-    checkBoardAccess(){}, accountHandle:()=>'', playlistSaved:()=>false, previewModeScoreLines:()=>[],
+    checkBoardAccess(){}, accountHandle:()=>'', playlistSaved:()=>false, songSaved:()=>undefined, previewModeScoreLines:()=>[],
     syncPreviewReadiness(){}, previewReadinessView:()=>({limited:new Set()}),
     previewQueue, leaderboardBoard:()=>null, publicBoard:{select:()=>null,reset(){}}, readPlaylistThemeToggle:()=>true, pickerStorage:()=>null, sessionBoards:new Map(), videoEnabled:()=>false, boardKey:p=>p?.id ?? null, dataAccountId:()=>null, crypto:globalThis.crypto, setTimeout, clearTimeout,
     console:{error:(...args)=>diagnostics.push(args)},

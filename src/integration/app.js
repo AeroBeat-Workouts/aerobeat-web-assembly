@@ -1659,11 +1659,47 @@ function bookmarkKey(playlist) {
     : isApiPlaylist(playlist) && playlist.id && !playlist.generated && !playlist.removed ? playlist.id : null;
   return owner && id ? `aerobeat.bookmark.v1:${JSON.stringify([owner, id])}` : null;
 }
-function bookmarkValue(playlist) {
-  const song = searchSong(playlist);
-  if (!song) return '1';
+/** Song display facts kept with a song bookmark. @param {Record<string, any>} song */
+function songBookmarkValue(song) {
   const keep = ['id', 'provider', 'mapId', 'versionHash', 'name', 'songName', 'artist', 'mapper', 'seconds', 'bpm', 'cover', 'coverVariants', 'beatsaverDifficulties', 'previewUrl', 'previewVersionHash'];
   return JSON.stringify(Object.fromEntries(keep.filter(k => song[k] !== undefined).map(k => [k, song[k]])));
+}
+function bookmarkValue(playlist) {
+  const song = searchSong(playlist);
+  return song ? songBookmarkValue(song) : '1';
+}
+// e47l: any BeatSaver song in a playlist Preview is bookmarked by its map id, exactly like a Search song.
+/** @param {Record<string, any> | undefined} map */
+function bookmarkableSong(map) {
+  return map && !map.removed && !map.library && (map.provider ?? 'beatsaver') === 'beatsaver'
+    && typeof map.mapId === 'string' && /^[0-9a-f]+$/i.test(map.mapId) ? map : null;
+}
+/** @param {Record<string, any> | undefined} map */
+function songBookmarkKey(map) {
+  const song = bookmarkableSong(map);
+  return song ? bookmarkKey(searchSongPlaylist({ ...song, provider: 'beatsaver', mapId: song.mapId.toLowerCase() })) : null;
+}
+/** The song's bookmark state for its Preview panel: undefined when it can't be bookmarked, false for a guest.
+ * @param {Record<string, any> | undefined} map */
+function songSaved(map) {
+  if (!bookmarkableSong(map)) return undefined;
+  if (!auth.athlete) return false;
+  const key = songBookmarkKey(map), storage = pickerStorage();
+  if (!key || !storage) return null;
+  try { return Boolean(storage.getItem(key)); } catch { return null; }
+}
+/** The cache changes at once; the account follows, and a refused change is undone. @param {string} key @param {boolean} saved @param {string} value */
+function toggleBookmark(key, saved, value) {
+  let sent;
+  try { sent = bookmarkSync.toggle(key, saved, value); }
+  catch { say("Couldn't update this bookmark. Please try again."); return; }
+  refreshRound5();
+  const owner = auth.athlete?.athleteId;
+  void sent.then(ok => {
+    if (ok || auth.athlete?.athleteId !== owner) return;
+    say("Couldn't update this bookmark. Please try again.");
+    refreshRound5();
+  });
 }
 function playlistSaved(playlist) {
   const key = bookmarkKey(playlist), storage = pickerStorage();
@@ -1861,7 +1897,7 @@ function primaryView() {
       boardMap,
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
-      playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
+      playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songSaved, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       limitedSongs: readiness.limited, largeArtwork: largeMenuArtwork, modeScoreLinesForSong: previewModeScoreLines,
       imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
@@ -2871,17 +2907,16 @@ function showRound5(route, supplied = null, actions = null) {
             if (current() && id === playlist.id && !auth.athlete) void showAccountPlace();
           } : !savedKey ? undefined : (id, saved) => {
             if (!current() || id !== playlist.id || savedKey !== bookmarkKey(playlist) || typeof saved !== 'boolean') return;
-            // The cache changes at once; the account follows, and a refused change is undone.
-            let sent;
-            try { sent = bookmarkSync.toggle(savedKey, saved, bookmarkValue(playlist)); }
-            catch { say("Couldn't update this bookmark. Please try again."); return; }
-            refreshRound5();
-            const owner = auth.athlete?.athleteId;
-            void sent.then(ok => {
-              if (ok || auth.athlete?.athleteId !== owner) return;
-              say("Couldn't update this bookmark. Please try again.");
-              refreshRound5();
-            });
+            toggleBookmark(savedKey, saved, bookmarkValue(playlist));
+          },
+          // e47l: Bookmark in the song panel saves just that song; a guest goes to Account to sign in.
+          setSongSaved: (id, saved) => {
+            if (!current() || typeof saved !== 'boolean') return;
+            const map = bookmarkableSong(playlist.maps.find(m => (m.id ?? m.mapId ?? m.collectionId) === id));
+            if (!map) return;
+            if (!auth.athlete) { void showAccountPlace(); return; }
+            const key = songBookmarkKey(map);
+            if (key) toggleBookmark(key, saved, songBookmarkValue({ ...map, provider: 'beatsaver', mapId: map.mapId.toLowerCase() }));
           },
           onBoardAudience(tab) {
             if (!current() || vertical.boardAudience === tab) return;
@@ -3301,6 +3336,7 @@ function onItem(item) {
   if (item.screen === "account" && data?.action === "profile-icon") { void openIconPicker(); return; }
   if (item.screen === "account" && data?.action === "profile-avatar") { showRound5("avatar"); return; }
   if (item.screen === "account" && data?.action === "workout-history") { showRound5("history", { fresh: true }); return; }
+  if (item.screen === "account" && data?.action === "handle") { void editHandle(); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "weight") { void editWeight(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
@@ -4267,7 +4303,10 @@ async function showAccountPlace() {
     progress: progressFor(lastReads),
     ...accountFrame(athlete, adult),
     // bfbg.47: icon and avatar sit in Profile beside the name and handle (moved from Settings for signed-in athletes).
-    rows: [{ id: "profile-icon", category: "profile", label: "Icon", sub: "Your picture beside your name", value: "Change ›" },
+    rows: [
+      // ftdy: change the username (handle); the server allows one change every 30 days.
+      ...(profile?.handle ? [{ id: "handle", category: "profile", label: "Username", sub: "The name friends and leaderboards see", value: handleRowValue(profile.handleChangeableAt) }] : []),
+      { id: "profile-icon", category: "profile", label: "Icon", sub: "Your picture beside your name", value: "Change ›" },
       { id: "profile-avatar", category: "profile", label: "Avatar", sub: "How you look in the lobby", value: "Change ›" },
       // bfbg.50: every finished workout, with removal.
       { id: "workout-history", category: "profile", label: "Workout history", sub: "Your past workouts and their results", value: "›" },
@@ -4759,12 +4798,29 @@ async function ageAction(action) {
   } catch (error) { setup.ageError = `Could not save your birthday (${message(error)}).`; }
   finally { setup.ageSaving = false; if (setup.ageOpen) await showAgePlace(); }
 }
-/** @param {{month:number,day:number|null,year:number}} [birthday] */
-async function showHandlePlace(birthday) {
+/** ftdy: the next allowed change, when it is still in the future. @param {string | null | undefined} at */
+function handleCooldownDate(at) {
+  const t = at ? Date.parse(at) : NaN;
+  return Number.isFinite(t) && t > Date.now() ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : null;
+}
+/** @param {string | null | undefined} at */
+function handleRowValue(at) { const next = handleCooldownDate(at); return next ? `Next change ${next}` : "Change ›"; }
+// ftdy: Account › Profile › Username reuses the signup handle screen, prefilled, returning to Account.
+async function editHandle() {
+  const id = auth.athlete?.athleteId;
+  const me = await auth.api.friends.me().catch(() => null);
+  if (!id || auth.athlete?.athleteId !== id) return;
+  if (!me?.handle) { say("Could not load your username. Please retry."); return; }
+  const next = handleCooldownDate(me.handleChangeableAt);
+  if (next) { say(`You can change your username once every 30 days. Next change: ${next}.`); return; }
+  await showHandlePlace(undefined, me.handle.split("#")[0]);
+}
+/** @param {{month:number,day:number|null,year:number}} [birthday] @param {string} [editing] the current name when changing it from Account */
+async function showHandlePlace(birthday, editing) {
   // Entering VR again replaces this page with VR setup, which comes back here when it is done.
   if (setup.handleOpen && vertical.route === "handle") return;
   const athleteId = auth.athlete?.athleteId;
-  const view = { names: handleSuggestions(), draft: "", typing: false, saving: false, error: "" };
+  const view = { names: handleSuggestions(), draft: editing ?? "", typing: false, saving: false, error: "", editing: Boolean(editing) };
   setup.ageOpen = false; setup.handleOpen = true;
   overlays?.reset();
   const current = () => setup.handleOpen && auth.athlete?.athleteId === athleteId;
@@ -4777,6 +4833,7 @@ async function showHandlePlace(birthday) {
   }
   function back() {
     if (!current() || view.saving || view.typing) return;
+    if (editing) { setup.handleOpen = false; void showAccountPlace(); return; }
     if (birthday) Object.assign(setup, birthday);
     void showAgePlace();
   }
@@ -4786,13 +4843,16 @@ async function showHandlePlace(birthday) {
     if (!/^[a-zA-Z0-9_]{3,16}$/.test(handle)) {
       view.error = "Use 3–16 letters, digits or _."; paint(); return;
     }
+    if (editing && handle === editing) { back(); return; }
     view.saving = true; view.error = ""; paint();
     try {
       const me = await auth.api.friends.update({ handle });
       if (!current()) return;
+      if (editing) { setup.handleOpen = false; say(`You're ${me.handle}`); await showAccountPlace(); return; }
       await checkRightsSetup(true, `You're ${me.handle}`);
     } catch (error) {
       view.error = error?.status === 409 || error?.code === "handle_taken" ? "Handle taken. Try another."
+        : /30 days/.test(error?.message ?? "") ? "You can change your username once every 30 days."
         : error?.status === 400 ? "Choose another handle." : "Could not save. Try again.";
     } finally { view.saving = false; paint(); }
   }
