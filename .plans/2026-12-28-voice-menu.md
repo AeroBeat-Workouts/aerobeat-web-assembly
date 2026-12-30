@@ -10,7 +10,7 @@ QA confirmed disjoint speakers and finite export weights. Centered accuracy was 
 
 f979 and Backend3 confirmed one block after the Daily and conversion pause. Wait for Backend3’s explicit start and stop times. Earliest 10:30 AM ET, latest start 8:30 PM ET, hard stop 11:00 PM ET. Same resource and cleanup limits as Dec 30; stop within five minutes if requested.
 
-At 3:44 PM ET verified coders running: aac6caf9-8795-4ba8-8962-84b7025d0909 prepares the 16-voice corpus CLI and 8573c16f-cef7-4e3d-9d6c-e231192c83a0 prepares original procedural backgrounds and device effects. Parent owns streaming evaluation and training integration.
+At 3:44 PM ET verified coders running: aac6caf9-8795-4ba8-8962-84b7025d0909 prepares the 16-voice corpus CLI and 8573c16f-cef7-4e3d-9d6c-e231192c83a0 prepares original procedural backgrounds and device effects. Parent owns streaming evaluation and training integration. Workers delivered ab254aeee and 7ad04d8f4. Parent verified 3,000/900/900 planned files with disjoint voices, tested augmentation shapes and checked timed misses, a trigger across a minute boundary and threshold selection in ed7aae908. Combined speech has no word timestamps: the 250–1,450 ms onset window is a proxy, not verified wake alignment. GPU training and full evaluation await the Dec 31 GO.
 
 Experiments mpop7 comes first. At 3:43 PM ET bb75 cleared seven built-in numeric Piper en_US-libritts-high presets at b35e8d70 for internal detector training only. No reference audio, cloning or distribution. See scripts/voice/training.md for attribution and required shipped notices. Requested a new Dec 31 daytime C window from f979 and Backend3. Never B or during the Daily (4:50–10:30 AM ET).
 
