@@ -1139,6 +1139,10 @@ test('activity bodies retain completed/partial score identity; guests send nothi
     assert.equal('completionId' in body || 'context' in body || 'leaderboard' in body, false, 'only a full workout is a workout');
   }
   assert.equal('run' in activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, completionId: 'run-42', points: 9, durationSec: null } }), false);
+  // enm7/jc61: a partial finish names its run so the server can grade that run's history row; a full finish and a bad id do not.
+  assert.equal(activityBody({ kind: 'playlist_play', playlist, finished: { partial: true, runId: 'run-42', points: 9, durationSec: null, run } }).runId, 'run-42');
+  for (const finished of [{ partial: false, completionId: 'run-42', runId: 'run-42', points: 9, durationSec: null }, { partial: true, runId: 'bad id', points: 9, durationSec: null }, { partial: true, runId: 42, points: 9, durationSec: null }])
+    assert.equal('runId' in activityBody({ kind: 'playlist_play', playlist, finished }), false);
   assert.deepEqual(activityBody({ kind: 'song_play', playlist, map: playlist.maps[3], end: 'completed', score: 4200, maxCombo: 31, durationSec: 270.6, xr: true }), { kind: 'song_play', song: 'beatsaver:fb', playlist: daily.id, completed: true, input: 'vr', durationSec: 271, score: { points: 4200, combo: 31 } });
   // kp69: a song played in an AR session records input "ar".
   assert.equal(activityBody({ kind: 'song_play', playlist, map: playlist.maps[3], end: 'completed', score: 1, maxCombo: 1, durationSec: 1, xr: true, xrMode: 'ar' }).input, 'ar');

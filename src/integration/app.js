@@ -3967,6 +3967,8 @@ function backToMenu() {
     const finish = sameOwner && !playlist.station && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
       ...(awards && { awards }),
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }),
+      // jc61: a partial finish names its run (no completionId), so Workout history joins its summary to the run's row.
+      ...(partial && sameOwner && !run.guest && run.completionId && { runId: run.completionId }),
       // bfbg.50 Workout history row: the same Results summary Playlist Complete shows, also for a run
       // ended early or with skipped songs (jc61), which Results still grades.
       // l8wf: the session the songs actually played in wins over the mode chosen at start (an XR run may start before presenting).
