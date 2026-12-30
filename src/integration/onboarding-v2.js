@@ -27,7 +27,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   const busy=()=>Boolean(view.busy||view.saving);
   const invoke=(fn,...args)=>{if(!removed)return fn?.(...args);};
   const enabled=()=>!busy();
-  const mode=()=>route==='setup-webcam'?(view.step==='tracking'?'tracking':view.step==='framing'&&!view.returning?'calibration':'camera'):
+  const setupError=()=>route==='setup-webcam'?view.error||view.step==='blocked':route==='setup-vr'&&view.error;
+  const mode=()=>setupError()?'notice':route==='setup-webcam'?(view.step==='tracking'?'tracking':view.step==='framing'&&!view.returning?'calibration':'camera'):
     route==='setup-vr'?(view.xrActive?'calibration':'vr'):route==='birthday'&&(view.under13Notice||view.confirming)?'notice':route;
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
@@ -39,22 +40,27 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       shown:showAll?undefined:[...defaultModes(arDevice.kind(),kit.menu.xr?.available===true),view.lockedInput],
       handle:view.signedIn?view.handle:null,lockedInput:view.lockedInput,busy:busy()});
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,
-      camera:{state:view.step,label:view.step==='blocked'?'The camera is blocked':'AeroBeat needs your camera',
-        guidance:view.step==='blocked'?null:'Video stays on this device. Nothing is recorded.',status:view.error||view.status||null,
-        frame:view.frame??null,framing:view.framing??null,action:view.step==='permission'?{kind:'allowCamera',label:'Allow camera',available:true,disabled:busy()}:
-          view.step==='blocked'?{kind:'retryCamera',label:'Try again',available:true,disabled:busy()}:null}};
-    const headset=view.xrMode==='ar'?'AR':'VR';
-    if(kind==='vr')return {...base,view:'vr',title:`${headset} setup`,subtitle:view.error||view.status||`Put on your headset and press Enter ${headset}.`,
+      camera:{state:view.step,label:'AeroBeat needs your camera',
+        guidance:'Video stays on this device. Nothing is recorded.',status:view.status||null,
+        frame:view.frame??null,framing:view.framing??null,action:view.step==='permission'?{kind:'allowCamera',label:'Allow camera',available:true,disabled:busy()}:null}};
+    const headset=view.xrMode==='ar'||view.error==="Couldn't start AR"?'AR':'VR';
+    if(setupError()){
+      if(route==='setup-vr')return {headline:`${headset} setup`,detail:`Couldn't start ${headset}`};
+      const detail=['Camera is blocked','Camera unavailable',"Tracking couldn't load"].includes(view.error)?view.error:
+        view.step==='blocked'?'Camera is blocked':'Camera unavailable';
+      return {headline:'Webcam setup',detail};
+    }
+    if(kind==='vr')return {...base,view:'vr',title:`${headset} setup`,subtitle:view.status||`Put on your headset and press Enter ${headset}.`,
       entry:{label:`Enter ${headset}`,detail:'Start your headset session',available:true,disabled:busy()}};
     if(route==='setup-vr'&&kind==='calibration'){
       return {...base,busy:false,view:kind,title:'Calibrate',activeHand,subtitle:null,
-        status:view.error||view.status||(view.restoring?'':headsetPosePrompt(activeHand)),notice:null,progress:view.progress??null,
+        status:view.status||(view.restoring?'':headsetPosePrompt(activeHand)),notice:null,progress:view.progress??null,
         locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
     }
     if(kind==='tracking')return {...base,view:kind,title:'Webcam setup',subtitle:null,status:null,notice:null,
       progress:view.progress??null,locked:null,noticeAction:null,tracking:view.tracking};
     if(kind==='calibration')return {...base,view:kind,activeHand,title:'Calibrate',subtitle:null,
-      status:view.error||(stalled?`${posePrompt} We can't see you yet.`:view.continueEnabled?'Calibration complete.':posePrompt),
+      status:stalled?`${posePrompt} We can't see you yet.`:view.continueEnabled?'Calibration complete.':posePrompt,
       notice:null,progress:view.progress??null,locked:view.continueEnabled??null,noticeAction:null,
       tracking:{state:'ready',feed:view.frame??null,guidance:null,label:null,error:null,retry:null}};
     if(kind==='notice')return view.under13Notice?{headline:'You need to be 13 or older to have an AeroBeat account.',detail:'You can keep playing as a guest.'}:
@@ -119,10 +125,11 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   let shell;
   function showFeedback(){
+    if(setupError())return;
     const message=route==='handle'?view.error:view.toast;
     if(message)shell?.toast(message);
   }
-  const ceremony=()=>mode()==='calibration'&&view.autoReturn===true&&!view.error;
+  const ceremony=()=>mode()==='calibration'&&view.autoReturn===true;
   // The host already refreshes framing while it waits for a native measurement.
   // One short status line: the calibration body pages longer copy behind its arrows, and Back carries the action.
   // That wait is the busy native request itself, so busy does not stop the timer; saving does.
@@ -135,6 +142,11 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   function buildChrome(){
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
+    if(setupError()){
+      shell=buildOnboarding(ctx,{step:null,nextLabel:'Retry',canNext:enabled(),
+        onBack:()=>invoke(actions.back),onNext:()=>{if(enabled())invoke(route==='setup-vr'?actions.enterVr:actions.retry);}});
+      chrome.push(...shell.parts);controls.push([shell.next,enabled]);return;
+    }
     // A stalled first-run webcam measurement gets the common bottom-nav panel behind Back for contrast.
     if(stalled){
       shell=buildOnboarding(ctx,{step:null,nextLabel:null,activeHand:view.activeHand??null,
@@ -142,7 +154,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
       button('back','Back',()=>invoke(actions.back),()=>!view.saving,'left');return;
     }
-    if(ceremony()&&!view.continueEnabled&&!view.error){
+    if(ceremony()&&!view.continueEnabled){
       shell=buildOnboarding(ctx,{step:null,hideBack:true,nextLabel:null,activeHand:view.activeHand??null,
         selectHand:hand=>invoke(actions.selectHand,hand),handEnabled:!view.saving&&!view.continueEnabled});
       chrome.push(...shell.parts);return;
@@ -175,7 +187,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   // The pre-shell has no header: its space carries the 3D logo. Test kits without a mesh host skip it.
   const titled=route==='setup'&&Boolean(kit.ctx.addRender);
-  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),stalled,g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving,ceremony()&&Boolean(view.continueEnabled),ceremony()&&Boolean(view.error)]);}
+  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),stalled,g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving,ceremony()&&Boolean(view.continueEnabled)]);}
   const titleKit=titled?titledKit(kit):null;
   function install(){
     body?.remove();
