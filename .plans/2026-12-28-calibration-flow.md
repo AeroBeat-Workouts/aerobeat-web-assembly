@@ -2,6 +2,8 @@
 
 ### Dec 30 — Quest follow-up (z5kb0, discovered from 6wvii)
 
+UI d0b06be: the new VR assertion failed at 516.67 vs 491.67. After targeting the midpoint, `scripts/validate-menu-kit-api.js` passed including active and completion states. Source only. No copy edit pending the saved setup and next-song checks. Flow proposal reviewer 4d6c5d07-03a6-41ed-b558-ed818fc292fc verified running, then reported no actionable mismatch against pinned scoring source. Almost awards 50 base points and combo credit despite a raw miss diagnostic. No replay or individual attribution.
+
 Owner 4e22. Game b3cc0a117 and UI 28306e91f. Source only until Chip renewal. Check saved setup and next-song prompts in current Latest IWER; preserve the approved active prompt. Stage centered UI on flat, phone and IWER, get fresh review, then request Coordinator GO. Record results here; no public API change.
 
 Problem: VR calibration position and reported long text after calibration.
@@ -14,7 +16,13 @@ Corrective action: use panel midpoint as VR target, retaining header and text cl
 Related files/components: web-ui screens/menu/calibration.js, validate-menu-kit-api.js; Game integration/app.js and gameplay-v2.js.
 Remaining uncertainty: older build versus pre-song guidance versus a stale setup prompt. No original screenshot yet.
 
-Related playtest, ypx6c (#2609): proposal only. Research worker f7d337d5-fb26-483e-b663-16c750d0b428 verified running; trace pinned controller input to Flow judgment offline. No client version or individual swing timestamps. Do not infer a specific missed swing from song receipts.
+Related playtest, ypx6c (#2609): proposal only. Research worker f7d337d5-fb26-483e-b663-16c750d0b428 verified running; trace pinned controller input to Flow judgment offline. No client version or individual swing timestamps. Do not infer a specific missed swing from song receipts. Worker finished; source trace reviewed.
+
+**Flow proposal (#2609).** Keep scoring unchanged. Both receipts fall after the Latest switch to b3cc0a117, but an already open client could be older. Neither a device nor a particular missed note can be confirmed. The available records cannot measure the false-miss rate.
+
+In Game b3cc0a117 (`src/xr-equipment-source.js`) and gameplay d30dbe1e3 (`src/session-coordinator.js`, `directionSamplesAtContact`), a moving blade can reach the note but fail a direction check. When direction is enforced, the check uses motion near the grip, not the tip. A quick wrist turn can move the tip far while the grip barely moves. A separate possibility is that the blade appears to cross a note but misses it in depth or time. Both are hypotheses.
+
+If approved, use the existing XR capture and replay locally for a short marked example, with a similar successful cut for comparison. Require matching baseline judgments. Separate true Miss from Almost, which earns credit. Check tracking continuity and correct hand first, then 3D contact, then compare grip and blade motion against the requested direction near contact. If repeated valid contacts fail only on grip motion, test direction at the blade contact point offline against deliberate wrong-way cuts and stationary holds. Reject a change that awards those controls. Do not widen every target or timing window. No scoring edit or capture authorized by this review.
 
 **10:09 PM ET Dec 29 — l9h7v Close fix, source only.** Reviewer d63ec578 found no blocking mismatch across 18 DJrUogy7 calibration images and five traces. Full opacity lasted 462–549 ms within the roughly one-second visible hold. Delayed tracking and blocked-camera checks remain. Synthetic account outage (`combo29b-account-503`) showed the only profile request started on Home. Its 503 did not interrupt the session. `combo29b-add4` showed Back, acceptance and reopening worked but Close returned to Create Playlist. The Create owner identified direct upload bypassing task selection. Confirmed the draft starts at task 0 and task 3 calls upload once. Select Upload Songs at entry instead. A failed-song Retry test failed before the change, then all 320 tests passed. Next: rebuild once Chip has room and check Close with Retry for new and returning pledges and My Music. No real accounts or uploads.
 
