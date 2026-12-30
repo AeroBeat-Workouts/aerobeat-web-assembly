@@ -18,6 +18,11 @@ const songKey = map => {
   const provider = map?.provider ?? (map?.id ? 'beatsaver' : ''), mapId = map?.mapId ?? map?.id;
   return provider && mapId ? `${provider}:${provider === 'beatsaver' ? String(mapId).toLowerCase() : mapId}` : null;
 };
+/** A song workout key: a BeatSaver map or one of the athlete's uploads (jc61). */
+const SONG_KEY = /^(?:beatsaver:[a-z0-9]+|upload:upload-[a-z0-9-]+)$/;
+/** The song a song row opens alone, lowercasing BeatSaver ids as history keys them. @param {import('./workout-history.js').HistoryItem} item */
+const rowSong = item => [item.songs[0]?.song, item.playlist].map(k => (typeof k === 'string' && k.toLowerCase().startsWith('beatsaver:') ? k.toLowerCase() : k))
+  .find(k => typeof k === 'string' && SONG_KEY.test(k)) ?? null;
 /** A raw song or playlist key: a known provider and an id ("beatsaver:1a2b", "upload:…"), never a title like "re:member" (iqcm). */
 const RAW_KEY = /^(?:beatsaver|upload|aerobeat):[\w.-]+$/i;
 /** A stored title, unless it is empty or a raw key (never shown). @param {string | null} t */
@@ -43,6 +48,7 @@ const windowStart = (now, days) => { const d = new Date(now); d.setHours(0, 0, 0
  *   timeZone?: () => string, now?: () => number}} options
  * `known` lists the playlists this page already has (catalog, bookmarks, recent): old rows and single-song rows
  * come back without a title, so names, artists and covers are read from them. No lookup ever fetches.
+ * `openPlaylist` receives a playlist id, or a song key ("beatsaver:af9", "upload:upload-…") for a song row.
  */
 export function createHistoryController({ request, isCurrent, refresh, onRemoved, openPlaylist, say = () => {}, known = () => [],
   coverImage = () => null, timeZone = () => '', now = () => Date.now() }) {
@@ -78,13 +84,17 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
   /** Known playlists by id and their songs by key, built again when a page arrives or the page's playlists change
    * (knownChanged, yb9x), never per keystroke. */
   function lookup() {
-    const playlists = new Map(), songs = new Map();
+    const playlists = new Map(), songs = new Map(), uploads = new Set();
     for (const p of known()) {
       if (!p?.id || p.source === 'loading') continue;
       if (!playlists.has(p.id)) playlists.set(p.id, p);
-      for (const m of p.maps ?? []) { const key = songKey(m); if (key && !songs.has(key)) songs.set(key, m); }
+      for (const m of p.maps ?? []) {
+        const key = songKey(m); if (key && !songs.has(key)) songs.set(key, m);
+        // History keys an upload by its song ID ("upload:upload-…"), not its package map ID.
+        if (m.provider === 'upload' && m.songId) uploads.add(`upload:${m.songId}`);
+      }
     }
-    return { playlists, songs };
+    return { playlists, songs, uploads };
   }
   /** A menu image for a playlist (its own cover, else its first song's, as Search shows it) or a song. @param {KnownPlaylist | KnownMap | null | undefined} p */
   function cover(p) {
@@ -93,8 +103,16 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
     const variants = p.coverVariants ?? (p.cover ? undefined : first?.coverVariants);
     return url || variants ? coverImage(url, variants) ?? null : null;
   }
+  /** What Open opens: a playlist row's playlist, or a song row's song alone (jc61). An upload opens only when
+   * My Music knows it. @param {import('./workout-history.js').HistoryItem} item @param {ReturnType<typeof lookup>} index */
+  function openTarget(item, { uploads }) {
+    if (item.kind === 'playlist') return item.playlist || null;
+    const song = rowSong(item);
+    return song && (song.startsWith('beatsaver:') || uploads.has(song)) ? song : null;
+  }
   /** @param {import('./workout-history.js').HistoryItem} item @param {ReturnType<typeof lookup>} index */
-  function row(item, { playlists, songs: maps }) {
+  function row(item, index) {
+    const { playlists, songs: maps } = index;
     const playlist = item.kind === 'playlist';
     const catalog = playlist && item.playlist ? playlists.get(item.playlist) : null;
     const found = item.songs.map(s => (s.song ? maps.get(s.song.toLowerCase().startsWith('beatsaver:') ? s.song.toLowerCase() : s.song) : null) ?? null);
@@ -120,7 +138,7 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
       dateLabel: valid ? at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) }) : null,
       timeLabel: clock(item.durationSec), caloriesLabel: typeof item.calories === 'number' ? `${Math.round(item.calories)} kcal` : null,
       pointsLabel: points(item.points), grade: item.grade, accuracy: item.accuracy, feverKept: item.feverKept === true,
-      songs: playlist ? songs : [], openable: Boolean(playlist && item.playlist && openPlaylist), deleteDisabled: state.deleting, hover };
+      songs: playlist ? songs : [], openable: Boolean(openTarget(item, index) && openPlaylist), deleteDisabled: state.deleting, hover };
   }
   const model = () => ({
     status: state.status, query: state.typing ? state.draft : state.query, typing: state.typing, disabled: state.deleting,
@@ -160,7 +178,7 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
     selectFilter(key, id) { if (!(key in FILTERS) || state.filters[key] === id) return; state.filters = { ...state.filters, [key]: id }; void load(true); },
     loadMore: () => { void load(false); },
     retry: () => { void load(true); },
-    openPlaylist(rowId) { const item = state.items.find(i => i.id === rowId); if (item?.playlist) openPlaylist?.(item.playlist); },
+    openPlaylist(rowId) { const item = state.items.find(i => i.id === rowId), target = item && openTarget(item, index ??= lookup()); if (target) openPlaylist?.(target); },
     deleteRun: id => { void remove(id); },
   };
   /** The page learned more playlists (catalog, My Music, a bookmark list): names and covers are read again on the next paint. */
