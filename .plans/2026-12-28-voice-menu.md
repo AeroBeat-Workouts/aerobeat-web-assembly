@@ -1,6 +1,46 @@
 # Voice Menu Control — zh3r4
 
-Dec 30: Backend3 confirmed uploads held on Spark C from 3:05 PM to 5:05 PM ET, superseding the D proposal. Coordinator approved a 30–60 minute pilot, then generation only if healthy. Use the existing Backend3 claim, cores 4–9, nice 19, one GPU job and at most 60 GiB combined. Report memory, render rate and remaining time. Stop early if requested, checkpoint, confirm all own processes stopped and at least 109 GiB available, then notify Backend3 and the coordinators. Preparing isolated dependencies and the pinned checkpoint. No training or mic integration in this window.
+**Decision, Dec 30: no microphone integration.** bb75 agreed the detector misses too many wakes and triggers too often. All 2,862 clips passed after the window fix. Thirty epochs on Spark C (PyTorch 2.9.1 cu130, seed 28) exported two 24 × 24 × 5 convolutions and a 624-input classifier. Verified copied results, removed Spark scratch and returned C at 3:40 PM ET with 115 GiB available. Independent QA 8ff4fd00-a601-4f25-b74d-2f25957e3785 verified running to check the export, speaker split and results.
+
+Validation chose threshold 0.79. Centered test accuracy was 393/420, but only 8/24 wakes detected and 11/396 negative clips misclassified. Streaming detected 16/24 isolated wakes and triggered on 121/216 wake-plus-command clips. White noise (standard deviation 0.01) reduced these to 11/24 and 68/216. In 535.912 seconds of negative speech the detector fired 11 times clean and 8 with noise (73.9 and 53.7 per hour extrapolated). These are not command recognition results. No music or real-device test. Private evidence: speech30/export.log, manifest.jsonl and wake.json. Screenshot not applicable.
+
+QA confirmed disjoint speakers and finite export weights. Centered accuracy was below the 396/420 always-negative baseline. Four combined hits across both conditions were at least 2.4 seconds late relative to clip start. Do not credit arbitrary command hits as wake recognition.
+
+### Round two — preparation approved by bb75, no hardware window yet
+
+Experiments mpop7 comes first. Confirm commercial clearance of the second preset source before use. Seek a new window from f979 and Backend3, preferably C during a daytime pause, never B or during the Daily (4:50–10:30 AM ET).
+
+- Budget one GPU for 2.5 hours. At 1,078 seconds per 954 renders, 4,800 renders take about 1.51 hours. Reserve 20 minutes for setup and sampling, 25 minutes for training and streamed validation, and 14 minutes for variability and cleanup. Stop early or report partial coverage at the cap.
+- First verify rights and quality of additional English presets from a second open model. Target 16 distinct voices (10 train, 3 validation, 3 previously unseen test), no cloning. Keep each voice and all its speed variants together. Use 300 renders per voice: 60 diverse isolated wakes, 90 immediate or paused commands with wake, 150 near phrases, commands and conversational negatives. Vary delivery and 0.85–1.15× speed. Simulate room reflections, device filtering, hiss and gain. Use original procedural music with separate training, validation and test material; no streamed songs or extraction.
+- Train on wake and wake-plus-command examples against continuous negatives. Tune only on validation streams, including difficult false triggers. Freeze model, threshold and suppression before testing. Count one detection per annotated wake within its allowed interval, not arbitrary later command hits. Report misses, repeats, timing and false triggers by voice and condition. Require ≥90% streaming wake recall with music and <1 false trigger/hour on at least four hours of separate music-backed negative streams including speech. Report actual counts and duration, not a field reliability guarantee. No integration without review.
+
+### First window history
+
+Dec 30: Backend3 confirmed uploads held on Spark C from 3:05 PM to 5:05 PM ET, superseding the D proposal. Coordinator approved a 30–60 minute pilot, then generation only if healthy. Use the existing Backend3 claim, cores 4–9, nice 19, one GPU job and at most 60 GiB combined. Report memory, render rate and remaining time. Stop early if requested, checkpoint, confirm all own processes stopped and at least 109 GiB available, then notify Backend3 and the coordinators. At 3:16 PM ET bb75 requested training after full generation, then early return. No microphone integration. All 954 renders (2,862 files) generated. Next: validate lengths, train, report held-out performance and return C.
+
+### Dec 30 export diagnosis
+
+Problem: Write the trained dense weights and held-out results after evaluation.
+Observed symptom: `train.py:156 AttributeError: 'Dropout' object has no attribute 'weight'` after epoch 30 and stream evaluation.
+Root cause: The exporter reads `model[7].weight`; index 7 is dropout, not the final linear layer.
+Evidence: The sequential model ends with flatten, dropout, linear (6, 7, 8). Accessing index 7 alone reproduces the issue. The CUDA warning and prior length error do not explain a missing Python attribute after successful evaluation.
+Failed approaches: None. The longer window passed all 2,862 files.
+Verification test: Check export for a 1 × 624 final matrix and one bias, plus both convolution matrices and evaluation results.
+Corrective action: Read the final layer by negative index. Rerun with unchanged seed and settings because no weights were saved.
+Related files/components: train.py model construction and export.
+Remaining uncertainty: Accuracy and false wakes were not printed before the crash.
+
+### Dec 30 wake window diagnosis
+
+Problem: Preserve complete wake words across all three rates.
+Observed symptom: `merge30.py:30 assert not long` raised `AssertionError` for four training clips and one validation clip.
+Root cause: After trimming edges below 1% of peak, five wake spans exceed the 80-frame input to train.py. The loader rejects them rather than cropping speech.
+Evidence: Uncle_Fu wake-003 at 90% alone reproduces this: 32,133 samples versus 25,792 allowed. All files passed format, label and completeness checks. Listening to the three affected 90% renders matched “Hey, Aero!”, “Hey Aero?” and “Hey Aero!” with a pause, breath or sustained vowel. Misreading is less likely; malformed files less likely still.
+Failed approaches: None attempted.
+Verification test: Recheck the same spans against 33,472 samples, run the unchanged rejection logic on all wakes, check export dimensions and stream results.
+Corrective action: Use 104 frames, keeping both pooling stages aligned and allowing an extra 80 ms hop beyond the longest observed wake. No drops or cropping.
+Related files/components: scripts/voice/train.py and training.md.
+Remaining uncertainty: Longer windows may increase delay or false triggers. Measure on held-out voices; browser performance remains separate.
 
 Derrick approved via bb75 at 10:38 AM ET Dec 28. Owner and acceptance tracker: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Training prep in progress; no integration until 6wvii → l9h7v → mpop7. No mockups.
 

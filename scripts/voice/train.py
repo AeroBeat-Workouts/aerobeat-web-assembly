@@ -8,7 +8,7 @@ from pathlib import Path
 RATE = 16000
 FFT = 512
 HOP = 320
-FRAMES = 80
+FRAMES = 104
 SAMPLES = FFT + (FRAMES - 1) * HOP
 EDGES = [2, 5, 8, 11, 14, 17, 20, 24, 28, 32, 37, 42, 48, 55, 63,
          72, 82, 93, 105, 119, 135, 153, 174, 198, 225]
@@ -155,7 +155,7 @@ def main():
                                 powerFloor=FLOOR, logDivisor=DIVISOR),
                   layers=[dict(type=kind, weight=model[i].weight.detach().tolist(),
                                bias=model[i].bias.detach().tolist())
-                          for i, kind in [(0, 'convReluPool'), (3, 'convReluPool'), (7, 'denseSigmoid')]])
+                          for i, kind in [(0, 'convReluPool'), (3, 'convReluPool'), (-1, 'denseSigmoid')]])
     args.output.write_text(json.dumps(result, separators=(',', ':'), allow_nan=False) + '\n')
     print(json.dumps(dict(threshold=threshold, val=metrics(*val, threshold),
                           test=metrics(*test, threshold), stream=stream), allow_nan=False))

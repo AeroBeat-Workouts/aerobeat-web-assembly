@@ -18,10 +18,10 @@ The separate `stream` report uses complete test clips, clean and with white nois
 
 Use the JSON `frontend` values. Do not trim, peak-normalize or augment the live input.
 
-1. Take the latest `samples` (25,792) mono floats in chronological order at `sampleRate` (16,000 Hz). For signed PCM16 divide by 32,768. Start frame `t` at `t * hop` for `frames` frames (80, hop 320). Multiply each 512-sample frame by `window` elementwise. No extra padding or centering.
-2. Compute an unscaled forward real FFT of length `fftSize`. Power is real squared plus imaginary squared, without doubling bins. For each consecutive pair `[lo, hi)` in `edges`, average power across those bins. Take `Math.log(Math.max(powerFloor, average))`. Subtract the single mean over all 80 × 24 log values and divide by `logDivisor`. Store as `[band][time]`.
-3. Apply `layers` in order. Each `convReluPool` computes `bias[o] + sum(weight[o][i][k] * input[i][t+k-2])` over input channels and taps 0–4. Use zero outside the time axis. Apply ReLU, then take the maximum of adjacent non-overlapping time pairs per output channel. Two layers leave 24 channels × 20 steps.
-4. Flatten channel first (index `channel * 20 + time`). For `denseSigmoid`, add `bias[0]` to the dot product with `weight[0]`. Score is `1 / (1 + Math.exp(-sum))`. A candidate has score `>= threshold`. Streaming cadence, suppression of repeats and command buffering are separate from the classifier.
+1. Take the latest `samples` (33,472) mono floats in chronological order at `sampleRate` (16,000 Hz). For signed PCM16 divide by 32,768. Start frame `t` at `t * hop` for `frames` frames (104, hop 320). Multiply each 512-sample frame by `window` elementwise. No extra padding or centering.
+2. Compute an unscaled forward real FFT of length `fftSize`. Power is real squared plus imaginary squared, without doubling bins. For each consecutive pair `[lo, hi)` in `edges`, average power across those bins. Take `Math.log(Math.max(powerFloor, average))`. Subtract the single mean over all 104 × 24 log values and divide by `logDivisor`. Store as `[band][time]`.
+3. Apply `layers` in order. Each `convReluPool` computes `bias[o] + sum(weight[o][i][k] * input[i][t+k-2])` over input channels and taps 0–4. Use zero outside the time axis. Apply ReLU, then take the maximum of adjacent non-overlapping time pairs per output channel. Two layers leave 24 channels × 26 steps.
+4. Flatten channel first (index `channel * 26 + time`). For `denseSigmoid`, add `bias[0]` to the dot product with `weight[0]`. Score is `1 / (1 + Math.exp(-sum))`. A candidate has score `>= threshold`. Streaming cadence, suppression of repeats and command buffering are separate from the classifier.
 
 ## Licensing boundary
 
