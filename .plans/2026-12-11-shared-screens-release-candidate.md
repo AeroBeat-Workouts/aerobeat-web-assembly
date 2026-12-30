@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 30, 11:53 AM ET — P3 staged, not installed.** Run33 cleared at 11:44 AM ET. Internal Chip `p3dec30/retained` passed 193/193 focused tests with no skips. All 355 checksums passed on Chip and again after transfer to Pico. Entry `integration-xHL_NF1p.js` SHA256 `1566e6acd30b1bc6d78dd9357616f6d87740ee533afa1bc864e4d129332fcaa0`. Deployment preflight passed. Await a1c9 staged recheck, then notify 4a82, reverify checksums and install. Scratch is now `p3dec30/game`. The calibration merge preview `89e646d93` is clean; confirm actual Latest before restacking.
+
+After bb75 and 9d8e clearance, 81cf removed idle generated packages from `cgfinal29`, `histbill29`, `hitch30` and their used test scratch, transfer patches and hitch npm cache. Free space rose from 8,894,872 to 9,440,540 KiB during cleanup with concurrent use. No retained `1402abd90` found in this kit. Recheck capacity before #2515. Preserve `cg30`, `split30`, `warm30`, `p3dec30` and `aerobeat-66iaw`.
+
 **December 30, 11:40 AM ET — bb75 approved two Latest installs in order.** #2551 remains installed. Keep both comparison packages. Wait for 5ba9 to release Chip after run33. Build on internal disk only, keeping 8 GiB free. Notify 4a82 before and after each install and recheck every staged checksum immediately before publishing.
 
 1. 81cf stages P3 Game `bcefb6615` / UI `91dbfc8` from `warm30/game`, then a1c9 rechecks staging and installed Latest. Independent review of the earlier browser evidence supports staging. Busy brightness (#566), owner switch (#564), stale input (#563), mixed-case IDs (#567) and query restoration (#573) have source or unit coverage only. Existing cancelled-toast clipping is tracked separately as UI `zkta`.
