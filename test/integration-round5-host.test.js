@@ -2916,6 +2916,20 @@ test('8ok2: a song bookmark without a version hash appears in Library and toggle
   assert.equal(JSON.parse(values.get(key)).versionHash, undefined);
 });
 
+test('wlds: a Preview song bookmark stores the lowercase map id in both id and mapId', () => {
+  const at = source.indexOf('setSongSaved: (id, saved) => {'), body = source.slice(at, source.indexOf('\n          },', at));
+  const songBookmarkValue = song => JSON.stringify({ id: song.id, mapId: song.mapId, provider: song.provider });
+  const stored = [];
+  const setSongSaved = vm.runInNewContext(`({ ${body}\n} }).setSongSaved`, {
+    current: () => true, playlist: { maps: [{ id: '29BE2', mapId: '29BE2', provider: 'beatsaver' }, { id: 'up-1', mapId: 'ABC', provider: 'beatsaver' }] },
+    bookmarkableSong: m => m, auth: { athlete: { athleteId: 'one' } }, songBookmarkKey: m => `k:${m.mapId.toLowerCase()}`,
+    toggleBookmark: (key, saved, value) => stored.push([key, JSON.parse(value)]), songBookmarkValue, showAccountPlace() {},
+  });
+  setSongSaved('29BE2', true);
+  setSongSaved('up-1', true);
+  assert.deepEqual(stored, [['k:29be2', { id: '29be2', mapId: '29be2', provider: 'beatsaver' }], ['k:abc', { id: 'up-1', mapId: 'abc', provider: 'beatsaver' }]]);
+});
+
 test('irbkq: phone Requests survives portrait->desktop->portrait reframing', async t => {
   const f = signedPhone(t), c = f.context;
   c.auth.api.friends = { async list() { return { friends: [{ athleteId: 'pal', handle: 'Pal' }], incoming: [{ athleteId: 'other', handle: 'Sam' }] }; } };
