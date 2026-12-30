@@ -327,6 +327,7 @@ const bookmarkSync = createBookmarkSync({ storage: pickerStorage, owner: () => a
 /** Upload this browser's bookmarks once, then show the account's list (sign-in or the first menu load). */
 function syncBookmarks() {
   const owner = musicIdentity();
+  if (!owner) bookmarkSync.signedOut();
   if (!owner || auth.athlete?.ageRequired) return;
   void bookmarkSync.load(owner).then(changed => {
     if (changed && musicIdentity() === owner && ["library", "archive", "for-you", "preview"].includes(vertical.route)) refreshRound5();
