@@ -6,7 +6,11 @@ Validation chose threshold 0.79. Centered test accuracy was 393/420, but only 8/
 
 QA confirmed disjoint speakers and finite export weights. Centered accuracy was below the 396/420 always-negative baseline. Four combined hits across both conditions were at least 2.4 seconds late relative to clip start. Do not credit arbitrary command hits as wake recognition.
 
-### Round two — preparation approved by bb75, no hardware window yet
+### Round two — preparation approved, Dec 31 Spark C reservation conditional
+
+f979 and Backend3 confirmed one block after the Daily and conversion pause. Wait for Backend3’s explicit start and stop times. Earliest 10:30 AM ET, latest start 8:30 PM ET, hard stop 11:00 PM ET. Same resource and cleanup limits as Dec 30; stop within five minutes if requested.
+
+At 3:44 PM ET verified coders running: aac6caf9-8795-4ba8-8962-84b7025d0909 prepares the 16-voice corpus CLI and 8573c16f-cef7-4e3d-9d6c-e231192c83a0 prepares original procedural backgrounds and device effects. Parent owns streaming evaluation and training integration.
 
 Experiments mpop7 comes first. At 3:43 PM ET bb75 cleared seven built-in numeric Piper en_US-libritts-high presets at b35e8d70 for internal detector training only. No reference audio, cloning or distribution. See scripts/voice/training.md for attribution and required shipped notices. Requested a new Dec 31 daytime C window from f979 and Backend3. Never B or during the Daily (4:50–10:30 AM ET).
 
