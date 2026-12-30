@@ -18,11 +18,11 @@ Failed approaches: #2519 shortened active instructions but left panel coordinate
 Verification test: compare panel and ring centers with no subtitle at completion and active prompt. Check saved restore and playlist advance separately before altering text.
 Corrective action: use panel midpoint as VR target, retaining header and text clearance. Do not alter webcam feed placement.
 Related files/components: web-ui screens/menu/calibration.js, validate-menu-kit-api.js; Game integration/app.js and gameplay-v2.js.
-Remaining uncertainty: older build versus pre-song guidance versus a stale setup prompt. No original screenshot yet.
+Dec 30 update: the reported three-line prompt includes the old remeasurement instruction, absent from the current Game and UI source checked. A separate workout-in-progress guard remains in Game. Check saved setup and song transitions on current Latest before concluding whether either problem persists. Keep private captures out of the repository.
 
 Related playtest, ypx6c (#2609): proposal only. Research worker f7d337d5-fb26-483e-b663-16c750d0b428 verified running; trace pinned controller input to Flow judgment offline. No client version or individual swing timestamps. Do not infer a specific missed swing from song receipts. Worker finished; source trace reviewed.
 
-**Flow proposal (#2609).** Keep scoring unchanged. Both receipts fall after the Latest switch to b3cc0a117, but an already open client could be older. Neither a device nor a particular missed note can be confirmed. The available records cannot measure the false-miss rate.
+**Flow proposal (#2609).** Keep scoring unchanged. The client stamp points to eeafad5b5, not the b3cc0a117 inferred from the server switch. No particular missed note can be confirmed. Run the controlled comparisons on current Latest. The available records cannot measure the false-miss rate.
 
 In Game b3cc0a117 (`src/xr-equipment-source.js`) and gameplay d30dbe1e3 (`src/session-coordinator.js`, `directionSamplesAtContact`), a moving blade can reach the note but fail a direction check. When direction is enforced, the check uses motion near the grip, not the tip. A quick wrist turn can move the tip far while the grip barely moves. A separate possibility is that the blade appears to cross a note but misses it in depth or time. Both are hypotheses.
 
