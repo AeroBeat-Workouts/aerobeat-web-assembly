@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 30, 11:25 AM ET — staged #2520, source-only #2607.** 5ba9 offered the first slot before run33. `6968b9707` passed 235/235 and all 355 hashes on internal Chip. `warm30/retained` `integration-BvKoq_Q2.js` SHA256 `90a0b798c77ef3acf63e09f73230f3a24437febfe75e1056a6e6c2aaa4e2c29a` delivered to 4e22 for both layouts. Scratch moved to `warm30/game`; 9,474,864 KiB free. Keep Chip quiet until 5ba9 clears it. No install.
+
+**Next:** `review/m07k2-turn30` `7cea207ec` on `b3cc0a117` implements the XR warning rule below. Diff checked, Bead pushed. Run the new timeline test, build and check Half, Full and Off at actual turns, then request fresh review. Keep this separate from calibration and #2605.
+
 **#2607 diagnostic report — December 30, 11:20 AM ET.**
 
 - **Exact observed failure:** Derrick on Quest 3 Daily, Half: “they appear in front of my face” on the correct lane. No exact song frame supplied.
