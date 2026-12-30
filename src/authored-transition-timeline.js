@@ -63,6 +63,14 @@ export function createAuthoredTransitionTimeline(annotations, selection = { mode
   return Object.freeze({ durationMs, cues: Object.freeze(cues), initialMode, initialHeading, modeTransitions: Object.freeze(modeTransitions), headingTransitions: Object.freeze(headingTransitions), stanceActions: Object.freeze(stanceActions) });
 }
 
+/** Only a completed cue activates the next lane or mode. Stance changes neither.
+ * @param {ReturnType<typeof createAuthoredTransitionTimeline>} timeline
+ * @param {number} songMs
+ */
+export function nextRenderCutMs(timeline, songMs) {
+  return timeline.cues.find(cue => cue.kind !== 'stance' && cue.endMs > songMs)?.endMs ?? Infinity;
+}
+
 /** Absolute song-clock query: no hidden clock, callbacks, accumulated rotation or loops.
  * Cuts apply at their timestamp. Cues use [start,end), matching the renderer.
  * A stance target becomes current when its one-way action completes.
