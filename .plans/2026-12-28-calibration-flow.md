@@ -1,10 +1,14 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 1:07 PM ET — controlled Flow replay (kgu1r, from #2609)
+
+No athlete swing capture exists. The Coordinator approved scripted IWER examples only, on Chip after the installed #2520 check and within the existing load limits. Owner 4e22. Pair each wrist flick with little grip travel, wrong-way grip with blade contact, depth offset and timing offset with a clean hit. Record Hit, Almost or Miss and the reason. Compare replay against the original judgment. Check tracking, hand, 3D contact, timing and direction. Only if grip motion alone repeatedly rejects valid contacts, test blade-contact direction offline with wrong-way and stationary controls. Report findings and a proposal here. Do not attribute these examples to a specific play or change scoring. No public interface or documentation change.
+
 ### Dec 30 — Quest follow-up (z5kb0, discovered from 6wvii)
 
 UI d0b06be: the new VR assertion failed at 516.67 vs 491.67. After targeting the midpoint, `scripts/validate-menu-kit-api.js` passed including active and completion states. Source only. No copy edit pending the saved setup and next-song checks. Flow proposal reviewer 4d6c5d07-03a6-41ed-b558-ed818fc292fc verified running, then reported no actionable mismatch against pinned scoring source. Almost awards 50 base points and combo credit despite a raw miss diagnostic. No replay or individual attribution.
 
-Owner 4e22. Rebased from Game b3cc0a117 and UI 28306e91f onto P3 Game bcefb6615 and UI 91dbfc872. UI 1370daa passed the full menu kit validator again. Flow replay and scoring remain on hold pending athlete approval. Source only until Chip renewal. Check saved setup and next-song prompts in current Latest IWER; preserve the approved active prompt. Stage centered UI on flat, phone and IWER, get fresh review, then request Coordinator GO. Record results here; no public API change.
+Owner 4e22. Rebased from Game b3cc0a117 and UI 28306e91f onto P3 Game bcefb6615 and UI 91dbfc872. UI 1370daa passed the full menu kit validator again. Controlled replay has separate approval under kgu1r. Scoring remains on hold pending athlete approval. Source only until Chip renewal. Check saved setup and next-song prompts in current Latest IWER; preserve the approved active prompt. Stage centered UI on flat, phone and IWER, get fresh review, then request Coordinator GO. Record results here; no public API change.
 
 Problem: VR calibration position and reported long text after calibration.
 Observed symptom: Dec 29 report; prior Ch4GcN3m stereo completion shows ring about six pixels below panel midpoint but only “Calibration complete.”
