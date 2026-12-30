@@ -1502,7 +1502,6 @@ function finishCalibrationSetup() {
   return finishInputSetup(() => {
     game.setWebcamCalibrationCaptureEnabled(false);
     if (snapshot.source === "xr") {
-      // Retain the measured session until account checks succeed so Continue can retry.
       calibrationUi.requestKey = null; calibrationUi.native = null;
       void game.cancelBodyCalibration().catch((error) => say(message(error)));
     }
@@ -1510,28 +1509,10 @@ function finishCalibrationSetup() {
     calibrationUi.vrEntry = null;
   });
 }
-async function finishInputSetup(transfer = () => {}) {
+function finishInputSetup(transfer = () => {}) {
   if (calibrationUi.busy) return;
-  const athlete = auth.athlete;
-  if (!athlete) { transfer(); showRound5("home"); return; }
-  const owner = calibrationUi.generation, route = vertical.route;
-  const current = () => owner === calibrationUi.generation && vertical.route === route && auth.athlete === athlete;
-  calibrationUi.busy = true;
-  try {
-    refreshRound5();
-    await applyAthlete({ current, transfer });
-  } catch (error) {
-    if (current()) {
-      const action = route === "setup" ? (vertical.pointerMode === "touch" ? "Touch" : "Mouse") : "Continue";
-      const notice = `Could not check account. Try ${action} again (${message(error)}).`;
-      // Restore the manual controls without treating a saved measurement as a camera failure.
-      calibrationUi.autoReturn = false;
-      calibrationUi.status = notice;
-      say(notice);
-    }
-  } finally {
-    if (owner === calibrationUi.generation) { calibrationUi.busy = false; refreshRound5(); }
-  }
+  transfer();
+  showRound5("home");
 }
 function bindLatestBanner() {
   // The loader replaces the banner children and sets the exit URL at DOMContentLoaded.
@@ -4173,7 +4154,9 @@ async function applyHomeTheme() {
  * The athlete changed (sign-in finished, token override, sign-out): tier, Settings, the paid
  * playlists, and the home theme (a paid athlete's personal theme; back to the default on sign-out).
  */
-async function applyAthlete(finish = null) {
+async function applyAthlete() {
+  // A background refresh started during input setup must not redirect the finished session.
+  const accountSetup = calibrationUi.complete || vertical.input === "mouse";
   vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
@@ -4244,15 +4227,13 @@ async function applyAthlete(finish = null) {
     { priority: 11, screens: ["friends", "privacy", "settings-friends"] })).then(() => { overlays?.reset(); syncFriendsOverlays(); refreshRound5(); });
   if (sms.open && auth.athlete?.athleteId !== smsOwner) { closeSms(); void showAccountPlace(); }
   if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
-  if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
-    if (finish && !finish.current()) return state.athleteTier;
+  if (accountSetup && auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
     if (note.textContent === "Opening sign-in…") say("");
-    if (auth.athlete.ageRequired) { finish?.transfer(); await showAgePlace(); }
+    if (auth.athlete.ageRequired) await showAgePlace();
     else {
       const profile = await auth.api.friends.me();
-      if (finish && !finish.current()) return state.athleteTier;
-      if (!profile?.handle) { finish?.transfer(); await showHandlePlace(); }
-      else await checkRightsSetup(Boolean(finish), '', finish);
+      if (!profile?.handle) await showHandlePlace();
+      else await checkRightsSetup();
     }
   }
   return state.athleteTier;
