@@ -1,5 +1,21 @@
 # Calibration flow — Dec 28
 
+### Dec 30 — Quest follow-up (z5kb0, discovered from 6wvii)
+
+Owner 4e22. Game b3cc0a117 and UI 28306e91f. Source only until Chip renewal. Check saved setup and next-song prompts in current Latest IWER; preserve the approved active prompt. Stage centered UI on flat, phone and IWER, get fresh review, then request Coordinator GO. Record results here; no public API change.
+
+Problem: VR calibration position and reported long text after calibration.
+Observed symptom: Dec 29 report; prior Ch4GcN3m stereo completion shows ring about six pixels below panel midpoint but only “Calibration complete.”
+Root cause: calibration.js geometry starts at half height plus 25 and clamps that value in VR. The captionless glyph itself is centered inside the ring.
+Evidence: calibrationPanel draws the pose at disc center; the screen moves both ring and celebration to ringY. Setup saves locally and sets completion status; gameplay-v2 has separate instructions when waiting for a pose.
+Failed approaches: #2519 shortened active instructions but left panel coordinates intact. Its guest checks did not cover the next song.
+Verification test: compare panel and ring centers with no subtitle at completion and active prompt. Check saved restore and playlist advance separately before altering text.
+Corrective action: use panel midpoint as VR target, retaining header and text clearance. Do not alter webcam feed placement.
+Related files/components: web-ui screens/menu/calibration.js, validate-menu-kit-api.js; Game integration/app.js and gameplay-v2.js.
+Remaining uncertainty: older build versus pre-song guidance versus a stale setup prompt. No original screenshot yet.
+
+Related playtest, ypx6c (#2609): proposal only. Research worker f7d337d5-fb26-483e-b663-16c750d0b428 verified running; trace pinned controller input to Flow judgment offline. No client version or individual swing timestamps. Do not infer a specific missed swing from song receipts.
+
 **10:09 PM ET Dec 29 — l9h7v Close fix, source only.** Reviewer d63ec578 found no blocking mismatch across 18 DJrUogy7 calibration images and five traces. Full opacity lasted 462–549 ms within the roughly one-second visible hold. Delayed tracking and blocked-camera checks remain. Synthetic account outage (`combo29b-account-503`) showed the only profile request started on Home. Its 503 did not interrupt the session. `combo29b-add4` showed Back, acceptance and reopening worked but Close returned to Create Playlist. The Create owner identified direct upload bypassing task selection. Confirmed the draft starts at task 0 and task 3 calls upload once. Select Upload Songs at entry instead. A failed-song Retry test failed before the change, then all 320 tests passed. Next: rebuild once Chip has room and check Close with Retry for new and returning pledges and My Music. No real accounts or uploads.
 
 **9:54 PM ET Dec 29 — private build DJrUogy7.** Assembly 00231aa7c includes Latest 57e5f691f, UI 3e9149c and renderer edd2f88. Restored the referenced shadowboxr design JSON before testing. Guest stereo VR and AR reached offline Home, then restored silently on reload. Controller selection showed the exact Left and Right prompts in both eyes. From first visible completion to removal, VR/AR took 868/904 ms and desktop/portrait synthetic webcam took 933/859 ms. Visible fades lasted 267–290 ms. No page errors. Evidence: `combo29b-{vr,ar,hands,webcam}` under Pico webcam27 scratch. Independent reviewer d63ec578-d5ba-4884-9d22-78630930b94f started on 6wvii. Next: synthetic account failure and Add Song checks for l9h7v. No physical, service, or installed claim.
