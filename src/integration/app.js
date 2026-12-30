@@ -4369,6 +4369,8 @@ async function applyAthlete() {
   // hk2a: a handle screen opened for another athlete has inert buttons. Leave it for Home, as a sign-out does;
   // the setup check below opens this athlete's own handle screen when they still need one.
   if (auth.athlete && setup.handleOpen && setup.handleOwner !== auth.athlete.athleteId) { setup.handleOpen = false; setup.editing = false; kitHost?.close(); showRound5("home"); }
+  // 3vo9: the same for a Birthday or Rights screen opened for another athlete (an under-13 notice stays until dismissed).
+  if (auth.athlete && !setup.under13Notice && ((setup.ageOpen && setup.ageOwner !== auth.athlete.athleteId) || (setup.rightsOpen && setup.rightsOwner !== auth.athlete.athleteId))) { setup.ageOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
   if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
   if (accountSetup && auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
     if (note.textContent === "Opening sign-in…") say("");
@@ -4857,10 +4859,11 @@ function showRightsSetup(athleteId) {
       }
     },
   });
-  setup.rightsOpen = true;
+  setup.rightsOpen = true; setup.rightsOwner = athleteId;
   paint();
 }
 async function showAgePlace() {
+  if (!setup.ageOpen) setup.ageOwner = auth.athlete?.athleteId;
   setup.ageOpen = true; setup.handleOpen = false; setup.rightsOpen = false;
   overlays?.reset();
   const dateError = birthdayDateError(setup);

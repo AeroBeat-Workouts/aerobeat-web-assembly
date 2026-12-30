@@ -116,3 +116,14 @@ test('hk2a: another athlete signing in leaves a handle screen opened for the fir
   }
   assert.match(app, /setup\.handleOpen = true; setup\.handleOwner = athleteId;/);
 });
+
+test('3vo9: another athlete signing in leaves a Birthday or Rights screen opened for the first one', () => {
+  const start = app.indexOf('  // 3vo9:'), line = app.slice(start, app.indexOf('\n  if (!auth.athlete && !setup.under13Notice', start));
+  for (const screen of ['age', 'rights']) for (const [owner, now, notice, closes] of [['a', 'b', false, true], ['a', 'a', false, false], ['a', 'b', true, false]]) {
+    const setup = { [`${screen}Open`]: true, [`${screen}Owner`]: owner, editing: true, under13Notice: notice }, shown = [];
+    runInNewContext(line, { auth: { athlete: { athleteId: now } }, setup, kitHost: { close() {} }, resetBirthdayDraft() {}, showRound5: r => shown.push(r) });
+    assert.deepEqual([setup[`${screen}Open`], shown], closes ? [false, ['home']] : [true, []], `${screen} ${owner}->${now} notice=${notice}`);
+  }
+  assert.match(app, /if \(!setup\.ageOpen\) setup\.ageOwner = auth\.athlete\?\.athleteId;/);
+  assert.match(app, /setup\.rightsOpen = true; setup\.rightsOwner = athleteId;/);
+});
