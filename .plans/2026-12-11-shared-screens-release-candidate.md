@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 30, 2:43 PM ET — #2607 m07k2.3 passed staged timing checks.** Owner 81cf. Fresh QA `7a8f3f63-d4d8-4ad5-b47e-466906c79dfe` confirmed running to inspect the three staged turns, images and actual note positions. Next: review findings, separate bb75 GO, coordinate Latest and account access, recheck checksums immediately before install, then repeat installed. No install yet.
+
+Signed silent Mixed 90 on `fbb6a9afe` started in emulated VR for Half, Full and Off. For turns to −30°, −60° and −90°, the first incoming note appeared within 40 ms of the warning on Half and Full. At first glass movement it was already 15.42/16.83/21.79 world units down the lane on Half and 15.42/16.80/21.75 on Full, measured from the rotation pivot. Off first appeared at its normal setting-specific times (2.816/10.584/16.888 seconds). Across all nine cases the live note position matched destination rotation within 0.000001 world units before the cut. Evidence: `.review/cal28dm/turnproof30/{half,full,off}/frames.json` and stereo PNGs, `turncover30-pro1.log`. Three logouts verified; global logout confirmed 2:41 PM ET. Not a physical headset or full Daily run.
+
 **December 30, 2:31 PM ET — 8yh0 closed; #2607 staged, VR check not yet valid.** `live-cov/summary.json` confirms 34/34 on Latest `78a7bbd44`, all three profiles signed out. Desktop hover made no extra lookup. Phone reloaded once and fetched once on each page. `turncover30` Game `fbb6a9afe` passed 199/199 without skips. Entry `integration-D6S0ch0P.js` SHA256 `212790d07762fd6eb39fd9dec3c7cd4fd406c1beb8762a76a8360c179e029479`. bb75 approved existing Pro QA after account coordination with 35d5. Sign out after every run and server-side at end. No install GO.
 
 **#2607 diagnostic — staged run admission.**
