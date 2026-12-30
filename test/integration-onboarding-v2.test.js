@@ -252,9 +252,30 @@ test('public camera permission, failure retry and native Continue gates stay ind
   assert.match(text(f).replace(/\s+/g,' '),/Video stays on this device\. Nothing is recorded\./);
   f.screen.update({...f.view,step:'blocked',error:'Native camera failure'});
   assert.doesNotMatch(text(f).replace(/\s+/g,' '),/Video stays|Nothing is recorded/);
-  assert.match(text(f),/Native camera failure/);f.scroll('setup','setup-camera-action');f.press('setup-camera-action');assert.deepEqual(f.calls.at(-1),['retry']);
+  assert.doesNotMatch(text(f),/Native camera failure/);assert.match(text(f),/Camera is blocked/);
+  f.press('ob-next');assert.deepEqual(f.calls.at(-1),['retry']);
   f.screen.update({...f.view,step:'framing',progress:.37,continueEnabled:false});assert.equal(f.find('tpose-ring').progress,.37);disabled(f,'camera-continue',true);f.press('camera-continue');assert.equal(f.calls.length,2);
   f.screen.update({...f.view,step:'framing',returning:true,status:'Waiting for saved calibration',busy:true});assert.equal(f.find('tpose-ring'),undefined);assert.match(text(f),/Waiting for saved calibration/);f.press('back');assert.deepEqual(f.calls.at(-1),['back']);
+});
+for(const [route,patch,title,reason] of [
+  ['setup-webcam',{step:'blocked'},'Webcam setup','Camera is blocked'],
+  ['setup-webcam',{step:'framing',returning:true,error:'Camera unavailable'},'Webcam setup','Camera unavailable'],
+  ['setup-webcam',{step:'tracking',error:"Tracking couldn't load"},'Webcam setup',"Tracking couldn't load"],
+  ['setup-vr',{error:"Couldn't start VR"},'VR setup',"Couldn't start VR"],
+  ['setup-vr',{xrMode:'ar',xrActive:true,error:"Couldn't start AR"},'AR setup',"Couldn't start AR"]
+])test(`persistent calibration error: ${reason}`,t=>{
+  const webcam=route==='setup-webcam';
+  const f=fixture(route,{...patch,autoReturn:true,status:'Native error',toast:'Native error'},
+    webcam?{width:412,height:810}:{width:1600,height:1000,xr:!!patch.xrActive});t.after(()=>f.cleanup());
+  const panel=f.find('ob-panel');assert.ok(panel);
+  f.screen.update({...f.view,busy:true});assert.equal(f.find('ob-panel'),panel);
+  assert.deepEqual([...f.items].map(p=>p.name).sort(),['age-notice-detail','age-notice-headline','ob-back','ob-nav','ob-next','ob-panel']);
+  assert.equal(text(f,'age-notice-headline'),title);assert.equal(text(f,'age-notice-detail'),reason);
+  assert.match(text(f,'ob-next'),/Retry/);assert.match(text(f,'ob-back'),/Back/);
+  disabled(f,'ob-next',true);f.press('ob-next');f.press('ob-back');assert.deepEqual(f.calls,[['back']]);
+  f.screen.update(f.view);f.press('ob-next');assert.deepEqual(f.calls.at(-1),[webcam?'retry':'enterVr']);
+  f.screen.update(defaults[route]);assert.equal(f.find('age-notice-detail'),undefined);
+  assert.ok(f.find(webcam?'setup-camera-action':'enter-vr'));
 });
 test('unknown calibration progress remains unfilled and readiness is never synthesized',t=>{
   const f=fixture('setup-webcam',{step:'framing'});t.after(()=>f.cleanup());
