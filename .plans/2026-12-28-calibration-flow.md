@@ -1,5 +1,15 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 11:17 AM ET — #2520 correction (9n8ib)
+
+Both ready-model regressions failed with internal device details before c7b60513f. All 420 affected tests passed after it. Requested a new package from 81cf. Next: verify eight staged journeys, then fresh review. Source only.
+
+Problem: Missing device on warm reentry. Observed symptom: DBEIE5XQ passed six of eight cases. After missing camera → Retry → Back → Webcam both layouts showed “Camera is blocked” instead of “Camera unavailable”.
+
+Root cause: A ready model skips preparation on reentry. The calibration request reacquires the camera and throws a plain Error, discarding errorName. The catch forwards its message to a blocked-step fallback. Evidence: DBEIE5XQ/trace.log lines 1543–1548 show tracking false, video NotFoundError, raw message in calibrationUi.error and the blocked view. The bundle hash matched and included the previous mapping, ruling out stale packaging. Failed approaches: 938fc8cc1 corrected preparation only. A stale snapshot cannot explain this trace because tracking was false.
+
+Verification test: Exercise the ready-model path without a retained stream and check permission versus missing camera. Corrective action: preserve the name at reacquisition and classify webcam calibration failures with the same mapper. Related files/components: src/index.js requestBodyCalibration, src/integration/app.js beginCalibrationSetup, onboarding-v2.js. Remaining uncertainty: rerun both layouts through Retry to Home and all other scenarios on a new package. No install. Park if unresolved at 11:58 AM ET and start private phone trials.
+
 **12:36 AM ET Dec 30 — #2519/#2521 on Latest; #2520 held.** Split eeafad5b5 with UI fe59eb3 loaded Ch4GcN3m in all six local traces. Independent functional QA inspected 15 screenshots and six traces without a blocking mismatch. Guest VR and AR reached Home, Left and Right prompts appeared in VR and all three reloads were silent. Desktop and portrait webcam reached Home. First and returning Add Song Close returned to history. No timing claims for this functional slot.
 
 After bb75 GO and 81cf installation, both installed traces verified the served bundle SHA-256 ff97ac19a0c7bf577f5463afabeef2678f8f0aa8d854ba24196611ddb34536b1. Guest IWER AR reached offline Home and restored silently. Webcam reached Home before profile GET. Synthetic Add Song exercised pledge Back, acceptance, reopening, both Close actions and one successful Retry POST. No page errors. No real account, upload, service outage, physical-device or settled processing claim. Evidence in Pico webcam27 `Ch4GcN3m` and `installed30/evidence`. Copied and verified both sets and removed owned Chip scratch. Results sent to bb75 and 81cf.
