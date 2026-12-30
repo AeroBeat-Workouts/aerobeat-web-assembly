@@ -82,7 +82,7 @@ function host(rows = new Map()) {
     settingsPlace: () => ({}), compactLibraryPlace: () => ({}), premiumPlaces: () => [], privacyPlace: () => ({}),
     myMusic: { owner: null, refresh: async () => {}, dispose() {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
     friendsCtl: { state: { me: null }, refresh: async () => {} }, overlays: null, syncFriendsOverlays() {}, sms: { open: false }, setup: {},
-    checkRightsSetup: async () => {}, showAgePlace: async () => {}, showHandlePlace: async () => {},
+    showAgePlace: async () => {}, showHandlePlace: async () => {},
   });
   const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'onboardingView', 'webcamView', 'vrSetupView',
     'calibrationSource', 'chooseCalibrationHand', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
@@ -588,7 +588,8 @@ test('authenticated signup retains the tracker after reload, never for Guest, ed
     h.ui.complete = complete;
     for (const route of ['setup', 'setup-webcam', 'setup-vr'])
       assert.equal(h.run(`onboardingView('${route}', {firstRun:true,accountCreation:true}).accountCreation`), false);
-    for (const route of ['handle', 'birthday', 'rights']) {
+    assert.equal(h.run(`onboardingView('rights').accountCreation`), false);
+    for (const route of ['handle', 'birthday']) {
       assert.equal(h.run(`onboardingView('${route}').accountCreation`), signedIn, route);
       assert.equal(h.run(`onboardingView('${route}', {editing:true,accountCreation:true}).accountCreation`), false);
     }

@@ -245,7 +245,7 @@ test('entered-page mode lock uses the existing per-choice disabled/detail contra
 });
 test('ceremony requires explicit real accountCreation, never guest input/calibration firstRun',()=>{
   for(const route of ONBOARDING_V2_ROUTES){const f=fixture(route,{firstRun:true});try{assert.equal(f.find('ob-tracker'),undefined);}finally{f.cleanup();}}
-  const f=fixture('rights',{accountCreation:true});try{assert.ok(f.find('ob-tracker'));assert.equal(f.find('ob-step-input'),undefined);assert.equal(f.find('ob-step-calibrate'),undefined);}finally{f.cleanup();}
+  const f=fixture('handle',{accountCreation:true});try{assert.ok(f.find('ob-tracker'));assert.equal(f.find('ob-step-input'),undefined);assert.equal(f.find('ob-step-calibrate'),undefined);}finally{f.cleanup();}
 });
 test('public camera permission, failure retry and native Continue gates stay independent',t=>{
   const f=fixture('setup-webcam');t.after(()=>f.cleanup());f.press('setup-camera-action');assert.deepEqual(f.calls,[['allowCamera']]);

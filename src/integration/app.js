@@ -2519,7 +2519,7 @@ function refreshRound5() {
 function onboardingView(route, data = {}) {
   data ??= {};
   return { ...data, activeHand: calibrationProfile.activeHand(), autoReturn: calibrationUi.autoReturn, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating, lockedInput: calibrationUi.enteredInput,
-    accountCreation: ["birthday", "handle", "rights"].includes(route) && !data.editing && auth.signedIn === true,
+    accountCreation: ["birthday", "handle"].includes(route) && !data.editing && auth.signedIn === true,
     firstRun: !data.editing && !calibrationUi.returning && !calibrationUi.recalibrating &&
       (["setup", "setup-webcam", "setup-vr"].includes(route) || calibrationUi.complete) };
 }
@@ -3071,7 +3071,7 @@ function showRound5(route, supplied = null, actions = null) {
         screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
           openUpload: supplied?.openUpload,
           music: route === 'create' && auth.signedIn && athleteId ? {
-            library: myMusic, content,
+            library: myMusic, content, showRights: () => showRightsSetup(athleteId),
             current: () => auth.signedIn && athleteId === auth.athlete?.athleteId,
             request: (path, options) => auth.api.request(path, options),
           } : null,
@@ -4233,7 +4233,6 @@ async function applyAthlete() {
     else {
       const profile = await auth.api.friends.me();
       if (!profile?.handle) await showHandlePlace();
-      else await checkRightsSetup();
     }
   }
   return state.athleteTier;
@@ -4255,10 +4254,10 @@ function syncFriendsOverlays() {
 }
 
 // ---------------------------------------------------------------------------
-// Account setup: birthday → handle → rights, with birthday re-entry from Account settings.
+// Account setup: birthday → handle. Music rights apply only at Add Song.
 // ---------------------------------------------------------------------------
 
-const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, under13Notice: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
+const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, under13Notice: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false };
 
 function clearAccountDetails() {
   if (sms.open) closeSms();
@@ -4683,7 +4682,7 @@ async function editBirthday() {
   await showAgePlace();
 }
 async function cancelSetup() {
-  if (setup.ageSaving || setup.rightsSaving) return;
+  if (setup.ageSaving) return;
   const editing = setup.editing, guestNotice = setup.under13Notice;
   setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.confirming = false; setup.editing = false; setup.under13Notice = false;
   resetBirthdayDraft();
@@ -4694,44 +4693,29 @@ async function cancelSetup() {
   await applyAthlete(); kitHost?.close(); showRound5("home");
 }
 
-/** @param {boolean} [goHome] */
-async function checkRightsSetup(goHome = false, toast = '', finish = null) {
-  try {
-    const { body: music, status } = await readNow("/v1/music");
-    if (finish && !finish.current()) return;
-    if (status !== 200 || !music) throw new Error("Music account unavailable");
-    if (!auth.athlete) return;
-    finish?.transfer();
-    setup.rightsAcceptedAt = music.rightsAcceptedAt ?? null;
-    if (!setup.rightsAcceptedAt) {
-      setup.rightsChecked = false; setup.rightsError = "";
-      showRightsSetup(toast);
-    } else if (goHome) { setup.handleOpen = false; kitHost?.close(); showRound5("home"); }
-  } catch (error) {
-    if (finish) throw error;
-    say(`Could not check music rights. Please sign in again to retry (${message(error)}).`, 10000);
-  }
-}
-function showRightsSetup(toast = '') {
-  myMusic.close();
-  setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = true;
-  overlays?.reset();
-  showRound5("rights", { checked: setup.rightsChecked, saving: setup.rightsSaving, error: setup.rightsError, toast }, {
-    toggle: () => { if (setup.rightsSaving) return; setup.rightsChecked = !setup.rightsChecked; showRightsSetup(); },
-    save: () => { void saveRightsSetup(); }, cancel: () => { void cancelSetup(); },
+function showRightsSetup(athleteId) {
+  const view = { checked: false, saving: false, error: '' };
+  const current = () => vertical.route === 'rights' && auth.signedIn && auth.athlete?.athleteId === athleteId;
+  const paint = () => showRound5('rights', { ...view }, {
+    toggle() { if (current() && !view.saving) { view.checked = !view.checked; paint(); } },
+    back() { if (current() && !view.saving) { setup.rightsOpen = false; showRound5('create'); } },
+    async save() {
+      if (!current() || !view.checked || view.saving) return;
+      view.saving = true; view.error = ''; paint();
+      try {
+        const { body, status } = await auth.api.request('/v1/me/rights', { method: 'PUT', body: { accepted: true } });
+        if (!current()) return;
+        if (status !== 200 || !body?.rightsAcceptedAt) throw new Error('Missing saved confirmation');
+        setup.rightsOpen = false;
+        showRound5('create', { openUpload: true });
+      } catch (error) {
+        if (!current()) return;
+        view.saving = false; view.error = `Could not save. Please retry (${message(error)}).`; paint();
+      }
+    },
   });
-}
-async function saveRightsSetup() {
-  if (!setup.rightsChecked || setup.rightsSaving) return;
-  setup.rightsSaving = true; setup.rightsError = ""; showRightsSetup();
-  try {
-    const { body: result } = await auth.api.request("/v1/me/rights", { method: "PUT", body: { accepted: true } });
-    if (!result.rightsAcceptedAt) throw new Error("Missing saved confirmation");
-    setup.rightsAcceptedAt = result.rightsAcceptedAt;
-    // close() already restores Home; a concurrent second goTo can sink the new targets.
-    setup.rightsOpen = false; kitHost?.close(); overlays?.reset(); showRound5("home");
-  } catch (error) { setup.rightsError = `Could not save. Please retry (${message(error)}).`; }
-  finally { setup.rightsSaving = false; if (setup.rightsOpen) showRightsSetup(); }
+  setup.rightsOpen = true;
+  paint();
 }
 async function showAgePlace() {
   setup.ageOpen = true; setup.handleOpen = false; setup.rightsOpen = false;
@@ -4845,7 +4829,7 @@ async function showHandlePlace(birthday, editing) {
       const me = await auth.api.friends.update({ handle });
       if (!current()) return;
       if (editing) { setup.handleOpen = false; say(`You're ${me.handle}`); await showAccountPlace(); return; }
-      await checkRightsSetup(true, `You're ${me.handle}`);
+      setup.handleOpen = false; kitHost?.close(); showRound5('home'); say(`You're ${me.handle}`);
     } catch (error) {
       view.error = error?.status === 409 || error?.code === "handle_taken" ? "Handle taken. Try another."
         : /30 days/.test(error?.message ?? "") ? "You can change your username once every 30 days."

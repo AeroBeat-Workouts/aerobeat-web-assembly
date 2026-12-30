@@ -7,7 +7,7 @@ import {createSetupScreen,setupInputModel,createCalibrationScreen,createBirthday
   createMusicRightsScreen,createAgeNoticeScreen} from '@aerobeat/web-ui/screens';
 
 export const ONBOARDING_V2_ROUTES=Object.freeze(['setup','setup-webcam','setup-vr','birthday','handle','rights']);
-const STEPS=Object.freeze([{id:'birthday',label:'Birthday'},{id:'handle',label:'Handle'},{id:'rights',label:'Music rights'}]);
+const STEPS=Object.freeze([{id:'birthday',label:'Birthday'},{id:'handle',label:'Handle'}]);
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 export function headsetPosePrompt(hand) {
@@ -21,7 +21,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   if(!ONBOARDING_V2_ROUTES.includes(route))throw new Error(`Unported onboarding route: ${route}`);
   const ctx={kit,menu:kit.menu};
   const account=STEPS.some(step=>step.id===route);
-  const immersiveSignup=()=>account&&!view.editing&&kit.menu.xr?.active===true;
+  const accountLayout=account||route==='rights';
+  const immersiveSignup=()=>accountLayout&&!view.editing&&kit.menu.xr?.active===true;
   let view=initial??{},body,chrome=[],controls=[],shape,removed=false,revealed=false,revealOptions,showAll=false;
   const busy=()=>Boolean(view.busy||view.saving);
   const invoke=(fn,...args)=>{if(!removed)return fn?.(...args);};
@@ -70,7 +71,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(kind==='handle')return {name:view.draft??'',suffix:'',subtitle:view.editing?'Pick a suggestion, or type a new one':'Pick a suggestion, or set your own',placeholder:'Enter a handle',typing:Boolean(view.typing),disabled:busy(),
       capabilities:{textEntry:true,keyboard:false,speech:false},status:null,
       suggestions:(view.names??[]).slice(0,3).map(name=>({id:name,label:name,disabled:busy()}))};
-    return {...base,title:'Music rights',subtitle:'One last account step',statement:'I have the rights to upload the music I add',
+    return {...base,title:'Music rights',subtitle:'Before you add music',statement:'I have the rights to upload the music I add',
       guidance:view.error||'Required. Confirm only if this is true for music you add.',checked:view.checked??null,available:true};
   }
   let entry,stopEntry,xrEntry=false;
@@ -91,7 +92,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     adjustMonth:d=>invoke(actions.action,d<0?'month-down':'month'),adjustDay:d=>invoke(actions.action,d<0?'day-down':'day-up'),
     adjustYear:d=>invoke(actions.action,d===-10?'year-down-10':d===10?'year-up-10':d<0?'year-down':'year-up'),
     editSave:()=>invoke(actions.action,'save'),chooseSuggestion:id=>{endEntry();invoke(actions.pick,id);},setChecked:()=>invoke(actions.toggle)};
-  const phoneSignup=()=>account&&!kit.menu.xr?.active&&kit.metrics?.phonePortrait;
+  const phoneSignup=()=>accountLayout&&!kit.menu.xr?.active&&kit.metrics?.phonePortrait;
   const viewport=globalThis.visualViewport;
   function keyboardInset(){
     if(!phoneSignup()||!viewport?.height)return 0;
@@ -157,7 +158,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     shell=buildOnboarding(shellCtx,{step,steps:STEPS,nextLabel:null});
     kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
     if(view.under13Notice){button('age-guest-continue','Continue as guest',()=>invoke(actions.cancel));return;}
-    if(route==='handle')button('back','Back',()=>invoke(actions.back),()=>enabled()&&!view.typing,'left');
+    if(route==='rights')button('back','Back',()=>invoke(actions.back),enabled,'left');
+    else if(route==='handle')button('back','Back',()=>invoke(actions.back),()=>enabled()&&!view.typing,'left');
     else if(route!=='birthday'||view.editing)button(route==='birthday'?'age-cancel':'back',account?'Cancel':'Back',()=>invoke(account?actions.cancel:actions.back),account?enabled:()=>true,'left');
     // Public contracts leave all step chrome to Root; redo uses the existing native request, not another body.
     if(view.returning&&route==='setup-webcam'&&view.step==='framing')
@@ -204,7 +206,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     }
     showFeedback();
   }
-  const events=account?[[globalThis,'resize'],[viewport,'resize'],[viewport,'scroll']]:[];
+  const events=accountLayout?[[globalThis,'resize'],[viewport,'resize'],[viewport,'scroll']]:[];
   for(const [target,event] of events)target?.addEventListener?.(event,resize);
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
       // Leaving VR takes its keyboard away: keep the draft, but typing is over.
