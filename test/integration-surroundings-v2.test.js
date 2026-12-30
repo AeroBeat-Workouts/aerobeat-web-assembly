@@ -86,8 +86,8 @@ test('the header is only repainted when its AR or mode button changed (66iaw)', 
   assert.equal(patches.length, 0, 'nothing changed since the header was built');
   view.loading = true; ar.sync(bars);
   assert.deepEqual([patches.length, target.disabled], [0, true], 'busy still gates the button');
-  view.loading = false; view.surroundings.locked = true; ar.sync(bars); ar.sync(bars);
-  assert.equal(patches.length, 1); assert.equal(patches[0].utilities[0].locked, true);
+  view.loading = false; view.surroundings.active = true; ar.sync(bars); ar.sync(bars);
+  assert.equal(patches.length, 1); assert.equal(patches[0].utilities[0].icon, 'exitvr');
   menu.xr.mode = 'ar'; ar.sync(bars);
   assert.equal(patches.length, 2); assert.equal(patches[1].utilities[1].icon, 'headset');
 });
