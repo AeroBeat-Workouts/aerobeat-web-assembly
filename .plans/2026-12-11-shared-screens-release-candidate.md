@@ -1,7 +1,9 @@
 # Latest shared-screen release candidate
 
-**December 29, 7:13 PM ET — Latest queue from bb75.** Finish the m07k2 slot 1 run first. Then 81cf handles one install at a time:
-1. tbg43 Playlist Complete accuracy, conditional on review of 35d5’s UI cc6393c and Game 7f78462 follow-up. Await refs.
+**December 29, 7:23 PM ET — 81cf, staged only.** The first #2594 run stopped before gameplay because the silent test bundle omitted the audio hash. Using the verified exported package fixed the fixture without changing the game. On CO8z6ni7, desktop half-distance recorded 33 descent samples each for note, obstacle and bomb, and no early note at either mode change. Finish the other desktop and emulated Quest runs and inspect the captures before review. For private #2551, 9d8e supplied Game 71295effd and UI f9289a2. Recover internal space after testing before copying sources; return checksums only, no install.
+
+**Latest queue from bb75.** Finish the m07k2 slot 1 run first. Then 81cf handles one install at a time:
+1. tbg43 Playlist Complete accuracy. 35d5 confirmed follow-up review passed for UI cc6393c and Game 7f78462. Verify those refs against installed 0c3fc1986 and stage.
 2. a1c9 ftdy + e47l, conditional on fresh review.
 3. m07k2, after fresh review and bb75 GO. CO8z6ni7 is for testing, not a substitute for the restacked build.
 
