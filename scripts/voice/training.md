@@ -23,6 +23,12 @@ Use the JSON `frontend` values. Do not trim, peak-normalize or augment the live 
 3. Apply `layers` in order. Each `convReluPool` computes `bias[o] + sum(weight[o][i][k] * input[i][t+k-2])` over input channels and taps 0–4. Use zero outside the time axis. Apply ReLU, then take the maximum of adjacent non-overlapping time pairs per output channel. Two layers leave 24 channels × 26 steps.
 4. Flatten channel first (index `channel * 26 + time`). For `denseSigmoid`, add `bias[0]` to the dot product with `weight[0]`. Score is `1 / (1 + Math.exp(-sum))`. A candidate has score `>= threshold`. Streaming cadence, suppression of repeats and command buffering are separate from the classifier.
 
+## Second-round voice attribution and limits
+
+Approved Dec 30 for zh3r4: [Piper en_US-libritts-high](https://huggingface.co/rhasspy/piper-voices/tree/b35e8d70c72a6e090b48d2886a80bce91d8a9593/en/en_US/libritts/high), rhasspy/piper-voices (MIT), trained on train-clean-360 from [LibriTTS](https://www.openslr.org/60/) by Heiga Zen et al. (2019), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use seven numeric built-in presets only. Generate new speech from our prompts for internal detector training and evaluation, with speed, room and noise variations. No reference speech, cloning or audio distribution. This is not a claim of individual speaker releases.
+
+If a derived detector ships, include this attribution, license links, changes and applicable MIT notices in shipped notices. No microphone integration is approved by this training decision.
+
 ## Licensing boundary
 
 The trainer uses Python's standard library (PSF license) and [PyTorch](https://github.com/pytorch/pytorch/blob/main/LICENSE) (BSD-style license with third-party notices). These are training tools, not bundled in the JSON. The export contains numeric parameters and inference settings, not pretrained weights or recordings. Check the exact training environment's notices and the generator, voice and synthetic-output rights separately before using a corpus commercially. A successful run does not establish those rights.

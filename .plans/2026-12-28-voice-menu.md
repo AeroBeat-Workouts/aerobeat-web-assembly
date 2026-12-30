@@ -8,7 +8,7 @@ QA confirmed disjoint speakers and finite export weights. Centered accuracy was 
 
 ### Round two — preparation approved by bb75, no hardware window yet
 
-Experiments mpop7 comes first. Confirm commercial clearance of the second preset source before use. Seek a new window from f979 and Backend3, preferably C during a daytime pause, never B or during the Daily (4:50–10:30 AM ET).
+Experiments mpop7 comes first. At 3:43 PM ET bb75 cleared seven built-in numeric Piper en_US-libritts-high presets at b35e8d70 for internal detector training only. No reference audio, cloning or distribution. See scripts/voice/training.md for attribution and required shipped notices. Requested a new Dec 31 daytime C window from f979 and Backend3. Never B or during the Daily (4:50–10:30 AM ET).
 
 - Budget one GPU for 2.5 hours. At 1,078 seconds per 954 renders, 4,800 renders take about 1.51 hours. Reserve 20 minutes for setup and sampling, 25 minutes for training and streamed validation, and 14 minutes for variability and cleanup. Stop early or report partial coverage at the cap.
 - First verify rights and quality of additional English presets from a second open model. Target 16 distinct voices (10 train, 3 validation, 3 previously unseen test), no cloning. Keep each voice and all its speed variants together. Use 300 renders per voice: 60 diverse isolated wakes, 90 immediate or paused commands with wake, 150 near phrases, commands and conversational negatives. Vary delivery and 0.85–1.15× speed. Simulate room reflections, device filtering, hiss and gain. Use original procedural music with separate training, validation and test material; no streamed songs or extraction.
