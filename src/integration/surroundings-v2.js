@@ -22,8 +22,8 @@ export function menuSurroundings(menu, getView) {
     sync(bars) {
       if (!menu.surroundings) return;
       const next = state(), changed = next.length !== shown.length || next.some((v, i) => v !== shown[i]);
-      shown = next;
       syncSurroundingsUtility(bars, menu, view(), actions, changed);
+      shown = next;
     },
   };
 }
