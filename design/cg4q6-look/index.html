@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Score card comparison · AeroBeat review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:16px;max-width:1440px;background:#eaf4fb;color:#0b3550;font:1rem/1.45 system-ui,sans-serif}
+a{color:#005678}a:focus-visible{outline:3px solid #007095;outline-offset:3px}
+h1{font-size:clamp(1.65rem,5vw,2.4rem);margin:.4em 0}p{margin:.5em 0;max-width:65ch}
+nav{display:flex;flex-wrap:wrap;gap:12px}nav a{display:inline-flex;align-items:center;min-height:44px}
+h2{margin:1em 0 0}h3{margin:1.25em 0 .5em}
+.group{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+figure{margin:0;background:white;border-radius:12px;padding:10px}
+figcaption{font-weight:650;padding-bottom:8px}figure:last-child figcaption{color:#853b00}
+figure a,img{display:block;width:100%}img{height:auto}
+@media(min-width:960px){.group{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<a href="/review/">← All reviews</a>
+<main>
+<h1>Faster VR score cards: does the look still match?</h1>
+<p>This build runs about 1 fps faster on Quest 2 (Mixed 84.4 to 85.3, Flow 84.0 to 85.3, Boxing 84.9 to 86.2). The score and song cards are drawn in fewer steps. Their backgrounds come out very slightly darker: at most 5 out of 255 in Aqua and 2 in Winter Holidays. Text and the glass edge should look the same. Not installed yet.</p>
+<p>Tap a picture to open it at full size.</p>
+<p><strong>Difference ×16</strong> exaggerates the changes. It is not a game view.</p>
+<nav aria-label="Jump to theme"><a href="#aqua">Aqua</a><a href="#winter">Winter Holidays</a></nav>
+<p>Home (aqua): identical</p>
+<section id="aqua"><h2>Aqua</h2>
+<h3>Playing</h3>
+<p>Largest difference: 5 of 255 (score card), 4 (song card)</p>
+<div class="group">
+<figure><figcaption>Before · Latest</figcaption><a href="frutiger-aqua-playing-1-before.png"><img src="frutiger-aqua-playing-1-before.png" alt="Aqua playing before"></a></figure>
+<figure><figcaption>After · Faster build</figcaption><a href="frutiger-aqua-playing-2-after.png"><img src="frutiger-aqua-playing-2-after.png" alt="Aqua playing after"></a></figure>
+<figure><figcaption>Difference ×16 · not gameplay</figcaption><a href="frutiger-aqua-playing-3-diffx16.png"><img src="frutiger-aqua-playing-3-diffx16.png" alt="Aqua playing differences amplified 16 times"></a></figure>
+</div>
+<h3>Fever ×8</h3>
+<p>Largest difference: 5 of 255 (score card), 4 (song card)</p>
+<div class="group">
+<figure><figcaption>Before · Latest</figcaption><a href="frutiger-aqua-fever-1-before.png"><img src="frutiger-aqua-fever-1-before.png" alt="Aqua fever before"></a></figure>
+<figure><figcaption>After · Faster build</figcaption><a href="frutiger-aqua-fever-2-after.png"><img src="frutiger-aqua-fever-2-after.png" alt="Aqua fever after"></a></figure>
+<figure><figcaption>Difference ×16 · not gameplay</figcaption><a href="frutiger-aqua-fever-3-diffx16.png"><img src="frutiger-aqua-fever-3-diffx16.png" alt="Aqua fever differences amplified 16 times"></a></figure>
+</div>
+<h3>Bright background (test scene)</h3>
+<p>Largest difference: 5 of 255 (score card), 4 (song card)</p>
+<div class="group">
+<figure><figcaption>Before · Latest</figcaption><a href="frutiger-aqua-bright-1-before.png"><img src="frutiger-aqua-bright-1-before.png" alt="Aqua bright background before"></a></figure>
+<figure><figcaption>After · Faster build</figcaption><a href="frutiger-aqua-bright-2-after.png"><img src="frutiger-aqua-bright-2-after.png" alt="Aqua bright background after"></a></figure>
+<figure><figcaption>Difference ×16 · not gameplay</figcaption><a href="frutiger-aqua-bright-3-diffx16.png"><img src="frutiger-aqua-bright-3-diffx16.png" alt="Aqua bright background differences amplified 16 times"></a></figure>
+</div>
+</section>
+<section id="winter"><h2>Winter Holidays</h2>
+<p>Bright specks in the difference pictures are falling snowflakes that moved between shots.</p>
+<h3>Playing</h3>
+<p>Largest difference: 2 of 255 (score card), 2 (song card) · moving snowflakes excluded</p>
+<div class="group">
+<figure><figcaption>Before · Latest</figcaption><a href="winter-holidays-playing-1-before.png"><img src="winter-holidays-playing-1-before.png" alt="Winter playing before"></a></figure>
+<figure><figcaption>After · Faster build</figcaption><a href="winter-holidays-playing-2-after.png"><img src="winter-holidays-playing-2-after.png" alt="Winter playing after"></a></figure>
+<figure><figcaption>Difference ×16 · not gameplay</figcaption><a href="winter-holidays-playing-3-diffx16.png"><img src="winter-holidays-playing-3-diffx16.png" alt="Winter playing differences amplified 16 times"></a></figure>
+</div>
+<h3>Fever ×8</h3>
+<p>Largest difference: 2 of 255 (score card), 2 (song card) · moving snowflakes excluded</p>
+<div class="group">
+<figure><figcaption>Before · Latest</figcaption><a href="winter-holidays-fever-1-before.png"><img src="winter-holidays-fever-1-before.png" alt="Winter fever before"></a></figure>
+<figure><figcaption>After · Faster build</figcaption><a href="winter-holidays-fever-2-after.png"><img src="winter-holidays-fever-2-after.png" alt="Winter fever after"></a></figure>
+<figure><figcaption>Difference ×16 · not gameplay</figcaption><a href="winter-holidays-fever-3-diffx16.png"><img src="winter-holidays-fever-3-diffx16.png" alt="Winter fever differences amplified 16 times"></a></figure>
+</div>
+<h3>Bright background (test scene)</h3>
+<p>Largest difference: 2 of 255 (score card), 2 (song card) · no snow in this scene</p>
+<div class="group">
+<figure><figcaption>Before · Latest</figcaption><a href="winter-holidays-bright-1-before.png"><img src="winter-holidays-bright-1-before.png" alt="Winter bright background before"></a></figure>
+<figure><figcaption>After · Faster build</figcaption><a href="winter-holidays-bright-2-after.png"><img src="winter-holidays-bright-2-after.png" alt="Winter bright background after"></a></figure>
+<figure><figcaption>Difference ×16 · not gameplay</figcaption><a href="winter-holidays-bright-3-diffx16.png"><img src="winter-holidays-bright-3-diffx16.png" alt="Winter bright background differences amplified 16 times"></a></figure>
+</div>
+</section>
+<p>Latest at capture: 76982a5e8 · Faster build: 9b7562304</p>
+<p>Pictures are from simulated VR, not a headset. Speeds were measured on a real Quest 2.</p>
+<p><strong>Is this look OK to ship?</strong></p>
+</main>
+</body>
+</html>
