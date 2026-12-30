@@ -717,8 +717,9 @@ test('a finished workout refreshes Home only after acceptance and only for its a
   }
 });
 
-for (const xr of [false, true]) test(`unavailable middle and last songs preserve partial workout totals (xr=${xr})`, async () => {
-  const f = producedHostRun({ xr, extraMap: true, unavailable: ['next', 'fourth'] });
+for (const xr of [false, true]) for (const signedIn of [false, true]) test(`unavailable middle and last songs preserve partial workout totals (xr=${xr}, signedIn=${signedIn})`, async () => {
+  const auth = signedIn ? { athlete: { athleteId: 'a' }, api: { request: async () => ({}) } } : { athlete: null };
+  const f = producedHostRun({ auth, xr, extraMap: true, unavailable: ['next', 'fourth'] });
   f.startingHost.resolve(); await f.started;
   const complete = () => f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { hits: 7, score: 42, timelinePositionMs: 90000 } } });
   complete(); await tick();
@@ -742,6 +743,10 @@ for (const xr of [false, true]) test(`unavailable middle and last songs preserve
   // jc61: the history row keeps the Results summary of a run with skipped songs; it is still no workout or board entry.
   assert.equal(f.finishes[0][1].run?.points, 84);
   assert.equal('completionId' in f.finishes[0][1] || 'leaderboard' in f.finishes[0][1], false);
+  // enm7/jc61: the partial finish names its run so the server can grade that run's history row.
+  // A guest run has no run id; a signed-in run's partial finish carries it.
+  if (signedIn) assert.match(f.finishes[0][1].runId, /^[a-f0-9-]{36}$/);
+  else assert.equal('runId' in f.finishes[0][1], false);
   assert.equal(f.state.lastResult.songs.length, 2);
   assert.equal(f.state.lastResult.songs.reduce((n,s) => n+s.timelinePositionMs, 0), 180000);
 });
