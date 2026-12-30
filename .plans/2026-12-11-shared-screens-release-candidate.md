@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**December 30, 1:13 PM ET — #2520 installed QA passed; VR resume staged only.** The first installed run stopped on load (5.60 vs 4.5). After slot 1 went quiet, 4e22 verified 8/8 with the expected digest and no page errors: desktop and phone recovered to Home across six webcam cases; emulated VR/AR failure Retry and Back passed.
+
+9d8e supplied `fe3f53d8e` on `a7b8c09fb` for `yx7sj`/`y3oqh`. Review covered `4f3aac179`; 81cf inspected the subsequent three flag resets and test, not independently reviewed yet. Focused tests passed 206/207 including all three targeted cases. The No Hop assertion matched the earlier `cg30` failure. Internal Chip `resume30/retained` passed all 355 checksums. Entry `integration-DhF2H05n.js` SHA256 `54ce4ed98e96944e5ff67b4cc3a1dd03f8c5eea942956dc2fc40b91f47b96272`. Evidence: `.review/cal28dm/resume30-{build,finish}.log`.
+
+9d8e has slot 1 for simulated VR and flat checks. 4e22 has slot 2 for #2515 (read-only `resume30/game`, idea 2 then 1). After both release, run full units on Chip before moving scratch. No install without bb75 GO. #2607 then #2605 remain queued. Keep #2609 off the maintenance list pending `kgu1r`.
+
 **December 30, 1:03 PM ET — #2520 installed on Latest Game `a7b8c09fb` with UI `91dbfc872`.** 4e22 passed 2/2 staged journeys: desktop and phone kept “Camera unavailable” through Retry → Back → Webcam and recovered to Home on request four. The eight-file change matched the reviewed patch after excluding line offsets and object IDs. The merge tree matched exactly. With heap at 2,744 MB, 81cf held slot 1 and rechecked all 355 files twice, including immediately before install. All six served files matched. Pause cleared, lock released, 4a82 notified before and after. Evidence: `.review/cal28dm/calstack30/{deploy.log,install.log,edge.log}`.
 
 Next: 4e22 verifies installed calibration. Then renew slot 2 for #2515 test-only. Per bb75, slot 1 prioritizes VR resume and playfield (`yx7sj`, `y3oqh`) before #2607 and #2605. Do not build `4f3aac179` as-is. Await 9d8e’s fresh review and final SHA/tree on `a7b8c09fb`. Chip had 9,903,236 KiB free at 1:03 PM ET. Recheck before building. Send the retained package, manifest and entry hash for QA; no VR install approval yet.
