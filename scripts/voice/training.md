@@ -27,6 +27,8 @@ Use the JSON `frontend` values. Do not trim, peak-normalize or augment the live 
 
 Approved Dec 30 for zh3r4: [Piper en_US-libritts-high](https://huggingface.co/rhasspy/piper-voices/tree/b35e8d70c72a6e090b48d2886a80bce91d8a9593/en/en_US/libritts/high), rhasspy/piper-voices (MIT), trained on train-clean-360 from [LibriTTS](https://www.openslr.org/60/) by Heiga Zen et al. (2019), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use seven numeric built-in presets only. Generate new speech from our prompts for internal detector training and evaluation, with speed, room and noise variations. No reference speech, cloning or audio distribution. This is not a claim of individual speaker releases.
 
+The MIT label above applies to the voice repository, not the synthesis runtime. [piper-tts 1.3.0](https://pypi.org/project/piper-tts/1.3.0/) is GPL-3.0-or-later. Keep it on the internal synthesis host only. Do not bundle the runtime, its dependencies, voice files or generated recordings in Game or the detector export.
+
 If a derived detector ships, include this attribution, license links, changes and applicable MIT notices in shipped notices. No microphone integration is approved by this training decision.
 
 ## Licensing boundary
