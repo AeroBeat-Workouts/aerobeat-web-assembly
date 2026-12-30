@@ -1,5 +1,12 @@
 # Latest shared-screen release candidate
 
+**December 29, 7:13 PM ET — Latest queue from bb75.** Finish the m07k2 slot 1 run first. Then 81cf handles one install at a time:
+1. tbg43 Playlist Complete accuracy, conditional on review of 35d5’s UI cc6393c and Game 7f78462 follow-up. Await refs.
+2. a1c9 ftdy + e47l, conditional on fresh review.
+3. m07k2, after fresh review and bb75 GO. CO8z6ni7 is for testing, not a substitute for the restacked build.
+
+For each, restack on current Latest and repeat staged checks. Re-verify checksums and notify 4a82 before each install. Verify installed results and notify 4a82 afterward. No installs from 4:50 AM ET during the Daily window.
+
 **December 29, 7:02 PM ET — Next: staged Game checks, not an install.** 81cf owns #2594: sky descent m07k2.1 #2599 and mode/turn visibility m07k2.2 #2600. Compare Off, Half and Full in CO8z6ni7 on Chip slot 1 after 35d5 from 7:15 PM ET. QA helper 631b46c6-4241-4a89-91d7-2305becd71a7 launched and finished the silent chart adapter. 81cf verified the export and loading on Chip: three Flow events at 10 seconds, mode changes at 16 and 32 seconds, turns at 24 and 40 seconds. Each transition has a note 750 ms later. The staged browser driver passed syntax checks only. Resume in Chip `spawn29/game/aerobeat-web-assembly` with `node spawn-run.mjs flat half` under the slot 1 lock, then check the other distances and XR. Inspect the rendered frames and timing logs, not just the chart. Fresh review and bb75 GO still required.
 
 Website board only: ca8f3f081 pushed and verified on Assembly main for knee tuner #2595/#2597. 6189e44d1 changed the tuner only. For cg4q6 #2551, bb75 cleared one more private internal-disk build after 9d8e supplies repaint refs. Verify space and load first. Keep 1402abd90 until the replacement checksum handoff. No install.
