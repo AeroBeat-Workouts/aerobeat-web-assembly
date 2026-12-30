@@ -2727,7 +2727,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
-    kit.onPremiumNotice = message => showMenuToast(kit, message);
+    kit.onPremiumNotice = message => showPremiumTip(kit, message);
     // zyfct: these pages paint a few parts per frame, so opening them never stalls one.
     kit.paintBudget = ["home", "search", "library"].includes(route) ? { ms: 4, parts: 4, pixels: 1.5e6 } : null;
     const destinations = {
@@ -4006,10 +4006,13 @@ const BILLING_LIVE = true;
 /** Account > Billing & Pro rows for the athlete's actual tier. @param {string | null} tier */
 function billingRows(tier, status = null) {
   const pro = isPremium(tier), admin = tier === "admin";
+  const manage = { id: "manage-billing", category: "billing", label: "Manage billing", sub: "Payment method, receipts or cancel Pro", value: "›" };
+  // Admin access is not a subscription: an admin can subscribe, and manage a live one. Unknown facts (none
+  // recorded, or the read failed) show both, so a subscribed admin is never offered only a second checkout.
+  const known = typeof status?.status === "string", live = ["active", "trialing", "past_due"].includes(String(status?.status));
+  const subscribe = { id: "upgrade", category: "billing", label: admin ? "Subscribe to Pro" : "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" };
   return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? billingLine(status) ?? "Pro features unlocked" : "Free · Pro unlocks trends, every theme and more", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
-    ...(admin ? [] : [pro
-      ? { id: "manage-billing", category: "billing", label: "Manage billing", sub: "Payment method, receipts or cancel Pro", value: "›" }
-      : { id: "upgrade", category: "billing", label: "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" }])];
+    ...(admin ? (!known ? [manage, subscribe] : live ? [manage] : [subscribe]) : [pro ? manage : subscribe])];
 }
 /** bfbg.37: the real Stripe renewal or end date, or null when unknown (no invented dates).
  * @param {{status?: string | null, currentPeriodEnd?: string | null, cancelAtPeriodEnd?: boolean | null} | null} status */
@@ -4027,6 +4030,50 @@ async function readBillingStatus() {
     return status === 200 && body && typeof body === "object" ? body : null;
   } catch { return null; }
 }
+/** The Premium tip for a locked part: its message, Not now, and Upgrade to Pro (checkout; a guest signs in first).
+ * @param {any} kit @param {string} message */
+function showPremiumTip(kit, message) {
+  if (!round5Host?.active || round5Host.kit !== kit || state.mode !== "menu" || premiumTip?.isOpen()) return;
+  const centre = kit.layout?.homeCentre;
+  premiumTip = modalPopup({ kit, menu }, { name: "premium-tip", ...(centre ? { x: centre.x, y: centre.y } : {}), w: Math.min(560, centre?.w ?? 560), frontFacing: Boolean(menu.xr.active), columns: 2,
+    message: `${message}. Pro unlocks trends, every theme and more for $5 a month.`,
+    rows: [{ key: "later", label: "Not now" }, { key: "upgrade", label: "Upgrade to Pro", primary: true }],
+    onSelect: key => {
+      if (key !== "upgrade") return;
+      if (!auth.athlete?.athleteId) { say("Sign in to upgrade to Pro."); void showAccountPlace(); return; }
+      void openBilling("upgrade");
+    }, onClose: () => { premiumTip = null; } });
+}
+/** @type {null | {isOpen: () => boolean, close: () => void}} */
+let premiumTip = null;
+/** Stripe sends the athlete back with ?billing=success|cancelled|portal (bfbg.1/.2). Read once, then drop it from the URL. */
+const billingReturn = (() => {
+  const params = new URLSearchParams(location.search), value = params.get("billing");
+  if (!value) return null;
+  params.delete("billing");
+  try { history.replaceState(history.state, "", location.pathname + (String(params) ? `?${params}` : "") + location.hash); } catch { /* Keep the page. */ }
+  return ["success", "cancelled", "portal"].includes(value) ? value : null;
+})();
+/** After checkout the webhook may land a moment later: re-read /v1/me a few times until Pro shows. */
+async function finishBillingReturn() {
+  if (!billingReturn) return;
+  await authReady;
+  const shown = async () => { for (let i = 0; i < 60 && !(round5Host?.active && state.mode === "menu" && round5Host.kit?.layout); i++) await new Promise(r => setTimeout(r, 500)); };
+  if (billingReturn === "cancelled") { await shown(); say("Checkout cancelled. Nothing was charged."); return; }
+  if (!auth.athlete?.athleteId) return;
+  const id = auth.athlete.athleteId;
+  for (let i = 0; i < 6; i++) {
+    if (billingReturn === "success" && isPremium(auth.tier)) break;
+    try { await auth.api.refresh(); } catch { /* Try again below. */ }
+    if (billingReturn !== "success" || auth.athlete?.athleteId !== id || isPremium(auth.tier)) break;
+    await new Promise(r => setTimeout(r, 2500));
+  }
+  if (auth.athlete?.athleteId !== id) return;
+  await shown();
+  if (billingReturn === "portal") { if (vertical.route === "account") void showAccountPlace(); return; }
+  say(isPremium(auth.tier) ? "Welcome to Pro! Everything is unlocked." : "Payment received. Pro unlocks in a moment; reopen Account if it doesn't.");
+}
+void finishBillingReturn();
 let billingBusy = false;
 /** Opens Stripe through the existing API only when live; otherwise says so honestly. @param {"manage-billing" | "upgrade"} action */
 async function openBilling(action) {
@@ -4037,7 +4084,7 @@ async function openBilling(action) {
   billingBusy = true;
   say("Opening billing…");
   try {
-    const { status, body } = await auth.api.request(action === "upgrade" ? "/v1/billing/checkout" : "/v1/billing/portal", { method: "POST" });
+    const { status, body } = await auth.api.request(action === "upgrade" ? "/v1/billing/checkout" : "/v1/billing/portal", { method: "POST", body: { returnPath: location.pathname } });
     if (auth.athlete?.athleteId !== id) return;
     const url = typeof body?.url === "string" && /^https:\/\/(?:[a-z0-9-]+\.)*stripe\.com\//.test(body.url) ? body.url : null;
     // Only ever leave for a real Stripe page; Pro granted outside Stripe has nothing to manage there.
