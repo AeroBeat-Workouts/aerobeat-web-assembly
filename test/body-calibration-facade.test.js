@@ -708,6 +708,7 @@ test('hosted webcam cooldown never overlays Pause or Resume with legacy Release'
 test('paused XR uses only current native host poses/hold and applies to SAME presentation/world without any camera call',async t=>{
   const h=await pausedHarness(t,{xr:true}),game=h.game,presentation=game.xrPresentation,host=game.hostedVr;
   for(const key of ['video','cv'])Object.defineProperty(game.graph,key,{get(){assert.fail(`XR touched ${key}`);},configurable:true});
+  presentation.replaceBody=presentation.spaceReset=true; // y3oqh: the headset was off or recentred before this measurement.
   await game.requestPausedBodyCalibration();h.buttons('trigger');assert.equal(presentation.playCalibrationId,null);
   h.xr({head:tpose.head,grips:{left:pose(-.2,.9,0),right:pose(.2,.9,0)}});h.pausedTick(0);
   assert.equal(game.getBodyCalibrationSnapshot().status,'pending');
@@ -716,6 +717,7 @@ test('paused XR uses only current native host poses/hold and applies to SAME pre
   const done=h.pausedTick(1100);
   assert.equal(done.status,'measured');assert.equal(done.fresh,true);assert.equal(done.tracking,true);
   assert.ok(isXrBodyMetrics(done.measuredProfile));assert.notEqual(presentation.playCalibrationId,'old-play');
+  assert.equal(presentation.replaceBody,false,'Resume keeps the body just measured');assert.equal(presentation.spaceReset,false);
   assert.equal(game.hostedVr,host);assert.equal(game.xrPresentation,presentation);assert.equal(presentation.mode,'boxing');
   assert.equal(game.graph.renderer.rigs.length,1);assert.equal(h.started,0);assert.equal(h.callbacks.size,0);assert.equal(h.updates.size,0);
   assert.equal(h.session.state,'paused_manual');assert.equal(h.session.timelinePositionMs,12340);
