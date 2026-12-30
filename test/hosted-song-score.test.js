@@ -146,6 +146,14 @@ test('kp69: a song played in an AR session posts input ar; VR and unknown post v
   }
 });
 
+test('6tcm: each new run resets the XR session mode to the session presenting now, or none', () => {
+  const start = source.slice(source.indexOf('this.sessionInputKind = xrInput ? "xr" : "camera";'));
+  assert.match(start.slice(0, 400), /this\.sessionXrMode = xrInput \? this\.xrPresentation\?\.xrMode \?\? null : null;/);
+  // The XR end handler keeps it, so a song interrupted by the session's end still posts as played in that session.
+  const onEnd = source.slice(source.indexOf('onEnd: () => {'), source.indexOf('onEnd: () => {') + 3000);
+  assert.doesNotMatch(onEnd, /sessionXrMode =/);
+});
+
 test('standalone workouts post one playlist-of-one completion with a bare leaderboard ID', () => {
   for (const provider of ['beatsaver', 'aerobeat']) {
     const song = `${provider}:570`;
