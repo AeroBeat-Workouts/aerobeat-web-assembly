@@ -338,6 +338,22 @@ test('auth transitions never fetch/save/reset local calibration, setup completio
   assert.doesNotMatch(source, /function (?:applyCalibrationAccount|stageSignInCalibrationDraft|takeSignInCalibrationDraft|adoptSignInCalibrationDraft)\(/);
   assert.doesNotMatch(source, /calibrationProfile\.setAccount\(|bodyMetrics\s*[,}]\s*\}|body:\s*\{\s*bodyMetrics/);
 });
+for (const [name, reason] of [['NotAllowedError', 'Camera is blocked'], ['NotFoundError', 'Camera unavailable'], ['NotReadableError', 'Camera unavailable'], ['Error', "Tracking couldn't load"]]) {
+  test(`webcam ${name} persists a plain reason until Retry`, async () => {
+    const h = host();
+    h.game.tracking.state = 'loading';
+    h.game.prepareBodyTracking = async ({ retry }) => {
+      if (!retry) throw Object.assign(new Error('internal device details'), { name });
+      return h.game.tracking;
+    };
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.equal(h.run('webcamView().step'), 'blocked');
+    assert.equal(h.run('webcamView().error'), reason);
+    h.run('beginCameraTracking({ retry: true })'); await flush();
+    assert.equal(h.run('webcamView().error'), null);
+  });
+}
+
 test('Back cancels model preparation and generation guards suppress late failure', async () => {
   const h = host(); let fail;
   h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => new Promise((_resolve, reject) => { fail = reject; });

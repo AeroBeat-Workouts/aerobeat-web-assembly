@@ -1291,7 +1291,10 @@ function beginCameraTracking({ retry = false } = {}) {
     if (owner !== calibrationUi.generation || !calibrationUi.tracking || snapshot.state !== "ready") return;
     continueCameraSetup();
   }).catch((error) => {
-    if (owner === calibrationUi.generation && calibrationUi.tracking && error?.name !== "AbortError") calibrationUi.error = message(error);
+    if (owner !== calibrationUi.generation || !calibrationUi.tracking || error?.name === "AbortError") return;
+    const blocked = ["NotAllowedError", "SecurityError"].includes(error?.name);
+    const unavailable = ["NotFoundError", "NotReadableError", "OverconstrainedError"].includes(error?.name);
+    calibrationUi.error = blocked ? "Camera is blocked" : unavailable ? "Camera unavailable" : "Tracking couldn't load";
   }).finally(() => { if (owner === calibrationUi.generation) refreshRound5(); });
   refreshRound5();
 }
