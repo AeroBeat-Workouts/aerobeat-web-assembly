@@ -5392,8 +5392,10 @@ export class AeroGame extends HTMLElement {
       // Workout history (bfbg.50): every song of a host run, finished or not, names its run and
       // playlist. completionId stays the per-song finish ID the song board dedupes on.
       const run = this.songLeaderboard, runPlaylist = run?.runPlaylist && !finish.playlist ? run.runPlaylist : null;
+      // enm7: a catalog playlist song names its mode, served level (1-5, the last chart played) and chart source.
+      const facts = runPlaylist && run.boardFacts ? songBoardFacts(run.boardFacts, this.graph?.gameplay.getSnapshot(), this.libraryView?.collections ?? []) : null;
       const submission = run?.runId || runPlaylist ? Object.freeze({ ...finish, ...(run?.runId ? { runId: run.runId } : {}),
-        ...(runPlaylist ? { playlist: runPlaylist } : {}) }) : finish;
+        ...(runPlaylist ? { playlist: runPlaylist } : {}), ...(facts ? { board: facts } : {}) }) : finish;
       this.lastAthletePlayEvent = submission;
       const pending = Promise.resolve(api.postPlay(submission)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
       // History also waits for stopped tracks and completed ones without a ranked score.
@@ -5422,12 +5424,14 @@ export class AeroGame extends HTMLElement {
   /** A standalone playlist records private completion even when ranking is disabled.
    * runId/runPlaylist (workout history): the host run's ID and playlist, sent on every song_play of the
    * run, finished or not; they never replace the song finish's completionId or a standalone playlist.
-   * @param {{id:string, provider?:string, context:string, rankable?:boolean, song?:string, playlist?:string, completionId?:string, runId?:string, runPlaylist?:string}|null} board */
+   * boardFacts (enm7, catalog playlists): the played mode and chart source; with the served level they are sent as `board`.
+   * @param {{id:string, provider?:string, context:string, rankable?:boolean, song?:string, playlist?:string, completionId?:string, runId?:string, runPlaylist?:string, boardFacts?:{mode?:string, provider?:string}}|null} board */
   setSongLeaderboard(board) {
     this.nextSongLeaderboard = board?.id ? { id: board.id, provider: board.provider ?? 'beatsaver', context: board.context, rankable: board.rankable !== false,
       song: board.song, playlist: board.playlist, completionId: board.completionId,
       ...(typeof board.runId === 'string' && board.runId ? { runId: board.runId } : {}),
-      ...(typeof board.runPlaylist === 'string' && board.runPlaylist ? { runPlaylist: board.runPlaylist } : {}) } : null;
+      ...(typeof board.runPlaylist === 'string' && board.runPlaylist ? { runPlaylist: board.runPlaylist } : {}),
+      ...(board.boardFacts ? { boardFacts: { mode: board.boardFacts.mode, provider: board.boardFacts.provider } } : {}) } : null;
   }
 
   /** Host playlist option for the next Play: 'auto' or 1..5 (Easy..ExpertPlus), returns effective value.
@@ -8371,6 +8375,13 @@ function librarySelectionTarget(collections, collectionIdValue, packageIdValue) 
   const collection = collections.find((entry) => entry.collectionId === collectionId);
   const difficulty = collection?.difficulties.find((entry) => entry.packageId === packageId);
   return collection && difficulty ? Object.freeze({ collectionId, packageId, packageKey: difficulty.packageKey, difficultyId: difficulty.difficultyId }) : null;
+}
+/** enm7: the board facts of one played song, or null unless mode, served level and chart source are all known. */
+function songBoardFacts(facts, gameplay, collections) {
+  const packageId = gameplay?.chartSwaps?.at(-1)?.toPackageId ?? gameplay?.session?.packageId;
+  const difficulty = difficultyLevels[libraryPackageTarget(collections, packageId)?.difficultyId] - 1;
+  return ['flow', 'boxing'].includes(facts.mode) && ['aerobeat', 'beatsaver'].includes(facts.provider) && Number.isInteger(difficulty) && difficulty >= 1 && difficulty <= 5
+    ? Object.freeze({ mode: facts.mode, difficulty, provider: facts.provider }) : null;
 }
 function libraryPackageTarget(collections, packageIdValue) {
   const packageId = boundedString(packageIdValue, "");

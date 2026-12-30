@@ -64,7 +64,7 @@ const methods = source.slice(source.indexOf('  finishAdaptiveSong(reason) {'), s
 const end = source.slice(source.indexOf('  endHostedPlay(reason ='), source.indexOf('  /** The PlayCanvas module'));
 const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, {
   hostedSongScore, appliedScoreModifiers, activeWorkoutHand, crypto, songPlayEvent, activityXrInput: xrInput, console, CustomEvent,
-  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hostedSongStats, songAwards, workoutGrade,
+  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hostedSongStats, songAwards, workoutGrade, songBoardFacts: (...args) => songBoardFacts(...args),
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
 function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions, run, reason = 'completed', xrMode } = {}) {
@@ -291,6 +291,49 @@ test('every song_play of a host run names its run and playlist; the song finish 
     assert.equal('playlist' in plain, false);
   }
   assert.equal('runId' in finish({ run: { runId: '' } }).game.nextSongLeaderboard, false);
+});
+
+const boardFactsSource = source.slice(source.indexOf('function songBoardFacts('), source.indexOf('function libraryPackageTarget('));
+const levels = { Easy: 2, Normal: 3, Hard: 4, Expert: 5, ExpertPlus: 6 };
+const songBoardFacts = vm.runInNewContext(`${boardFactsSource}; songBoardFacts`, { difficultyLevels: levels, Object, Number,
+  libraryPackageTarget: (_collections, packageId) => ({ easy: { difficultyId: 'Easy' }, hard: { difficultyId: 'Hard' } })[packageId] ?? null });
+
+test('enm7: a catalog playlist song_play carries its played mode, served level and chart source', () => {
+  const run = { runId: 'run-77', runPlaylist: 'daily-1' };
+  for (const [adaptive, reason] of [[true, 'completed'], [false, 'completed'], [true, 'stopped']]) {
+    const [post] = finish({ adaptive, reason, run: { ...run, boardFacts: { mode: 'boxing', provider: 'aerobeat' } } }).posts;
+    assert.deepEqual({ ...post.board }, { mode: 'boxing', difficulty: 1, provider: 'aerobeat' }, `${adaptive} ${reason}`);
+  }
+  // Auto: the level actually served is the last chart switched to.
+  const [swapped] = finish({ run: { ...run, boardFacts: { mode: 'flow', provider: 'beatsaver' } }, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] }).posts;
+  assert.deepEqual({ ...swapped.board }, { mode: 'flow', difficulty: 3, provider: 'beatsaver' });
+  // Any unknown fact, or a run outside a catalog playlist, sends no board.
+  for (const boardFacts of [{ mode: 'mixed', provider: 'aerobeat' }, { mode: 'flow' }, { provider: 'aerobeat' }]) {
+    assert.equal('board' in finish({ run: { ...run, boardFacts } }).posts[0], false);
+  }
+  assert.equal('board' in finish({ run: { runId: 'run-77', boardFacts: { mode: 'flow', provider: 'aerobeat' } } }).posts[0], false);
+  assert.equal('board' in finish({ run }).posts[0], false);
+  assert.equal(songBoardFacts({ mode: 'flow', provider: 'aerobeat' }, { session: { packageId: 'unknown' } }, []), null);
+});
+
+test('enm7: Workout passes the played mode and chart source only for catalog playlist runs', async () => {
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('async function playLibrarySong(');
+  const boards = [];
+  const game = { setSongLeaderboard: board => boards.push(board), async playInHosted() {} };
+  const play = vm.runInNewContext(`${app.slice(start, app.indexOf('\n/** @param {{collectionId:', start))}\nplayLibrarySong`, {
+    game, songBoard: (_playlist, map) => ({ id: map.id }), applyRunAuthoredSelection: async () => {}, auth: { athlete: { athleteId: 'a' } },
+    isApiPlaylist: playlist => playlist.source === 'aerobeat-api', dataAccountId: () => 'a', vertical: {}, menu: { app: {}, context: { camera: {} }, rig: {}, theme: {} },
+  });
+  const map = { id: '570', provider: 'beatsaver' };
+  const run = (source, extra = {}) => ({ map, playlist: { id: 'daily-1', source, maps: [map] }, purpose: 'play', calorieOwner: 'a',
+    completionId: 'run-77', workoutOwner: 'a', xr: false, recipe: { musicalVariants: { mode: 'boxing' } }, ...extra });
+  const options = { onProgress() {} };
+  for (const [source, charts, expected] of [['aerobeat-api', 'aerobeat', { mode: 'boxing', provider: 'aerobeat' }], ['beatsaver-search', 'aerobeat', undefined]]) {
+    boards.length = 0;
+    await play(run(source), { collectionId: '570', packageId: 'easy' }, options, () => {}, undefined, charts);
+    assert.deepEqual(boards[0]?.boardFacts && { ...boards[0].boardFacts }, expected, source);
+  }
 });
 
 test('a completed fixed track without ranking metadata records private history once', () => {

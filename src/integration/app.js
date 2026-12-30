@@ -3667,7 +3667,7 @@ async function playSong(run) {
       await coversReady;
       check();
       run.downloads?.delete(map);
-      await playLibrarySong(run, selection, options, check, recipe);
+      await playLibrarySong(run, selection, options, check, recipe, choice.charts);
       check();
       // A song on its BeatSaver chart plays Flow in any run: saved as Boxing, it could not play again.
       if (JSON.stringify(recipe) === JSON.stringify(run.recipe)) (run.playedFrom ??= new Map()).set(map, selection);
@@ -3709,7 +3709,7 @@ async function playSong(run) {
  * Plays the run's current song from the game's library (an imported API song).
  * @param {Record<string, any>} run @param {{collectionId: string, packageId: string}} selection
  */
-async function playLibrarySong(run, selection, options, check, recipe = run.recipe) {
+async function playLibrarySong(run, selection, options, check, recipe = run.recipe, charts) {
   options.onProgress({ phase: "Applying prepared chart" });
   await applyRunAuthoredSelection(game, recipe, selection);
   check();
@@ -3726,9 +3726,11 @@ async function playLibrarySong(run, selection, options, check, recipe = run.reci
   // bfbg.50: every song of a signed-in run names the run (its playlist completionId) and playlist for
   // Workout history, separately from the per-song completionId the song board dedupes on.
   const inRun = run.completionId && run.workoutOwner === auth.athlete?.athleteId && !run.playlist.station;
+  // enm7: a catalog playlist's song plays carry the mode and chart source played; the game adds the served level.
+  const boardFacts = { mode: recipe?.musicalVariants?.mode, provider: charts };
   game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
     ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }),
-    ...(inRun && { runId: run.completionId, ...(isApiPlaylist(run.playlist) && { runPlaylist: run.playlist.id }) }) } : null);
+    ...(inRun && { runId: run.completionId, ...(isApiPlaylist(run.playlist) && { runPlaylist: run.playlist.id, boardFacts }) }) } : null);
   options.onProgress({ phase: "Starting workout" });
   const station = run.purpose === "play" ? run.playlist.station : undefined;
   if (station) {
