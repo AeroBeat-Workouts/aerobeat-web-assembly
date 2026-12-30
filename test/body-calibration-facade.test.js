@@ -859,6 +859,14 @@ function trackingHarness(t,{gate=null,failFirst=false,failInferenceFirst=false,f
     get imports(){return imports;},get loads(){return loads;},get disposed(){return disposed;},get estimates(){return estimates;},get resets(){return resets;}};
 }
 
+for (const name of ['NotAllowedError','NotFoundError','NotReadableError','SecurityError']) test(`native tracking preserves camera rejection ${name} across Retry`,async t=>{
+  const h=trackingHarness(t);let requests=0;
+  h.game.graph.video=createBrowserVideoMediaFacade({document:null,mediaDevices:{async getUserMedia(){requests++;throw new DOMException('camera failure',name);}}});
+  await assert.rejects(h.game.prepareBodyTracking(),{name});
+  await assert.rejects(h.game.prepareBodyTracking({retry:true}),{name});
+  assert.equal(requests,2);
+});
+
 for (const cache of ['hit','504','rejected']) test(`native tracking separates model cache ${cache} from worker warmup`,async t=>{
   const gate=deferred(),h=trackingHarness(t,{gate}),requests=[];
   h.game.prepareBodyTracking=method('prepareBodyTracking',{...h.methodImports,__AEROBEAT_PAGE_MEDIAPIPE__:true,
