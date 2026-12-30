@@ -1135,6 +1135,8 @@ test('activity bodies retain completed/partial score identity; guests send nothi
   }
   assert.equal('run' in activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, completionId: 'run-42', points: 9, durationSec: null } }), false);
   assert.deepEqual(activityBody({ kind: 'song_play', playlist, map: playlist.maps[3], end: 'completed', score: 4200, maxCombo: 31, durationSec: 270.6, xr: true }), { kind: 'song_play', song: 'beatsaver:fb', playlist: daily.id, completed: true, input: 'vr', durationSec: 271, score: { points: 4200, combo: 31 } });
+  // kp69: a song played in an AR session records input "ar".
+  assert.equal(activityBody({ kind: 'song_play', playlist, map: playlist.maps[3], end: 'completed', score: 1, maxCombo: 1, durationSec: 1, xr: true, xrMode: 'ar' }).input, 'ar');
   const guest = fakeFetch({}); recordActivity(createApiClient({ fetch: guest.impl }), { kind: 'playlist_play', playlist }); assert.equal(guest.calls.length, 0);
   const signed = fakeFetch({ '/v1/activity': () => { throw new TypeError('offline'); } });
   recordActivity(createApiClient({ fetch: signed.impl, getToken: () => 'tok' }), { kind: 'playlist_play', playlist }); await turn();

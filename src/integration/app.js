@@ -31,10 +31,10 @@ import { beatsaverDetails, createApiContent, fetchPremiumPlaylists, isApiPlaylis
 import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
-import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
+import { effectiveAthleteDifficulty, initialPreparedDifficulty, xrInput } from "../athlete-adaptive.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT, removedPlaylistItem, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
-import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
+import { createMyMusic, readView, songsPlaylist, toMusicPlaylist } from "./my-music.js";
 import { deviceRecent, recentKey, rememberRecent } from "./device-recent.js";
 import { createBookmarkSync } from "./bookmark-sync.js";
 import { DAILY_RETRY_MS, DAILY_WAIT_MS, GUEST, LAST_ACCOUNT_KEY, offlineCover, offlineCoverUrls, offlineKey, offlineWorkouts, playableOffline, rememberOffline, saveOfflineCover, songStored } from "./offline-workouts.js";
@@ -2522,6 +2522,8 @@ function refreshRound5() {
   else if (vertical.route === "camera-menu-controls") round5Host.update(cameraMenuControls.model());
   else if (vertical.route === "themes") round5Host.update(themesView());
   else if (["library", "archive", "for-you"].includes(vertical.route)) round5Host.update(libraryView(vertical.route));
+  // 7ok0: a late history cover repaints its row.
+  else if (vertical.route === "history" && vertical.history) round5Host.update(menuIdentityView({}));
 }
 function onboardingView(route, data = {}) {
   data ??= {};
@@ -3138,7 +3140,7 @@ function showRound5(route, supplied = null, actions = null) {
           const isCurrent = () => vertical.route === "history" && Boolean(round5Host?.active) && auth.athlete?.athleteId === owner && vertical.history?.controller === controller;
           const controller = createHistoryController({ request: (path, options) => auth.api.request(path, options), isCurrent,
             refresh: () => round5Host.update(menuIdentityView({})), say, timeZone: browserTimeZone,
-            catalogPlaylist: id => historyCatalog().find(p => p?.id === id), openPlaylist: id => { void openHistoryPlaylist(id); },
+            known: historyKnown, coverImage: menuArtwork, openPlaylist: id => { void openHistoryPlaylist(id); },
             onRemoved: () => { vertical.progressReads = null; void refreshHomeWeek(); } });
           vertical.history = { owner, controller };
           queueMicrotask(() => { if (isCurrent()) void controller.load(); });
@@ -3448,7 +3450,8 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     // Downloaded variants stay cached; Workout stops fetching more.
     preview?.variants?.abort();
     vertical.previewPreparation = null;
-    state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
+    // kp69: an XR run records the session it plays in (AR or VR): the native mode once presenting, else the setup choice.
+    state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr, xrMode: xr ? menu.xr.mode ?? calibrationUi.xrMode : null,
       // Fresh settings: the current modifiers/theme, never a Preview owner's older ones.
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings,
       guest: !auth.athlete, accountUnknown: auth.unknown, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
@@ -3682,7 +3685,7 @@ async function playDownloaded(data, xr, purpose = "play") {
     nextSong.clear();
     vertical.previewPreparation?.variants?.abort();
     const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
-    state.run = { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, settings, queue: [map], position: 0, songs: [] };
+    state.run = { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, xrMode: xr ? menu.xr.mode ?? calibrationUi.xrMode : null, recipe, settings, queue: [map], position: 0, songs: [] };
     await playSong(state.run);
   } finally { starting = false; }
 }
@@ -3769,7 +3772,7 @@ function songEnded(run, end, s) {
     songBoards.reset();
   }
   // song_play is posted by the game (setAthleteApi); the host only posts it for an older game.
-  if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
+  if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr, xrMode: run.xrMode });
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };
   const next = end === "completed" && canAdvance ? run.queue[run.position + 1] ?? nextStationSong(run) : null;
   dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
@@ -3887,7 +3890,7 @@ function backToMenu() {
       ...(awards && { awards }),
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId,
         // bfbg.50 Workout history row: the same Results summary Playlist Complete shows.
-        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? "vr" : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
+        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? xrInput(run.xrMode) : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (sameOwner) rememberOfflineRun(run);
@@ -5118,9 +5121,21 @@ async function playSimilar(id) {
 function historyCatalog() {
   return [content.playlistOfTheDay, ...content.recommended, ...priorDailies(content), ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)];
 }
+/** 7ok0: everything this page already knows that can name an old history row and give it a cover:
+ * the catalog first, then bookmarks, My Music, the last workout and this device's Recent. */
+function historyKnown() {
+  const catalog = historyCatalog(), owner = musicIdentity();
+  const music = owner && myMusic.owner === owner ? myMusic.state.view : null;
+  const last = owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout.playlist : null;
+  // Bookmarked playlists Library already fetched (savedPlaylists' cache); History itself never fetches them.
+  const bookmarked = storedPlaylists?.owner === auth.athlete?.athleteId ? [...storedPlaylists.byId.values()].filter(p => typeof p === 'object' && p?.maps) : [];
+  return [...catalog, ...bookmarked, ...savedSearchSongs(), ...(music?.playlists.map(p => toMusicPlaylist(p, music.songs)) ?? []),
+    ...(music ? [songsPlaylist(music)] : []), last, ...deviceRecent(pickerStorage(), owner).map(row => row.playlist)];
+}
 /** Workout history Open: the playlist's Preview, as its album art in Search opens it. @param {string} id */
 function openHistoryPlaylist(id) {
-  const known = historyCatalog().find((p) => p?.id === id && p.maps?.length);
+  // The row may be named from a bookmark, My Music or this device's Recent: open that playlist, not a lookalike.
+  const known = historyKnown().find((p) => p?.id === id && p.source !== "loading" && p.maps?.length);
   return known ? selectPlaylist(known) : playSimilar(id);
 }
 

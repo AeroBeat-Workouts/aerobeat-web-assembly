@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { workoutGrade } from '@aerobeat/web-ui/screens';
 import { completedWorkout } from '../src/integration/workout-result.js';
 import { deleteHistory, historyPath, readHistory, runSummary } from '../src/integration/workout-history.js';
+import { xrInput } from '../src/athlete-adaptive.js';
 
 import { AeroApiError } from '@aerobeat/web-api';
 
@@ -110,6 +111,12 @@ test('runSummary sends the Results numbers and leaves unknowns out', () => {
   for (const key of ['mode', 'input', 'feverKept', 'calories']) assert.equal(key in bare, false, key);
   assert.equal(runSummary({ ...workout, score: NaN, accuracy: Infinity, name: '' }).points, undefined);
   assert.equal(runSummary(null), null);
+});
+
+test('kp69: runSummary sends input ar and an AR session records ar (vr while the switch is off)', () => {
+  assert.equal(runSummary(completedWorkout(run, workoutGrade), { input: xrInput('ar', true) }).input, 'ar');
+  assert.deepEqual([xrInput('ar', true), xrInput('vr', true), xrInput(null, true), xrInput(undefined, true)], ['ar', 'vr', 'vr', 'vr']);
+  assert.equal(xrInput('ar', false), 'vr', 'RECORD_AR_INPUT=false records AR runs as VR');
 });
 
 test('runSummary keeps at most 64 songs', () => {
