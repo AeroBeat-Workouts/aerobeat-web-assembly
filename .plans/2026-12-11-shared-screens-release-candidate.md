@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 30, 1:03 PM ET — #2520 installed on Latest Game `a7b8c09fb` with UI `91dbfc872`.** 4e22 passed 2/2 staged journeys: desktop and phone kept “Camera unavailable” through Retry → Back → Webcam and recovered to Home on request four. The eight-file change matched the reviewed patch after excluding line offsets and object IDs. The merge tree matched exactly. With heap at 2,744 MB, 81cf held slot 1 and rechecked all 355 files twice, including immediately before install. All six served files matched. Pause cleared, lock released, 4a82 notified before and after. Evidence: `.review/cal28dm/calstack30/{deploy.log,install.log,edge.log}`.
+
+Next: 4e22 verifies installed calibration. Then renew slot 2 for #2515 test-only. Per bb75, slot 1 prioritizes VR resume and playfield (`yx7sj`, `y3oqh`) before #2607 and #2605. Do not build `4f3aac179` as-is. Await 9d8e’s fresh review and final SHA/tree on `a7b8c09fb`. Chip had 9,903,236 KiB free at 1:03 PM ET. Recheck before building. Send the retained package, manifest and entry hash for QA; no VR install approval yet.
+
 **December 30, 12:57 PM ET — P3 installed QA passed; #2520 staged.** a1c9’s `live4` passed 38/38 read-only checks on desktop, phone and VR. All three signed out cleanly, with no page errors or billing actions. Entry hash and build matched.
 
 81cf merged `6968b9707` onto P3 as `review/calstack30` `a7b8c09fb`. UI `91dbfc872` and supplier pins are unchanged. Internal Chip build passed 426/426 with no skips. All 355 files verified on Chip and after transfer to Pico. Entry `integration-BZuWvMWo.js` SHA256 `539ca57a7323c16c3eb5ab81da2401abb47783c030e6e3c360efe6d964ae9053`. Evidence: `.review/cal28dm/calstack30-build.log` and `calstack30/`. Await 4e22’s staged Back → Webcam recheck on both layouts before notifying 4a82, locking slot 1 and rechecking every checksum immediately before install. Scratch is now `calstack30/game`.
