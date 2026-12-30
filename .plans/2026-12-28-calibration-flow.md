@@ -1,5 +1,24 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 5:50 PM ET — #2615 controlled Flow findings (kgu1r)
+
+**The blade can move the right way while the grip moves the wrong way.** Latest Game 6a61939c1 (6aRE8_jC, gameplay d30dbe1e3) rejected all six scripted wrist and opposed-grip contacts for direction. This is not a diagnosis of any athlete’s swing. No scoring or kit changes. Keep #2609 held.
+
+Chip ran seven silent Guest workouts in emulated Quest 3. The same three notes were tested each time: 12 right up, 13 left up, 20 right down. Each had controller tracking on the intended hand. All 21 original target judgments matched replay. Each partial recording also matched on all 17 judgments, score partitions and session state. These are short scripted runs, not full songs or physical headset tests.
+
+| Input | 12 | 13 | 20 | Reason |
+| --- | --- | --- | --- | --- |
+| Clean | Hit | Hit | Hit | Great: timed 3D contact moving as authored |
+| Wrist rotation | Miss | Miss | Miss | 3D contact, wrong_direction; recorded grip moved 6–7 cm against the arrow despite fixed emulator position |
+| Opposing grip | Miss | Miss | Miss | 3D contact, wrong_direction; 32–36 cm against the arrow |
+| 90 cm farther from note | Almost | Almost | Hit | Timely cell crossings without contact (near_timing, raw miss but 50 points and combo); third made real contact at +64 ms |
+| 350 ms late | Miss | Miss | Miss | First two contacted without qualifying motion (wrong_direction); last wrong_collider. Delay is the input, not a recorded timeout code. |
+| Reverse / stationary | Miss / Miss | Miss / Miss | Miss / Miss | Both controls rejected for direction on all three notes |
+
+The judge checks motion near the grip. After repeated direction-only rejections, an offline comparison followed one point on the blade across the same direction interval. It used the midpoint of the blade axis inside the moving box, not the tip or the exact surface impact. It found qualifying motion for 3/3 clean, 3/3 wrist and 2/3 opposing (not 20), 0/6 reverse or stationary, 0/3 late and only the original depth hit. This does not award points. **Proposal:** investigate this as a VR-only fallback for otherwise valid 3D contact rejected solely for direction. Keep hand, timing and geometry checks. Validate diagonal cuts, jitter and real controller traces before considering a scoring change. Three vertical notes cannot establish general safety or explain a past play.
+
+Private Pico evidence: `.review/webcam27/flow30-6a61939c1` — `node report.mjs clean1744 *1745` and `node blade.mjs clean1744 *1745`. Discarded initial series: +750 ms cut off pending misses and setup motion could affect the first contact. Final series staged at −800 ms and recorded through +1450 ms. All seven exited cleanly with no outstanding routes. Chip slot released. Fresh QA 98b3db66-7b8c-4cda-bf18-2832c98e8f65 verified running to check captures, replay and proposal limits.
+
 ### Dec 30, 4:41 PM ET — installed Game checked; Demo held
 
 Latest Game 01557b706 includes UI eb909fabb. All four Guest reports matched entry DODbb2dG. Desktop mouse, emulated phone touch and simulated VR each opened Camera Menu Controls, selected Two-Hand Hold, retained it on reload, switched to None and selected the right wrist. Webcam calibration returned Home on both flat layouts. Stereo showed a centered T-pose and “Calibration complete.” Home began 0.87–0.93 seconds after the first status sample. Saved VR returned without a prompt. The next silent fixture reached Playing with XR calibration and no calibration draws. No page errors. Playwright exited 1 after saving the next-song report during teardown (`route.fulfill: Route is already handled!`), not a clean runner exit. The initial runner path error was corrected before browser launch. No product edits.
