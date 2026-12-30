@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { EventHandler } from 'playcanvas';
 import { bindHostedSurroundings } from '../src/integration/hosted-surroundings.js';
 
-function fixture({ mode = 'ar', entitled = true } = {}) {
-  const state = { mode, entitled, inGame: false, playing: false, window: null, changes: [], calls: [], windows: [], phases: [] };
+function fixture({ mode = 'ar' } = {}) {
+  const state = { mode, inGame: false, playing: false, window: null, changes: [], calls: [], windows: [], phases: [] };
   const app = new EventHandler(), xr = new EventHandler(), destroys = [], clicks = new Set();
   Object.assign(xr, {
     isAvailable: wanted => wanted === 'ar',
@@ -25,7 +25,7 @@ function fixture({ mode = 'ar', entitled = true } = {}) {
   };
   const button = { addEventListener(type, fn, capture) { assert.equal(type, 'click'); assert.equal(capture, true); clicks.add(fn); },
     removeEventListener(type, fn, capture) { assert.equal(type, 'click'); assert.equal(capture, true); clicks.delete(fn); } };
-  const owner = bindHostedSurroundings({ menu, game, entitled: () => state.entitled,
+  const owner = bindHostedSurroundings({ menu, game,
     isInGame: () => state.inGame, isPlaying: () => state.playing,
     changed: view => state.changes.push(view), vrButton: button,
     createAperture(options) {
@@ -74,14 +74,14 @@ test('native state changes notify once, not every render frame', () => {
   assert.equal(f.state.changes.length, 2); assert.equal(f.state.changes[1].active, false); f.destroy();
 });
 
-test('loss of live Pro entitlement ends AR, including an unpaused run, without silently requesting VR', async () => {
-  for (const inGame of [false, true]) {
-    const f = fixture(); f.state.inGame = inGame; f.state.entitled = false; f.frame();
-    await Promise.resolve(); await Promise.resolve();
-    assert.deepEqual(f.state.calls, [['end']]); assert.equal(f.state.mode, null);
-    assert.equal(f.owner.view().locked, true); assert.equal(f.owner.view().active, false);
-    await f.owner.enterVr(); assert.deepEqual(f.state.calls, [['end'], ['enter', 'vr']]); f.destroy();
-  }
+test('AR stays active without account data and switching to VR still requires a paused run', async () => {
+  const f = fixture(); f.frame();
+  f.state.inGame = true; f.state.playing = true; f.frame();
+  assert.deepEqual(f.state.calls, []);
+  assert.equal(f.owner.view().active, true);
+  await f.owner.enterVr();
+  assert.deepEqual(f.state.calls, [['prepare']]); assert.equal(f.state.mode, 'ar');
+  assert.match(f.owner.view().status, /Pause the workout/); f.destroy();
 });
 
 test('a new explicit VR button action handles refused AR without chaining sessions', async () => {

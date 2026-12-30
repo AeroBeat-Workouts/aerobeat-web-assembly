@@ -184,13 +184,13 @@ test('shared chooser omits AR unless the Game host supplies AR access',()=>{
   const available=['webcam','vr','mouse'];
   assert.deepEqual(setupInputModel({available,busy:false}).choices.map(c=>c.id),available);
 });
-test('Game offers AR with the VR page lock and Pro access only',t=>{
+test('Game offers AR to guests and free athletes with the VR page lock',t=>{
   const f=fixture('setup');t.after(()=>f.cleanup());f.press('setup-show-all');
-  disabled(f,'setup-ar',true);assert.match(text(f,'setup-ar'),/Pro only/);
-  f.press('setup-ar');assert.deepEqual(f.calls,[]);
-  f.screen.update({...f.view,signedIn:true,paid:false});disabled(f,'setup-ar',true);
-  f.screen.update({...f.view,paid:true,lockedInput:'webcam'});disabled(f,'setup-ar',true);
-  f.screen.update({...f.view,paid:true,lockedInput:'vr'});disabled(f,'setup-ar',false);
+  disabled(f,'setup-ar',false);assert.doesNotMatch(text(f,'setup-ar'),/Pro only/);
+  f.press('setup-ar');assert.deepEqual(f.calls.splice(0),[['selectInput','ar']]);
+  f.screen.update({...f.view,signedIn:true,paid:false});disabled(f,'setup-ar',false);
+  f.screen.update({...f.view,paid:false,lockedInput:'webcam'});disabled(f,'setup-ar',true);
+  f.screen.update({...f.view,paid:false,lockedInput:'vr'});disabled(f,'setup-ar',false);
   f.press('setup-ar');assert.deepEqual(f.calls,[['selectInput','ar']]);
 });
 test('a computer starts with Webcam and Mouse, gains VR when XR reports it, and can show every mode',t=>{

@@ -34,7 +34,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     const posePrompt=activeHand?`Extend your ${activeHand} arm sideways.`:'Hold a T-pose with both arms out.';
     const touch=arDevice.kind()==='handheld';
     // A page already locked to a mode always keeps that mode on screen.
-    if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,touch,
+    if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:true,touch,
       shown:showAll?undefined:[...defaultModes(arDevice.kind(),kit.menu.xr?.available===true),view.lockedInput],
       handle:view.signedIn?view.handle:null,lockedInput:view.lockedInput,busy:busy()});
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,

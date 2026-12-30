@@ -4,7 +4,7 @@ import { createArThemeAperture } from '@aerobeat/web-renderer';
 import { arDevice } from './ar-device.js';
 import { createSurroundingsController } from './surroundings-controller.js';
 
-export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlaying,
+export function bindHostedSurroundings({ menu, game, isInGame, isPlaying,
   vrSelected = () => false, changed = () => {}, vrButton, retryDialog, createAperture = createArThemeAperture }) {
   const aperture = createAperture({ app: menu.app, camera: menu.context.camera,
     layerIndex: menu.arEnvironment.layerIndex, themeLayers: menu.arEnvironment.themeLayers });
@@ -43,7 +43,7 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
     signature = next;
     if (retryDialog) {
       const retry = !menu.xr.active && !view.busy && !view.status && view.pendingMode;
-      if (retry && (retry === 'vr' || (view.available && !view.locked))) {
+      if (retry && (retry === 'vr' || view.available)) {
         retryButton.textContent = `Tap to enter ${retry.toUpperCase()}`;
         retryDialog.showModal();
       } else retryDialog.close();
@@ -52,14 +52,11 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
   };
   const controller = createSurroundingsController({
     available: () => menu.xr.isAvailable('ar') === true && arDevice.allowed(),
-    entitled,
     mode: () => menu.xr.mode,
     enter: enterLogged,
     end: endLogged,
     prepareSwitch: () => {
-      // A voluntary switch retains only a paused run. Loss of entitlement must
-      // instead use the existing ordinary XR-end path, even during gameplay.
-      if (entitled() && isInGame() && !game.beginHostedXrSwitch()) throw new Error('Pause the workout before switching XR modes.');
+      if (isInGame() && !game.beginHostedXrSwitch()) throw new Error('Pause the workout before switching XR modes.');
     },
     completeSwitch: async () => {
       if (game.hostedXrSwitchPending) await game.resumeHostedXrSwitch();
@@ -75,9 +72,6 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
     const phase = ar ? window ? 'gameplay' : 'menu' : null;
     if (menu.arEnvironment.phase !== phase) menu.arEnvironment.setPhase(phase);
     aperture.setWindow(window);
-    // Entitlement comes from live auth. Ending requires no new user activation;
-    // an eventual VR entry still requires the separate genuine Enter VR action.
-    if (ar && !entitled() && !controller.view().busy) void controller.enterVr();
     notify();
   };
   const continueVr = event => {

@@ -613,7 +613,7 @@ function bindRound5(m) {
     sharedRoutes: ["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
-  m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
+  m.surroundings = bindHostedSurroundings({ menu: m, game,
     vrSelected: () => vertical.input === 'vr',
     retryDialog: document.getElementById('xr-continue'),
     isInGame: () => state.mode === 'game',
@@ -1433,7 +1433,7 @@ function pollCalibrationSetup() {
   // A new measurement still waits for the athlete's Continue gesture.
 }
 function chooseCalibrationInput(choice) {
-  if (calibrationUi.busy || (choice === "ar" && !paidWorkoutAccess())) return;
+  if (calibrationUi.busy) return;
   // AR and VR use the same controllers, calibration profile and page lock.
   const input = choice === "ar" ? "vr" : choice;
   if (input === "mouse") {
@@ -1469,7 +1469,6 @@ function enterCalibrationVr() {
     else if (calibrationUi.error || !calibrationUi.requestKey) void beginCalibrationSetup();
     return;
   }
-  if (calibrationUi.xrMode === "ar" && !paidWorkoutAccess()) { say("AR requires Pro."); return; }
   const owner = calibrationUi.generation, host = menu;
   const entry = calibrationUi.vrEntry?.host === host && calibrationUi.vrEntry.pending
     ? calibrationUi.vrEntry : { host, pending: true, session: null, promise: null };

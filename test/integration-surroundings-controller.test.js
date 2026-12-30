@@ -11,10 +11,10 @@ function deferred() {
   return { promise, resolve, reject };
 }
 function fixture(initialMode = null, overrides = {}) {
-  const state = { mode: initialMode, available: true, entitled: true, changes: 0 };
+  const state = { mode: initialMode, available: true, changes: 0 };
   const calls = [];
   const controller = createSurroundingsController({
-    available: () => state.available, entitled: () => state.entitled, mode: () => state.mode,
+    available: () => state.available, mode: () => state.mode,
     enter: (wanted) => { calls.push(['enter', wanted]); state.mode = wanted; },
     end: () => { calls.push(['end']); state.mode = null; },
     prepareSwitch: () => calls.push(['prepare']),
@@ -24,7 +24,7 @@ function fixture(initialMode = null, overrides = {}) {
   return { state, calls, controller };
 }
 
-test('selection follows actual AR mode, never availability, entitlement or pending intent', async () => {
+test('selection follows actual AR mode, never availability or pending intent', async () => {
   const f = fixture('vr');
   assert.equal(f.controller.view().active, false);
   const switching = f.controller.toggle();
@@ -32,9 +32,8 @@ test('selection follows actual AR mode, never availability, entitlement or pendi
   assert.equal(f.controller.view().active, false);
   await switching;
   assert.equal(f.controller.view().active, true);
-  f.state.entitled = false;
-  assert.equal(f.controller.view().locked, true);
-  assert.equal(f.controller.view().active, true, 'lock must not fabricate actual session mode');
+  f.state.available = false;
+  assert.equal(f.controller.view().active, true, 'availability does not change the actual session mode');
   f.state.mode = null;
   assert.equal(f.controller.view().active, false);
 });
@@ -54,21 +53,17 @@ test('Exit AR ends the session without requesting VR', async () => {
   assert.equal(f.controller.view().pendingMode, null);
 });
 
-for (const denied of ['available', 'entitled']) {
-  test(`${denied} denial exposes hidden/locked state and prevents AR requests`, async () => {
-    const f = fixture();
-    f.state[denied] = false;
-    assert.equal(f.controller.view().available, denied !== 'available');
-    assert.equal(f.controller.view().locked, denied === 'entitled');
-    await f.controller.toggle();
-    assert.deepEqual(f.calls, []);
-    assert.equal(f.controller.view().busy, false);
-    assert.equal(f.state.changes, 0);
-    // Explicit VR fallback is not an AR entitlement/capability bypass.
-    await f.controller.enterVr();
-    assert.deepEqual(f.calls, [['enter', 'vr'], ['complete']]);
-  });
-}
+test('unavailable AR prevents requests without blocking explicit VR entry', async () => {
+  const f = fixture();
+  f.state.available = false;
+  assert.equal(f.controller.view().available, false);
+  await f.controller.toggle();
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.controller.view().busy, false);
+  assert.equal(f.state.changes, 0);
+  await f.controller.enterVr();
+  assert.deepEqual(f.calls, [['enter', 'vr'], ['complete']]);
+});
 
 for (const [from, wanted] of [['vr', 'ar'], ['ar', 'vr']]) {
   test(`${from} to ${wanted}: one selection enters exactly once after the previous session ends`, async () => {
