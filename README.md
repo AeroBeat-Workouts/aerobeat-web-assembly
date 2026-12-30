@@ -4,6 +4,8 @@ Every Game page load or refresh opens the input chooser. Mouse and touch workout
 
 Choose Two Handed, Left or Right directly at the bottom of calibration. Hover over an option to see which arms to extend. The device remembers this choice separately from workout modifiers. If you measure only one arm and then play with the other arm or both arms, hold the new pose when prompted before the workout starts. Extend both arms for Two-handed, or only the selected arm for one-handed calibration. In VR, hold trigger or grip on the required controller or controllers for one second. One-handed calibration still measures reach for the full grid. In a one-handed Boxing workout, guard with the selected arm only. Hooks stay on that side, but other punches can still cross the center.
 
+If the camera, tracking, VR or AR cannot start, the calibration panel keeps the reason visible. Choose Retry to try the same input again or Back to leave setup. If the camera is blocked, allow camera access in your browser before you retry.
+
 Use Calibrate in the top navigation to measure again. The shared game does not show the old webcam calibration checklist between songs, including Radio and lobby play. Tracking loss can still pause play. VR can reuse saved calibration.
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
