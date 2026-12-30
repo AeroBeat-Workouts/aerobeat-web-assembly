@@ -6000,7 +6000,7 @@ export class AeroGame extends HTMLElement {
     const projected=authored?authoredRenderEventsAt(authored,nowMs):prepared?content.resolvedEvents:typeof renderProjection==="function"?renderProjection.call(contentService):null;
     const events = Array.isArray(projected)?projected:Array.isArray(content.resolvedEvents) ? content.resolvedEvents : [];
     const skyMode = this.testPresentationConfig.skyMode;
-    const nextCutMs = earlySpawn && authored ? nextRenderCutMs(authored.timeline, nowMs) : Infinity;
+    const nextCutMs = earlySpawn && authored ? nextRenderCutMs(authored.timeline, nowMs, Boolean(this.xrPresentation)) : Infinity;
     if (events !== this.renderEventSource || this.renderPresentationConfig !== this.testPresentationConfig || this.renderEventIndex?.skyMode !== skyMode || !Object.is(this.renderSpawnDistanceWorldUnits,spawnDistanceWorldUnits)) {
       this.renderEventSource = events; this.renderPresentationConfig = this.testPresentationConfig; this.renderSpawnDistanceWorldUnits=spawnDistanceWorldUnits;
       const timingProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_TIMING_MAPPER];
