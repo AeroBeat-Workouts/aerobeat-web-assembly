@@ -75,7 +75,7 @@ import { stationPreviewModel } from "@aerobeat/web-ui/screens";
 import { LIVE_ENTRY, RADIO_SLOT } from "../live-entry.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeWorlds, profileIcon } from "@aerobeat/web-ui/menu-kit";
-import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
+import { renderOnboardingV2, ONBOARDING_V2_ROUTES, headsetPosePrompt } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
@@ -618,7 +618,7 @@ function bindRound5(m) {
     sharedRoutes: ["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
-  m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
+  m.surroundings = bindHostedSurroundings({ menu: m, game,
     vrSelected: () => vertical.input === 'vr',
     retryDialog: document.getElementById('xr-continue'),
     isInGame: () => state.mode === 'game',
@@ -987,8 +987,8 @@ function pausedCalibrationIntentCurrent(intent) {
     flatUi.session?.session?.state === "paused_manual";
 }
 function calibrationPrompt(xr, hand = null) {
-  if (hand) return xr ? `Extend your ${hand} arm. Hold trigger or grip on the ${hand} controller for 1 second.` : `Extend your ${hand} arm to the side. Keep your head and shoulders in frame.`;
-  return xr ? "T-pose: hold trigger or grip on each controller for 1 second." : "Hold a T-pose to calibrate.";
+  if (xr) return headsetPosePrompt(hand);
+  return hand ? `Extend your ${hand} arm to the side. Keep your head and shoulders in frame.` : "Hold a T-pose to calibrate.";
 }
 function pausedCalibrationView(intent) {
   return { autoReturn: true, recalibrating: true, firstRun: false, returning: false, xrActive: Boolean(intent.run.xr),
@@ -1326,7 +1326,8 @@ async function beginCalibrationSetup() {
     const profile = !calibrationUi.recalibrating && compatible ? calibrationProfile.metrics()?.profiles[source] ?? null : null;
     calibrationUi.returning = profile !== null;
     if (profile === null && !["setup-webcam", "setup-vr"].includes(vertical.route)) showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
-    calibrationUi.status = profile ? "Checking your position…" : calibrationPrompt(input === "vr", calibrationProfile.activeHand());
+    calibrationUi.restoreStarted = profile && input === "vr" ? Date.now() : null;
+    calibrationUi.status = profile ? "" : calibrationPrompt(input === "vr", calibrationProfile.activeHand());
     calibrationUi.requestKey = calibrationConfigurationKey();
     game.setWebcamCalibrationCaptureEnabled(source === "webcam" && profile === null);
     const snapshot = await game.requestBodyCalibration({ source, activeHand: calibrationProfile.activeHand(), ...(profile === null ? {} : { profile }),
@@ -1363,6 +1364,16 @@ function pollCalibrationSetup() {
   const input = calibrationProfile.inputMode();
   if (!input) return;
   const setupRoute = ["setup-webcam", "setup-vr"].includes(vertical.route);
+  const hold = calibrationUi.completionHold;
+  if (hold) {
+    if (hold.owner === calibrationUi.generation && hold.route === vertical.route) {
+      if (calibrationUi.lastPoll < hold.until) return;
+      calibrationUi.completionHold = null;
+      finishCalibrationSetup();
+      return;
+    }
+    calibrationUi.completionHold = null;
+  }
   if (input === "webcam" && setupRoute && !calibrationUi.trackingPassed && !calibrationUi.requestKey && !calibrationUi.complete) {
     if (!calibrationUi.tracking) beginCameraTracking();
     return; // Preparation starts capture as soon as the camera and model are ready.
@@ -1400,8 +1411,10 @@ function pollCalibrationSetup() {
         if (owner !== calibrationUi.generation) return;
         calibrationUi.busy = false;
         if (calibrationUi.autoReturn && calibrationUi.savedCommit === snapshot.measuredProfile &&
-            state.mode === "menu" && vertical.route === (input === "vr" ? "setup-vr" : "setup-webcam")) finishCalibrationSetup();
-        else refreshRound5();
+            state.mode === "menu" && vertical.route === (input === "vr" ? "setup-vr" : "setup-webcam")) {
+          calibrationUi.completionHold = { owner, route: vertical.route, until: Date.now() + 1000 };
+        }
+        refreshRound5();
       });
     return;
   }
@@ -1411,7 +1424,7 @@ function pollCalibrationSetup() {
     if (setupRoute) {
       calibrationUi.complete = hasSavedSetupCalibration(snapshot);
     }
-    if (calibrationUi.returning) calibrationUi.status = input === "webcam" ? "step back into frame" : "Waiting for headset and controller tracking…";
+    if (calibrationUi.returning && input === "webcam") calibrationUi.status = "step back into frame";
     // Temporary tracking loss does not replace the native owner or its genuine
     // measured candidate. Let current relaxed tracking recover in that owner.
     return;
@@ -1426,7 +1439,7 @@ function pollCalibrationSetup() {
   // A new measurement still waits for the athlete's Continue gesture.
 }
 function chooseCalibrationInput(choice) {
-  if (calibrationUi.busy || (choice === "ar" && !paidWorkoutAccess())) return;
+  if (calibrationUi.busy) return;
   // AR and VR use the same controllers, calibration profile and page lock.
   const input = choice === "ar" ? "vr" : choice;
   if (input === "mouse") {
@@ -1462,7 +1475,6 @@ function enterCalibrationVr() {
     else if (calibrationUi.error || !calibrationUi.requestKey) void beginCalibrationSetup();
     return;
   }
-  if (calibrationUi.xrMode === "ar" && !paidWorkoutAccess()) { say("AR requires Pro."); return; }
   const owner = calibrationUi.generation, host = menu;
   const entry = calibrationUi.vrEntry?.host === host && calibrationUi.vrEntry.pending
     ? calibrationUi.vrEntry : { host, pending: true, session: null, promise: null };
@@ -1496,7 +1508,6 @@ function finishCalibrationSetup() {
   return finishInputSetup(() => {
     game.setWebcamCalibrationCaptureEnabled(false);
     if (snapshot.source === "xr") {
-      // Retain the measured session until account checks succeed so Continue can retry.
       calibrationUi.requestKey = null; calibrationUi.native = null;
       void game.cancelBodyCalibration().catch((error) => say(message(error)));
     }
@@ -1504,28 +1515,10 @@ function finishCalibrationSetup() {
     calibrationUi.vrEntry = null;
   });
 }
-async function finishInputSetup(transfer = () => {}) {
+function finishInputSetup(transfer = () => {}) {
   if (calibrationUi.busy) return;
-  const athlete = auth.athlete;
-  if (!athlete) { transfer(); showRound5("home"); return; }
-  const owner = calibrationUi.generation, route = vertical.route;
-  const current = () => owner === calibrationUi.generation && vertical.route === route && auth.athlete === athlete;
-  calibrationUi.busy = true;
-  try {
-    refreshRound5();
-    await applyAthlete({ current, transfer });
-  } catch (error) {
-    if (current()) {
-      const action = route === "setup" ? (vertical.pointerMode === "touch" ? "Touch" : "Mouse") : "Continue";
-      const notice = `Could not check account. Try ${action} again (${message(error)}).`;
-      // Restore the manual controls without treating a saved measurement as a camera failure.
-      calibrationUi.autoReturn = false;
-      calibrationUi.status = notice;
-      say(notice);
-    }
-  } finally {
-    if (owner === calibrationUi.generation) { calibrationUi.busy = false; refreshRound5(); }
-  }
+  transfer();
+  showRound5("home");
 }
 function bindLatestBanner() {
   // The loader replaces the banner children and sets the exit URL at DOMContentLoaded.
@@ -2534,14 +2527,17 @@ function refreshRound5() {
 function onboardingView(route, data = {}) {
   data ??= {};
   return { ...data, activeHand: calibrationProfile.activeHand(), autoReturn: calibrationUi.autoReturn, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating, lockedInput: calibrationUi.enteredInput,
-    accountCreation: ["birthday", "handle", "rights"].includes(route) && !data.editing && auth.signedIn === true,
+    accountCreation: ["birthday", "handle"].includes(route) && !data.editing && auth.signedIn === true,
     firstRun: !data.editing && !calibrationUi.returning && !calibrationUi.recalibrating &&
       (["setup", "setup-webcam", "setup-vr"].includes(route) || calibrationUi.complete) };
 }
 function vrSetupView() {
   const xrMode = menu.xr.mode ?? calibrationUi.xrMode ?? "vr";
+  const restoring = calibrationUi.returning && calibrationUi.restoreStarted != null && !calibrationUi.complete;
+  const status = restoring ? (Date.now() - calibrationUi.restoreStarted >= 1000 ? "Waiting for headset and controller tracking…" : "")
+    : calibrationUi.status || `Enter ${xrMode.toUpperCase()} to begin calibration.`;
   return onboardingView("setup-vr", { xrMode, xrActive: Boolean(menu.xr.active), busy: calibrationUi.busy,
-    status: calibrationUi.status || `Enter ${xrMode.toUpperCase()} to begin calibration.`, error: calibrationUi.error,
+    restoring, status, error: calibrationUi.error,
     progress: calibrationUi.native?.progress ?? null,
     continueEnabled: calibrationUi.complete && !calibrationUi.busy && hasSavedSetupCalibration(calibrationUi.native) });
 }
@@ -3083,7 +3079,7 @@ function showRound5(route, supplied = null, actions = null) {
         screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
           openUpload: supplied?.openUpload,
           music: route === 'create' && auth.signedIn && athleteId ? {
-            library: myMusic, content,
+            library: myMusic, content, showRights: () => showRightsSetup(athleteId),
             current: () => auth.signedIn && athleteId === auth.athlete?.athleteId,
             request: (path, options) => auth.api.request(path, options),
           } : null,
@@ -4211,7 +4207,9 @@ async function applyHomeTheme() {
  * The athlete changed (sign-in finished, token override, sign-out): tier, Settings, the paid
  * playlists, and the home theme (a paid athlete's personal theme; back to the default on sign-out).
  */
-async function applyAthlete(finish = null) {
+async function applyAthlete() {
+  // A background refresh started during input setup must not redirect the finished session.
+  const accountSetup = calibrationUi.complete || vertical.input === "mouse";
   vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
@@ -4282,15 +4280,12 @@ async function applyAthlete(finish = null) {
     { priority: 11, screens: ["friends", "privacy", "settings-friends"] })).then(() => { overlays?.reset(); syncFriendsOverlays(); refreshRound5(); });
   if (sms.open && auth.athlete?.athleteId !== smsOwner) { closeSms(); void showAccountPlace(); }
   if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
-  if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
-    if (finish && !finish.current()) return state.athleteTier;
+  if (accountSetup && auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
     if (note.textContent === "Opening sign-in…") say("");
-    if (auth.athlete.ageRequired) { finish?.transfer(); await showAgePlace(); }
+    if (auth.athlete.ageRequired) await showAgePlace();
     else {
       const profile = await auth.api.friends.me();
-      if (finish && !finish.current()) return state.athleteTier;
-      if (!profile?.handle) { finish?.transfer(); await showHandlePlace(); }
-      else await checkRightsSetup(Boolean(finish), '', finish);
+      if (!profile?.handle) await showHandlePlace();
     }
   }
   return state.athleteTier;
@@ -4312,10 +4307,10 @@ function syncFriendsOverlays() {
 }
 
 // ---------------------------------------------------------------------------
-// Account setup: birthday → handle → rights, with birthday re-entry from Account settings.
+// Account setup: birthday → handle. Music rights apply only at Add Song.
 // ---------------------------------------------------------------------------
 
-const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, under13Notice: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
+const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, under13Notice: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false };
 
 function clearAccountDetails() {
   if (sms.open) closeSms();
@@ -4740,7 +4735,7 @@ async function editBirthday() {
   await showAgePlace();
 }
 async function cancelSetup() {
-  if (setup.ageSaving || setup.rightsSaving) return;
+  if (setup.ageSaving) return;
   const editing = setup.editing, guestNotice = setup.under13Notice;
   setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.confirming = false; setup.editing = false; setup.under13Notice = false;
   resetBirthdayDraft();
@@ -4751,44 +4746,29 @@ async function cancelSetup() {
   await applyAthlete(); kitHost?.close(); showRound5("home");
 }
 
-/** @param {boolean} [goHome] */
-async function checkRightsSetup(goHome = false, toast = '', finish = null) {
-  try {
-    const { body: music, status } = await readNow("/v1/music");
-    if (finish && !finish.current()) return;
-    if (status !== 200 || !music) throw new Error("Music account unavailable");
-    if (!auth.athlete) return;
-    finish?.transfer();
-    setup.rightsAcceptedAt = music.rightsAcceptedAt ?? null;
-    if (!setup.rightsAcceptedAt) {
-      setup.rightsChecked = false; setup.rightsError = "";
-      showRightsSetup(toast);
-    } else if (goHome) { setup.handleOpen = false; kitHost?.close(); showRound5("home"); }
-  } catch (error) {
-    if (finish) throw error;
-    say(`Could not check music rights. Please sign in again to retry (${message(error)}).`, 10000);
-  }
-}
-function showRightsSetup(toast = '') {
-  myMusic.close();
-  setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = true;
-  overlays?.reset();
-  showRound5("rights", { checked: setup.rightsChecked, saving: setup.rightsSaving, error: setup.rightsError, toast }, {
-    toggle: () => { if (setup.rightsSaving) return; setup.rightsChecked = !setup.rightsChecked; showRightsSetup(); },
-    save: () => { void saveRightsSetup(); }, cancel: () => { void cancelSetup(); },
+function showRightsSetup(athleteId) {
+  const view = { checked: false, saving: false, error: '' };
+  const current = () => vertical.route === 'rights' && auth.signedIn && auth.athlete?.athleteId === athleteId;
+  const paint = () => showRound5('rights', { ...view }, {
+    toggle() { if (current() && !view.saving) { view.checked = !view.checked; paint(); } },
+    back() { if (current() && !view.saving) { setup.rightsOpen = false; showRound5('create'); } },
+    async save() {
+      if (!current() || !view.checked || view.saving) return;
+      view.saving = true; view.error = ''; paint();
+      try {
+        const { body, status } = await auth.api.request('/v1/me/rights', { method: 'PUT', body: { accepted: true } });
+        if (!current()) return;
+        if (status !== 200 || !body?.rightsAcceptedAt) throw new Error('Missing saved confirmation');
+        setup.rightsOpen = false;
+        showRound5('create', { openUpload: true });
+      } catch (error) {
+        if (!current()) return;
+        view.saving = false; view.error = `Could not save. Please retry (${message(error)}).`; paint();
+      }
+    },
   });
-}
-async function saveRightsSetup() {
-  if (!setup.rightsChecked || setup.rightsSaving) return;
-  setup.rightsSaving = true; setup.rightsError = ""; showRightsSetup();
-  try {
-    const { body: result } = await auth.api.request("/v1/me/rights", { method: "PUT", body: { accepted: true } });
-    if (!result.rightsAcceptedAt) throw new Error("Missing saved confirmation");
-    setup.rightsAcceptedAt = result.rightsAcceptedAt;
-    // close() already restores Home; a concurrent second goTo can sink the new targets.
-    setup.rightsOpen = false; kitHost?.close(); overlays?.reset(); showRound5("home");
-  } catch (error) { setup.rightsError = `Could not save. Please retry (${message(error)}).`; }
-  finally { setup.rightsSaving = false; if (setup.rightsOpen) showRightsSetup(); }
+  setup.rightsOpen = true;
+  paint();
 }
 async function showAgePlace() {
   setup.ageOpen = true; setup.handleOpen = false; setup.rightsOpen = false;
@@ -4902,7 +4882,7 @@ async function showHandlePlace(birthday, editing) {
       const me = await auth.api.friends.update({ handle });
       if (!current()) return;
       if (editing) { setup.handleOpen = false; say(`You're ${me.handle}`); await showAccountPlace(); return; }
-      await checkRightsSetup(true, `You're ${me.handle}`);
+      setup.handleOpen = false; kitHost?.close(); showRound5('home'); say(`You're ${me.handle}`);
     } catch (error) {
       view.error = error?.status === 409 || error?.code === "handle_taken" ? "Handle taken. Try another."
         : /30 days/.test(error?.message ?? "") ? "You can change your username once every 30 days."

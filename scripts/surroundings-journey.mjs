@@ -3,7 +3,6 @@
 // Uses its cleared account, native input, waits, captures and ordinary workout.
 // Import is inert. No provisioning, credentials, forceTier, routing or state writes.
 import assert from 'node:assert/strict';
-import { menuToastMatches } from './round5-checkpoint-witness.mjs';
 
 const UTILITY = 'v2-utility-surroundings';
 export function surroundingsJourneyConfig(flag, { journeys, account, mode }) {
@@ -98,7 +97,7 @@ async function readCapturedAlpha() {
  */
 export function createSurroundingsJourney({ J, expected, target, select, selectXrEnd, until, route, capture, record, sameWorld }) {
   const { page, ev } = J;
-  let paid = false, arSession = null, arCalls = null, vrClear = null, vrSky = null;
+  let arSession = null, arCalls = null, vrClear = null, vrSky = null;
   const read = () => ev(readSurroundingsState);
   const wait = async (label, predicate) => assert(await until(page, predicate, null, 20000), label);
   const observe = async label => { const s = await read(); record({ label: `surroundings-${label}`, ...s }); return s; };
@@ -127,24 +126,10 @@ export function createSurroundingsJourney({ J, expected, target, select, selectX
   return {
     // Call at the existing workoutOnly Home checkpoint, AFTER server tier check.
     async home() {
-      const before = await observe('home-before'); paid = assertSurroundingsIdentity(before, expected);
+      const before = await observe('home-before'); assertSurroundingsIdentity(before, expected);
       vrClear = before.clearAlpha; vrSky = before.sky;
       assert(before.available && before.mode === 'vr' && before.active, 'supported native VR Home is the real starting point');
-      assert(before.utility && !before.utility.disabled && before.utility.locked === !paid, 'supported shared top-nav utility has actual entitlement lock');
-      if (!paid) {
-        assert(!before.toastMuted, 'top bar is available before selecting Surroundings');
-        await select(UTILITY);
-        assert(await until(page, menuToastMatches, 'Part of AeroBeat Premium', 2500), 'locked utility shows Premium in the header');
-        const locked = await observe('locked-toast');
-        assert.deepEqual(locked.calls, before.calls, 'guest/free activation must never request AR');
-        assert.equal(locked.ends, before.ends); assert.equal(locked.mode, 'vr');
-        await capture('surroundings-locked-toast');
-        assert(await until(page, menuToastMatches, null, 6500), 'top bar returns without dismissal');
-        const restored = await observe('locked-restored');
-        assert(restored.utility?.locked && !restored.utility.disabled && restored.active && restored.mode === 'vr');
-        assert.deepEqual(restored.calls, before.calls); assert.equal(restored.ends, before.ends);
-        return;
-      }
+      assert(before.utility && !before.utility.disabled && !before.utility.locked, 'supported Surroundings is available on every tier');
       await selectXrEnd(UTILITY);
       await wait('VR ends without an automatic AR request', () => !window.__integration.menu.xr.active && !window.__integration.menu.xr.starting);
       const flat = await observe('separate-flat-activation');
@@ -162,22 +147,19 @@ export function createSurroundingsJourney({ J, expected, target, select, selectX
       await select('back'); assert(await route('home'), 'native Back returns Home in AR');
     },
     // Call only at real checkpoints already driven by ordinary native input.
-    async playing() { if (paid) return ar('playing', 'gameplay'); },
+    async playing() { return ar('playing', 'gameplay'); },
     async paused() {
-      if (!paid) return;
       const s = await ar('paused', 'menu');
       assert.equal(s.route, 'paused'); assert.equal(s.nativeState, 'paused_manual');
       // No Pause utility activation: the public utility-only seam is missing.
     },
     async between() {
-      if (!paid) return;
       const s = await ar('between', 'menu');
       assert.equal(s.route, 'between'); assert.notEqual(s.nativeState, 'playing');
       // Observe genuine next-song transition only; never set route/clock/readiness.
     },
     // Call after ordinary Pause Exit -> Results -> Home, not from a fake route.
     async restoreVr() {
-      if (!paid) return;
       const before = await ar('home-return', 'menu'); assert.equal(before.route, 'home');
       await selectXrEnd(UTILITY);
       await wait('AR ends before fresh VR action', () => !window.__integration.menu.xr.active && !window.__integration.menu.xr.starting);
