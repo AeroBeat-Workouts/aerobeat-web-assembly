@@ -87,7 +87,7 @@ function fixture(t) {
   const playlist = { id: 'existing', name: 'Existing playlist', maps: [{ id: 'song', songName: 'Existing song' }] };
   const vertical = { route: 'preview', playlist, busy: false }, notes = [], starts = [];
   const modifiers = { speed: 1, locked: false };
-  const context = vm.createContext({ round5Host: host, menu, vertical,
+  const context = vm.createContext({ premiumTip: null, round5Host: host, menu, vertical,
     state: { mode: 'menu', athleteTier: 'admin', premium: { archive: [], forYou: [] }, inbox: null },
     calibrationUi: { complete: true, enteredInput: 'vr' },
     setSongAudioPreview() {}, clearPreviewPreparation() {}, background: { hurry() {} },

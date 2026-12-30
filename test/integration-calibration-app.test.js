@@ -63,7 +63,7 @@ function host(rows = new Map()) {
   const vertical = { route: 'setup', input: null }, menu = { xr: { active: false,
     async enter(mode) { calls.push(['enter', mode]); this.active = true; menu.app.xr.session = {}; },
     async end() { calls.push('xr-end'); this.active = false; } }, app: { xr: { session: null } }, context: { camera: {} }, rig: {}, async setPlace() {} };
-  const context = vm.createContext({ URLSearchParams, location: { search: '' }, pendingReview: false, pendingMusic: null, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
+  const context = vm.createContext({ premiumTip: null, URLSearchParams, location: { search: '' }, pendingReview: false, pendingMusic: null, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
     state: { mode: 'menu' }, starting: false, Date, JSON, Error, message: e => e.message,
     round5Host: { active: true, update() {} }, stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => 'flow',
     showRound5(route) { routes.push(route); vertical.route = route; }, say: text => notices.push(text),
