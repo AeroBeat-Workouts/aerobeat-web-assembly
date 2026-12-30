@@ -1,5 +1,9 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 1:12 PM ET — #2520 installed Latest Game (9n8ib)
+
+After a load stop, 81cf assigned a quiet window under the same limits. All eight installed Game journeys passed on a7b8c09fb / UI 91dbfc872 with the expected BZuWvMWo digest. Desktop and portrait each recovered to Guest Home after blocked camera, missing camera and tracking download failures. Direct Back → Webcam kept the reason. Emulated VR and AR rejections persisted through Retry and returned to setup on Back. No page errors. No physical headset or successful XR start claimed. Slot 1 released. Independent QA 985db85d-2e0a-49d8-82fe-264df8992dd2 verified running, then checked all eight traces and ten screenshots under ../BZuWvMWo/quiet/evidence for reason, controls, layout and reentry. No actionable mismatch.
+
 ### Dec 30, 1:01 PM ET — #2520 post-P3 staged check (9n8ib)
 
 Game a7b8c09fb / UI 91dbfc872 passed both missing-camera journeys on Chip. The pinned BZuWvMWo build kept “Camera unavailable” through Retry and direct Back → Webcam without expanding the chooser. Desktop and phone both reached Home on request four after the simulated device returned. No page errors. Checked both reopened screenshots and both traces under ../BZuWvMWo/evidence. Released slot 1 and sent the result to 81cf. Next: 4e22 verifies Latest after 81cf supplies the installed pin and slot.
