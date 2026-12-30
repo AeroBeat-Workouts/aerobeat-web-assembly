@@ -844,7 +844,8 @@ test('Playlist Complete staggers rows without repainting them; leaving stops the
       assert.deepEqual(rows.map(row => row.redraws), paints);
       f.tick(10000);
       assert.equal(fill.hidden, true, 'Fever award replaces the animated sweep');
-      assert.ok(f.draw('results-accuracy').painted.includes('92.6%'));
+      assert.equal(f.find('results-accuracy'), undefined, 'The ring centre shows only the letter');
+      assert.ok(f.draw('results-facts').painted.includes('92.6%'), 'Accuracy joins the playlist facts');
       assert.equal(f.find('results-song-3').baseFade, 1);
       assert.deepEqual(rows.map(row => row.redraws), paints);
       f.press('results-home'); assert.deepEqual(f.calls, [['home']]);

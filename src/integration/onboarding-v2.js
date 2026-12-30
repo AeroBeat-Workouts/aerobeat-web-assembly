@@ -67,7 +67,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
         year:{...choice(view.year==null?null:String(view.year),Array.from({length:101},(_,i)=>String(year-i)),year-view.year),decreaseTenDisabled:frozen,increaseTenDisabled:frozen},
         error:view.error||null,disabled:frozen,saveDisabled:busy()||Boolean(view.invalidDate),showBack:false};
     }
-    if(kind==='handle')return {name:view.draft??'',suffix:'',subtitle:'Pick a suggestion, or set your own',placeholder:'Enter a handle',typing:Boolean(view.typing),disabled:busy(),
+    if(kind==='handle')return {name:view.draft??'',suffix:'',subtitle:view.editing?'Pick a suggestion, or type a new one':'Pick a suggestion, or set your own',placeholder:'Enter a handle',typing:Boolean(view.typing),disabled:busy(),
       capabilities:{textEntry:true,keyboard:false,speech:false},status:null,
       suggestions:(view.names??[]).slice(0,3).map(name=>({id:name,label:name,disabled:busy()}))};
     return {...base,title:'Music rights',subtitle:'One last account step',statement:'I have the rights to upload the music I add',
@@ -167,7 +167,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     else if(route==='birthday'){
       if(view.confirming){button('age-change','Change',()=>invoke(actions.action,'edit'),enabled,'centre');button('age-yes',view.saving?'Saving…':'Yes',()=>invoke(actions.action,'confirm'),()=>!busy()&&!view.invalidDate);}
       else if(!view.editing)button('age-save',view.saving?'Saving…':'Confirm',()=>invoke(actions.action,'save'),()=>!busy()&&!view.invalidDate);
-    }else if(route==='handle')button('handle-confirm',view.saving?'Saving…':'Confirm',()=>{endEntry();if(view.typing)invoke(actions.change,view.draft,false);invoke(actions.save);},()=>enabled()&&Boolean(view.draft));
+    }else if(route==='handle')button('handle-confirm',view.saving?'Saving…':view.editing?'Save':'Confirm',()=>{endEntry();if(view.typing)invoke(actions.change,view.draft,false);invoke(actions.save);},()=>enabled()&&Boolean(view.draft));
     else if(route==='rights')button('rights-continue',view.saving?'Saving…':'Continue',()=>invoke(actions.save),()=>view.checked===true&&!busy());
     controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));
   }
