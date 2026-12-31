@@ -34,8 +34,8 @@ test("the knee strike editor's Ring lead sets the gap between the ring beat and 
   const { buildGameplaySceneModel, timestampToWorldZ, defaultRendererTuning } = await import("@aerobeat/web-renderer");
   const trails = { left: [{ x: 1, y: 2.8 }, { x: 1, y: .4 }], right: [{ x: 2, y: 2.8 }, { x: 2, y: .4 }] };
   const hand = (p) => ({ cuePosition: p, actualPosition: null, actualProgress: null });
-  for (const ringLeadMs of [1200, 2000, 3000]) {
-    const editor = { ...tuning, timing: { ...tuning.timing, Hard: { prepMs: ringLeadMs + 1600, ringLeadMs } } };
+  for (const slamMs of [200, 600]) for (const ringLeadMs of [1200, 2000, 3000]) {
+    const editor = { ...tuning, slamMs, timing: { ...tuning.timing, Hard: { prepMs: ringLeadMs + 1600, ringLeadMs } } };
     const p = kneePhasesFor(phases, "Hard", editor);
     assert.equal(p.contactMs - p.holdStartMs, ringLeadMs, "phases carry the editor's ring lead");
     const view = { cuePhase: "hold", sequencePhase: "wait", active: true, expectedProgress: 0, contactTimeMs: null, hands: { left: hand(trails.left[0]), right: hand(trails.right[0]) } };
@@ -48,5 +48,17 @@ test("the knee strike editor's Ring lead sets the gap between the ring beat and 
     assert.notEqual(ringZ, kneeZ, "ring beat and knee beat are not collapsed");
     assert.equal(ringZ, timestampToWorldZ(p.holdStartMs, appear)); assert.equal(kneeZ, timestampToWorldZ(p.contactMs, appear));
     assert.ok(Math.abs((ringZ - kneeZ) - ringLeadMs * defaultRendererTuning.worldUnitsPerMs) < 1e-9, "gap on the lane equals the editor's ring lead");
+    assert.equal(p.contactMs - p.descentStartMs, slamMs, "phases carry the editor's slam time");
+    // Guide dots: one line from each ring to the knee at every sampled moment (Derrick 6:33 PM ET Dec 31).
+    for (let now = appear; now < p.contactMs; now += Math.max(10, Math.round((p.contactMs - appear) / 30))) {
+      const parts = at(now), knee = parts.find((o) => o.assetId === "knee-strike/target-v1");
+      for (const side of ["left", "right"]) {
+        const ring = parts.find((o) => o.id.endsWith(`${side}-cue`)), dots = parts.find((o) => o.id.endsWith(`${side}-trail`)), [a, b] = dots.kneeTrailPoints;
+        for (const k of ["x", "y", "z"]) {
+          assert.ok(Math.abs(dots.position[k] + a[k] - ring.position[k]) < 1e-9, `first dot on the ring (${k}) at ${now}`);
+          assert.ok(Math.abs(dots.position[k] + b[k] - knee.position[k]) < 1e-9, `last dot on the knee (${k}) at ${now}`);
+        }
+      }
+    }
   }
 });
