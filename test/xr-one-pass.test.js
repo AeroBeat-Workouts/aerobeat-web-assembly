@@ -1,7 +1,7 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { installOnePassVr, onePassSource, readOnePassFlags } from '../src/menu/xr-one-pass.js';
+import { allowEyeInput, installOnePassVr, onePassSource, readOnePassFlags } from '../src/menu/xr-one-pass.js';
 
 test('one-pass source keeps extension lines first and redirects the per-eye names', () => {
   const src = '#version 300 es\n#extension GL_ANGLE_multi_draw : enable\n#define attribute in\nvoid main(){gl_Position=matrix_viewProjection*p;}';
@@ -39,4 +39,20 @@ test('the engine is untouched when switched off or unsupported, and restored on 
     delete globalThis.XRWebGLBinding;
     const none = engine(); installOnePassVr({ ...none, flags: { off: false, foveation: false } }); assert.equal(touched(none), false);
   } finally { if (had) globalThis.XRWebGLBinding = had; else delete globalThis.XRWebGLBinding; }
+});
+
+test('an input list that includes the eye built-in, as Quest Browser gives, does not fail the shader', () => {
+  // The engine's own check (PlayCanvas 2.21 webgl-shader.js finalize), with the program inputs Quest Browser reports.
+  const finalize = (/** @type {any} */ _device, /** @type {any} */ shader) => {
+    shader.attributes.clear();
+    [['aPosition', 0], ['gl_ViewID_OVR', -1]].forEach(([name, at]) => { if (shader.definition.attributes[name] === undefined) shader.failed = true; else shader.attributes.set(at, name); });
+    return true;
+  };
+  const make = () => ({ failed: false, attributes: new Map(), definition: { attributes: { aPosition: 'POSITION' } } });
+  const bare = make(); finalize(null, bare); assert.equal(bare.failed, true, 'the engine alone fails it');
+  const shader = make(); assert.equal(allowEyeInput({ finalize }).finalize(null, shader), true);
+  assert.equal(shader.failed, false);
+  assert.deepEqual([...shader.attributes], [[0, 'aPosition']]);
+  assert.deepEqual(shader.definition.attributes, { aPosition: 'POSITION' }, 'nothing is left for the engine to bind');
+  const wrong = make(); wrong.definition.attributes = {}; allowEyeInput({ finalize }).finalize(null, wrong); assert.equal(wrong.failed, true, 'a real missing input still fails');
 });
