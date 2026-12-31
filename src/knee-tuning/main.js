@@ -10,6 +10,7 @@ import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordi
 import { createAeroGameServiceGraph } from "../service-graph.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { tapGameplayCoordinator } from "../xr-capture.js";
+import { webcamFlowSaberGripSlide } from "../gameplay-equipment-records.js";
 import { chartPhases, createTuningSong, loadLoopAudio } from "./song.js";
 import { createSimulatedAthlete } from "./hands.js";
 import { parseKneeSettingsFile, pickJsonFile } from "./settings-file.js";
@@ -65,6 +66,8 @@ game.serviceGraphFactory = (/** @type {any} */ options) => {
   // Every setting change pauses and resumes the run: on this page the resume's 3-2-1 takes a few milliseconds, not three seconds,
   // so the music never sits frozen in a countdown while changes keep coming.
   const gameplay = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId: base.instanceId, countdownStepMs: 1,
+    // The same webcam Flow grip slide as the game's own graph: the saber anchor sits slid along the blade from the wrist.
+    flowSaberGripSlide: webcamFlowSaberGripSlide,
     ...(typeof options?.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) }));
   const graph = { ...base, gameplay };
   const athlete = createSimulatedAthlete({ mode: song.mode, auto: () => "perfect", nowMs: () => graph.audio.getClockSnapshot().positionSeconds * 1000,
