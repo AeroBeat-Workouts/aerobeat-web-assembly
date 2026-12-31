@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**December 31, 6:51 AM ET — private comparison in progress; no install (81cf).** For `cg4q6` #2551 both retained builds passed 6/6 HUD checks after restoring the missing frame probe and offline covers. Eight paired images differed by at most 0.132% of pixels above 8 grayscale levels. See `.review/cal28dm/op31proof/hud-cover.log`. Look, Preview, flat, Mixed and Library are running on Chip slot 2.
+
+Next per bb75: compare thrown gameplay frames on `ffqhu.1` #2633 with the same knee diagnostic on `3830f3651` and `f6494100a`. Retained Latest Game has no tuner entry. 5824 confirmed that the base tuner lacks the required controls. Await bb75’s choice of diagnostic control and approval for f979 to repeat the temporary local library copy. A substitute cannot establish Latest behavior. Then give 4e22 one guarded hosted retry without seeking: Mouse return passed, but load stopped the run before Guard and second calibration were verified. Keep the tuner installed.
+
+Run the offline rehearsal and paired unit tests separately from other browser runs. The first base-only attempt showed two Ghost Notes failures, exhausted the heap in `integration-next-song.test.js`, then stopped at load 4.53. Split that file equally on both builds. No regression verdict yet. Send pictures and results to 9d8e. Wait for bb75 before 5ba9 uses Quest 2.
+
 **December 31, 6:39 AM ET — standalone glove installed; hosted interaction pending (81cf).** The saved QA manifest matched all 309 files immediately before upload. Only the module, import worker and HTML changed. The served copies matched byte for byte. All 355 Latest Game files matched the retained manifest and origin inventory before and after. See `.review/webcam27/glove31-proof/install31.log`. 4a82 received both notices. 4e22 has the hosted `kndq2` check.
 
 **6:36 AM ET — install scope.** bb75 replaced the initial Game approval with one standalone update at `/review/glove-tuning/` only. 4a82 notified. Leave Latest Game and UI untouched. Check all 355 Game files before and after. Recheck the 309 staged glove files immediately before upload against the Intel QA copy (`.review/webcam27/glove31-proof/qa.sha`, SHA256 `c4667ece168754e3e928d19f991c6cdfa84d45bdeab34a3508cc9f0fea2bea7f`). Roll back the tuner alone on failure. Hand off hosted checks to 4e22.
