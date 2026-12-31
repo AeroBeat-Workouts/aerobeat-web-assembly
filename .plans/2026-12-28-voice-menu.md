@@ -8,7 +8,11 @@ QA confirmed disjoint speakers and finite export weights. Centered accuracy was 
 
 ### Round two — Dec 31 Spark C trial in progress
 
-Backend3 handed off Spark C from 10:30 AM to 1:00 PM ET after uploads and repairs paused. At 10:32 AM ET the assigned host had 115 GiB available and no GPU compute jobs. The isolated PyTorch 2.9.1 cu130 environment detected CUDA. Next: check samples, generate the full corpus, train and measure streaming performance. Limit work to one GPU job on cores 4–9 at nice 19 and 60 GiB combined. Stop within five minutes if requested. Stop compute by 12:39 PM ET, remove scratch and confirm at least 109 GiB available before returning C to Backend3.
+Backend3 handed off Spark C from 10:30 AM to 1:00 PM ET after uploads and repairs paused. At 10:32 AM ET the assigned host had 115 GiB available and no GPU compute jobs. The isolated PyTorch 2.9.1 cu130 environment detected CUDA. All 4,800 files passed input checks. Training started at 11:43 AM ET. Next: measure streaming performance, verify the private export and return C. Limit work to one GPU job on cores 4–9 at nice 19 and 60 GiB combined. Stop within five minutes if requested. Stop compute by 12:39 PM ET, remove scratch and confirm at least 109 GiB available before returning C to Backend3.
+
+#### Dec 31 input verification
+
+Exactly six of 600 isolated training wakes failed. Sohee had a long internal pause and Uncle_Fu had a loud vocalization before the wake. The replacements each sounded like one clean “Hey Aero”. Verified the files against the listened copies before replacing only those six training clips. Seeds: Ryan 005/050/059 = 310015/310150/310177, Vivian 037 = 311011, Sohee 041 = 312823, Uncle_Fu 030 = 313690. The unchanged loader accepted all 3,000 training rows (3,969.37 seconds of full audio). Validation and test remained untouched: 900 files each, 1,146.13 and 864.93 seconds respectively. All files decoded and the manifest matched the planned split.
 
 #### Dec 31 training input diagnosis
 
