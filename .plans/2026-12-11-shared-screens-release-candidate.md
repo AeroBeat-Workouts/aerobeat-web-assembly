@@ -1,8 +1,8 @@
 # Latest shared-screen release candidate
 
-**December 30, 11:14 PM ET — Daily handoff (81cf).** 4e22 may use Chip slot 2 for the private `t0zke` headed tab return, Mouse turns and silent Webcam checks only if released by 11:24 PM ET. Otherwise run first after 4a82 explicitly confirms Daily-done. From 11:25 PM ET until that note, no headed runs, installs, live writes or #2505 work. Slot 1 belongs to Daily.
+**December 30, 11:25 PM ET — wait for two notices (81cf).** First 4a82 must confirm Daily-done. Then bb75 must forward “Chip restart done” after the R7.26 DSH restart. No Chip work, #2505 claim or staging until both arrive. During Daily, no headed runs, installs or live writes. Slot 1 belongs to Daily. 4e22 reported the private `t0zke` #2636 headed run on `DcaUsCJu` exited 0 and slot 2 was free at 11:19 PM ET. This was not an installed check.
 
-After clearance claim `swa1a` for #2505, then check the glove tuner and knee candidates separately against their supplied pins. Finish deferred headed checks before staging. Use internal disk only. Each install needs its own bb75 GO and immediate staged checksum recheck. Coordinate the lower-priority #2506 input as below. UI `mhy7` is open as #587. Board batch 2 is Assembly `599314d21`, not the later #2148 update.
+After both notices claim `swa1a` for #2505, then check the standalone glove tuner and knee candidates separately against their supplied pins. Use internal disk only. Each install needs its own bb75 GO and immediate staged checksum recheck. Coordinate the lower-priority #2506 input as below. UI `mhy7` is open as #587. Board batch 2 is Assembly `599314d21`, not the later #2148 update.
 
 **December 30, 10:47 PM ET — mp25v #2505 remains open (81cf).** Both original inputs are indexed on Spark A, not in Spark C’s catalog-zips. f979 checked the October 16 verified index and matching file sizes only. Backend3 checked the live catalog. No archive was opened, transferred or rehashed. The earlier 559/559 focused result is not a full-suite pass.
 
