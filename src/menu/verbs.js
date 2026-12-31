@@ -24,7 +24,8 @@
 //      drawing (or spinning) wrist that stays still for WRIST_REST_MS ends its stroke (or grab) and
 //      must leave before using it again.
 //   4. Off during gameplay: the runtime pauses verbs while the menu is hidden (setHidden(true)),
-//      exactly as popping already was; strokes and grabs in progress end.
+//      exactly as popping already was, or while the host's song is playing in a visible menu
+//      (createMenu verbsPaused); strokes and grabs in progress end.
 //   5. Reduced motion does not change verbs; themes shorten their own effects (ctx.reduced).
 // This module only does geometry and state. runtime.js turns mouse, touch, webcam wrists and VR
 // rays into pointer samples ({x, y, o, d, onTarget, inBand}) and calls it.
