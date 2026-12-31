@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 31, 8:03 AM ET — do not install #2551 `d0629a333`.** 9d8e saw a blank blue one-pass view on Quest 2. The simulated comparison did not exercise that path. 5ba9 confirmed run41 stopped after five of eight parts and released the headset and slot 1 at 8:02 AM ET. The clean process exit is not a pass. Preserve `aerobeat-66iaw/kit/out/op1` on Chip. No retry. 9d8e owns the fix and will return to bb75 before another build.
+
+`me91c` #2644 is closed and listed as standalone maintenance on Assembly main `b798e8763`. Slot 2 went to 5824 for one hosted knee check. Next for 81cf: run `swa1a` #1661 `0fa3094c2` on Chip after that check. Latest failed before the wrong-audio check because archive metadata was missing. Then verify the retained #2506 input for #2505. No new installation.
+
 **December 31, 7:53 AM ET — standalone knee tuner installed (81cf).** bb75’s conditional approval was satisfied by 5824’s fresh independent review of `3830f3651` → `ec73425d2`: GO WITH FOLLOW-UPS. Daily notified before and after. [Knee tuner](https://www.aerobeat-workouts.com/review/knee-tuning/knee-tuning.html) now serves `BUcdx5_r`. All 309 files rechecked before install and matched afterward. Public HTML, JS and both workers matched. Latest Game’s 355 files and origin inventory remained unchanged. Evidence and rollback: `.review/cal28dm/knee31-proof/`. No further installation authorized.
 
 Independent screenshot review confirmed capture and release but flagged short curved-looking guides, overlap at impact and timing uncertainty. `tqhsv` tracks the look questions. Shot a was early; labels sampled after capture cannot prove exact frame alignment. Zero advance errors does not measure dropped frames. 5824 owns hosted verification; physical webcam, haptic feel and Quest performance remain unverified. Next: #1661 and #2506 after the Quest window.
