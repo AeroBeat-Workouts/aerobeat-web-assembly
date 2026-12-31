@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 30, 9:48 PM ET — #2625 staged QA passed; no install.** Both reports in `evidence/2ggmz-r2/qa2625-{flat,vr}.json` match the revised pair. Flat webcam and emulated Quest 2 each passed 11/11 with no page errors. a707 used synthetic API and silent fixtures to verify both pickers, Hard and Expert playback and Boxing wording. Slot 2 released at 9:43 PM ET to 4e22. Await independent review, #1731 release and separate install GO.
+
+**HOLD hzk5z — no website action.** At 9:47 PM ET bb75 clarified that the earlier retirement answer covered two public addresses but not explicitly the website copy. Wait for Derrick’s answer via bb75 before any action, and still wait for both #2625 and Daily-done. This overrides the earlier authorization interpretation below.
+
 **December 30, 9:40 PM ET — #2625 (2ggmz) revised build ready for QA. No install.** 81cf built Game `f6494100a` and UI `fa5e2a09f` on Chip internal disk with the slot 2 lock. Supplier and preview tests passed 27/27. Both Chip and Pico verified 355/355 files (169,319,018 bytes). Evidence: Pico `.review/cal28dm/diff2625r2-stage.log` and `diff2625r2/staged.sha` (SHA256 `73fa89ba5dab2e776aae61e31cc2bd1b7be23142bbe8de4ae1cfac59ea51ce09`). Slot released. Do not rebuild.
 
 - Next: a707 checks the revised package in flat and emulated VR including Boxing. On explicit release, 4e22 has one 135-second Guest run for #1731 (52l8q) on installed #569, same slot, no build. Finish by 11:15 PM ET or defer through Daily. Review results before any install. The separate GO, notification, checksum and cutoff rules below still apply.
