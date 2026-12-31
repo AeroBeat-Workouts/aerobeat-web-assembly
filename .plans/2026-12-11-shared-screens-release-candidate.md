@@ -1,6 +1,12 @@
 # Latest shared-screen release candidate
 
-**December 31, 6:03 AM ET — glove QA slot assigned; knee QA next (81cf).** 4a82 reported Daily 20/20 on `f6494100a` / `fa5e2a09f` at 5:36 AM ET. bb75 confirmed the R7.26 restart and cleared the queue.
+**December 31, 6:36 AM ET — standalone glove install pending (81cf).** bb75 replaced the initial Game approval with one standalone update at `/review/glove-tuning/` only. 4a82 notified. Leave Latest Game and UI untouched. Check all 355 Game files before and after. Recheck the 309 staged glove files immediately before upload against the Intel QA copy (`.review/webcam27/glove31-proof/qa.sha`, SHA256 `c4667ece168754e3e928d19f991c6cdfa84d45bdeab34a3508cc9f0fea2bea7f`). Roll back the tuner alone on failure. Hand off hosted checks to 4e22.
+
+- `t0zke` #2636 / `q2bu6` #2635: `142b8d7e3` / `CLu1vedw` passed private recovery in Mouse and Webcam using real hidden tabs, Resume and seek. See `.review/webcam27/native31-data/result.log`. 4e22’s fresh review cleared with follow-ups. Hosted entry still `CLj7KNH7` before install.
+- `ffqhu.1` #2633 stays with 5824. Intel verified 309 files and visible Webcam and emulated VR play, but all seven ring captures were at zero and Webcam logged a wrist-anchor error. No strike acceptance. See `.review/cal28dm/ffqhu31.yYqpRl/out-intel`. Removed the temporary offline library copy.
+- `cg4q6` #2551: deployed metadata and source base matched. The single private Chip internal build `cg4one31` produced `integration-Bkd35kWa.js`, 355 verified files and 30/30 focused checks. Next compare full unit results and matched pictures before the Quest run below. No install.
+
+**Earlier queue, 6:03 AM ET.** 4a82 reported Daily 20/20 on `f6494100a` / `fa5e2a09f` at 5:36 AM ET. bb75 confirmed the R7.26 restart and cleared the queue.
 
 1. `cg4q6` #2551 run40 finished at 5:57 AM ET. 9d8e reported error 0x502 before drawing in the current session, absent in one-pass. Slot 1 and Quest 2 released; 12,130,968 KiB free on `/tmp`. This was a diagnostic, not gameplay acceptance.
 2. Claimed `swa1a` #1661 for `mp25v` #2505 and pushed the assignment to Dolt. Coordinate lower-priority #2506 as below.
