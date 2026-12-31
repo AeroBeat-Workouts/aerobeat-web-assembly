@@ -1,5 +1,7 @@
 # Keep Webcam Flow playing with the saber grip slide
 
+**Current decision, 7:35 AM ET:** bb75 accepted the 25-frame comparison for Latest and cancelled the extra browser run. No further start. Both source suites passed (13/13). Await 81cf’s staged knee ring run on ec73425d2 and review the evidence before closure. No installed Latest claim.
+
 P1 aerobeat-web-assembly-me91c. Owner: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Approved by bb75. Check default Song on Latest f6494100a, isolate the failure, preserve both equipment placement and hit rules, then verify the affected staged build through 81cf. No direct installation.
 
 ## Diagnosis — Dec 31, 7:32 AM ET
