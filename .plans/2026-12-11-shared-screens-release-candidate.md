@@ -1,5 +1,13 @@
 # Latest shared-screen release candidate
 
+**December 31, 6:24 PM ET — 18d installed; signed-out check underway.** Latest Game `c7a483d44` / UI `e657c75` serves `integration-L6-8L_ua.js`. a707 is checking installed Guest on flat and IWER. Rollback is `52814d32b` / `fa5e2a0`.
+
+- Fresh independent reviewer inspected `evidence/5adly-staged-r2/`: GO on all 10 provider checks, including immersive ↺ and phone first tap explanation then second tap editor. The earlier phone timeout was a setup tap targeting error. **Correction:** the staged playback runs (36/36) used offline synthetic Pro, not Guest. This applies to earlier qa1661 staging too. bb75 accepts that route; only installed tests with signed-out identity count as Guest.
+- Daily notified. Both 355-file checks passed before install, including one immediately before publishing. Staged and installed files matched afterward. All seven served checks passed. Assembly menu-integration advanced first, then UI main after publication. Pause cleared. Demo unchanged. Evidence: `.review/cal28dm/swap31r2/deploy.log`.
+- 18e `ffqhu.1` (#2633): review page only, not Latest. 5824 reports one guarded run on `513ca4428` / `c3d8cce`, seven captures, 885 frames without advance errors, fresh GO with follow-ups `u8pam`. Verify all 309 files before publishing the knee tuner only.
+- 18f Review navigation: remove Equipment Swap and Portrait camera links, plus provider choices once installed acceptance passes. Preserve hosted files, Latest UI, webcam size and both tuners. Verify the served index outside Daily.
+- 18g `7jafd`: 4e22 prepared `d68366107` on the new base. Confirm pins and units, build on internal disk, check all 355 files, staged flat/IWER and silent synthetic Pro Webcam Boxing, then fresh review before conditional Game install. Defer after 10:45 PM ET until after Daily.
+
 **December 31, 6:09 PM ET — 18d, only #2664 (`5adly`) is queued for Latest Game.** Privacy `52814d32b` / `fa5e2a0` remains installed. a707 is checking the corrected build. 81cfd owns verification and installation. No ref has moved for this change.
 
 - `swap31r2`: Assembly `c7a483d44` now pins UI `e657c75` in the release fingerprint and supplier test. Chip internal build passed 29/29 and produced 355 files. Resolved Preview blob `5c72767` and the new tip in `integration-L6-8L_ua.js` confirm the correction reached the bundle. Manifest `c79035b1dc03e4da3e341b7fbf04b8a4e5291a92ac8e610a6f43c796f8486cb8`. Never install r1.
