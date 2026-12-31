@@ -116,16 +116,46 @@ test("bundle -> decoded AEROPKG1 retains the calibrated times and valid hashes",
   assert.equal(metadata.packageHash, exported.packageHash);
 });
 
-test("audio that is not the original song.egg is refused", async () => {
-  await assert.rejects(buildResearchPackages(bundle, { acquireBeatSaverAudio: async () => fakeOgg(), importPackages: null }), /does not match/u);
+/** Stub only archive transport and parsing. Keep the real audio hash and package checks.
+ * @param {Uint8Array} audio @param {string[]} asked */
+function offlineResearch(audio, asked) {
+  const archive = new TextEncoder().encode("local research archive fixture");
+  const fixture = structuredClone(bundle);
+  const source = fixture.audioManifest.source;
+  source.archiveSha256 = sha256(archive);
+  const sourceVendor = /** @type {any} */ ({
+    transport: { getBytes: async (/** @type {URL} */ url) => {
+      assert.equal(url.href, timing.audioManifest.source.sourceDownloadUrl);
+      return archive;
+    } },
+    importLocalArchive: async (/** @type {Uint8Array} */ bytes) => {
+      assert.deepEqual(bytes, archive);
+      return { sourceHash: source.sourceVersionHash, source: {
+        manifest: { audioPath: "song.egg" },
+        readEntry(/** @type {string} */ entry) { asked.push(`${source.mapId}/${entry}`); return audio; }
+      } };
+    }
+  });
+  return { fixture, sourceVendor };
+}
+
+test("audio that is not the original song.egg is refused", async t => {
+  t.mock.method(globalThis, "fetch", async () => assert.fail("unexpected network request"));
+  /** @type {string[]} */
+  const asked = [];
+  const { fixture, sourceVendor } = offlineResearch(fakeOgg(), asked);
+  await assert.rejects(buildResearchPackages(fixture, { sourceVendor, importPackages: null }), /BeatSaver source audio SHA256 mismatch/u);
+  assert.deepEqual(asked, ["32ca9/song.egg"]);
 });
 
-test("the original song.egg rebuilds the package", { skip: !existsSync(localSong) && "no local research copy of song.egg" }, async () => {
+test("the original song.egg rebuilds the package", { skip: !existsSync(localSong) && "no local research copy of song.egg" }, async t => {
+  t.mock.method(globalThis, "fetch", async () => assert.fail("unexpected network request"));
   /** @type {string[]} */
   const asked = [];
   const originalAudio = new Uint8Array(readFileSync(localSong));
-  const built = await buildResearchPackages(bundle, {
-    acquireBeatSaverAudio: async (mapId, entry) => { asked.push(`${mapId}/${entry}`); return originalAudio; },
+  const { fixture, sourceVendor } = offlineResearch(originalAudio, asked);
+  const built = await buildResearchPackages(fixture, {
+    sourceVendor,
     importPackages: null,
     decode: async () => { throw new Error("unedited original audio must not be decoded"); },
     encodeVorbis: async () => { throw new Error("unedited original audio must not be re-encoded"); }
