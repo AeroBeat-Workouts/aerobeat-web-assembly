@@ -138,13 +138,16 @@ const panelShown = (on) => { panelHidden = !on; for (const it of parts) if (it.t
  * Resolves true once measured; false when the athlete leaves it (Back, or another input). */
 async function calibrate(/** @type {"xr"|"webcam"} */ kind, /** @type {number} */ gen) {
   say(kind === "xr" ? "Calibrate: T-pose and hold the grips on each controller." : "Webcam setup: hold a T-pose to calibrate.");
-  let back = false, retry = false;
-  ceremony.show(kind, { back: () => { back = true; }, retry: () => { retry = true; } }); panelShown(false);
+  let back = false, retry = false, requested = false;
+  const actions = { back: () => { back = true; }, retry: () => { retry = true; } };
+  ceremony.show(kind, actions); panelShown(false);
   try {
     for (;;) {
       if (gen !== inputGen || back) return false;
-      if (retry) { retry = false; ceremony.show(kind, { back: () => { back = true; }, retry: () => { retry = true; } }); }
-      if (!game.bodyCalibration?.running && !(game.getBodyCalibrationSnapshot().status === "measured")) {
+      if (retry) { retry = false; requested = false; ceremony.show(kind, actions); }
+      // Always measure afresh: an earlier VR or Webcam measurement stays in the game after it stops.
+      if (!requested || (!game.bodyCalibration?.running && game.getBodyCalibrationSnapshot().status !== "measured")) {
+        requested = true;
         try {
           if (kind === "webcam") game.setWebcamCalibrationCaptureEnabled(true);
           await game.requestBodyCalibration({ source: kind, host: host() });
@@ -157,7 +160,7 @@ async function calibrate(/** @type {"xr"|"webcam"} */ kind, /** @type {number} *
         await sleep(100); continue;
       }
       const snapshot = game.getBodyCalibrationSnapshot();
-      if (snapshot.status === "measured" && snapshot.measuredProfile) break;
+      if (snapshot.source === kind && snapshot.status === "measured" && snapshot.measuredProfile) break;
       await sleep(100);
     }
     // Let "Calibration complete." show for a moment, as the menu's setup does.
@@ -387,7 +390,7 @@ function build() {
   /** @param {string} name @param {number} x @param {number} y @param {number} w @param {number} h @param {(g:CanvasRenderingContext2D,w:number,h:number,it:any)=>void} draw @param {((it:any)=>void)} [onSelect] */
   const add = (name, x, y, w, h, draw, onSelect) => {
     const it = kit.add({ kind: "plate", noMat: true, panel: false, overlay: true, name, depth, order: onSelect ? 902 : 901, x: cx + (x + w / 2) * f, y: cy + (y + h / 2) * f, w, h, draw, onSelect });
-    it.layoutScale = f; it.root?.tags?.add("ray-overlay"); parts.push(it); return it;
+    it.layoutScale = f; it.root?.tags?.add("ray-overlay"); if (panelHidden && it.target) it.target.disabled = true; parts.push(it); return it;
   };
   const centred = (/** @type {CanvasRenderingContext2D} */ c, /** @type {string} */ s, /** @type {number} */ w, /** @type {number} */ h, color = palette.text) => fitText(c, s, w / 2, h / 2 + m.BODY * .36, { size: m.BODY, align: "center", max: w - 16, color });
   const bg = kit.add({ kind: "plate", noMat: true, panel: false, overlay: true, name: "knee-panel", depth, order: 900, x: cx, y: cy, w: W, h: H, draw: (/** @type {CanvasRenderingContext2D} */ c, /** @type {number} */ w, /** @type {number} */ h) => fillPanel(c, w, h, 24) });
