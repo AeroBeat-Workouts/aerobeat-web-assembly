@@ -43,7 +43,7 @@ import { renderSettingsAchievementsV2 } from '../src/integration/settings-achiev
 import { readSettingsAchievements } from '../src/integration/settings-achievements-read.js';
 import { renderDestinationV2, renderSettingsFriendsV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
-import { previewScreenModel, songChartChoice } from '../src/integration/preview-screen-model.js';
+import { previewScreenModel, songChartChoice, playlistBeatsaverLevels } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
 import { createSongAudioPreview, resolveSongAudioPreview, songAudioPreviewAvailable } from '../src/integration/song-audio-preview.js';
 import { serverFinalFixture } from './server-final-fixture.js';
@@ -273,7 +273,15 @@ test('plj99: a BeatSaver choice carried to a playlist without it reads AeroBeat 
   // d1bk7: the host refuses a playlist BeatSaver level no song stores.
   actions.previewActions.setChoice(5, 'beatsaver');
   assert.equal(c.vertical.difficulty, 4);
+  // d1bk7: skipping the only Expert song removes the level, and the host refuses it.
+  const mixed = { id: 'm', source: 'beatsaver', maps: [song('m1', [4]), song('m2', [3])] };
+  c.probe.selectPlaylist(mixed);
+  actions.previewActions.setSongSkipped('m1', true);
+  actions.previewActions.setChoice(3, 'aerobeat');
+  actions.previewActions.setChoice(4, 'beatsaver');
+  assert.equal(c.vertical.charts, 'aerobeat');
   c.probe.selectPlaylist(withExpert);
+  actions.previewActions.setChoice(4, 'beatsaver');
   ({ settings, playlist } = c.primaryView().model);
   assert.equal(settings.charts, 'beatsaver');
   assert.equal(playlist.songs[0].source.kind, 'beatsaver');
@@ -411,7 +419,7 @@ function fixture({storage, search = ''} = {}) {
     renderAudioV2, renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
-    previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingReview: false, pendingMusic: null, previewShareActions: () => ({}),
+    previewScreenModel, playlistBeatsaverLevels, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingReview: false, pendingMusic: null, previewShareActions: () => ({}),
     // Host intent/lifetime spies only; actual shared gameplay parts are covered in integration-gameplay-v2.test.js.
     renderPlayingV2: gameplayIntentSpy('playing-v2'),
     renderPausedV2: gameplayIntentSpy('paused-v2'),

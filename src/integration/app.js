@@ -88,7 +88,7 @@ import { renderSettingsAchievementsV2 } from "./settings-achievements-v2.js";
 import { readSettingsAchievements } from "./settings-achievements-read.js";
 import { renderSettingsMultiplayerV2 } from "./settings-multiplayer-v2.js";
 import { buildIdentityText } from "./build-identity.js";
-import { previewScreenModel, songAudioPreviewState, songChartChoice } from "./preview-screen-model.js";
+import { previewScreenModel, songAudioPreviewState, songChartChoice, playlistBeatsaverLevels } from "./preview-screen-model.js";
 import { startingSongScoreFactor } from './hosted-song-score.js';
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
@@ -2949,7 +2949,7 @@ function showRound5(route, supplied = null, actions = null) {
         if (charts === 'aerobeat') return ['auto', 1, 2, 3, 4, 5].includes(difficulty);
         if (charts !== 'beatsaver' || ![2, 3, 4, 5].includes(difficulty)) return false;
         // d1bk7: a playlist BeatSaver level needs a song that stores it, as the picker shows.
-        if (!settings) return primaryView().model.settings.beatsaverDifficulties.includes(difficulty);
+        if (!settings) return playlistBeatsaverLevels(vertical.previewOrder ?? playlist.maps, vertical.songEdits).includes(difficulty);
         const axes = previewChoices();
         return axes.mode === 'flow' && axes.lane === 'off' && !axes.knees &&
           settings.beatsaverDifficulties?.includes(difficulty);
