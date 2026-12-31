@@ -1,5 +1,10 @@
 # Latest shared-screen release candidate
 
+**December 31, 5:29 PM ET — 18b, Privacy #2667 (`jmwu6`) installed on Latest Game.** `52814d32b` is current. Await a707 installed Guest results; roll back to `82adf933a` on failure. Hold the final #1731 slot until Guest passes and slot 2 is released.
+
+- Staged `evidence/jmwu6-r2/`: Guest 36/36 and synthetic adult Privacy 10/10 across flat and emulated VR. The staged reports identify the retained folder and exact source/UI revisions, not the served script hash. Independent foreground QA and 81cfd inspected both Privacy screenshots. The new disclosure fits, toggle on, old text absent, one read and no writes per run. Fresh review GO; no physical headset or real account claim.
+- Daily notified. All 355 checksums passed on transfer, at preflight, immediately before installation, and on both installed and staged copies afterward. Seven served checks passed. Pause cleared; both conditional approvals used. See `.review/cal28dm/jmwu631r2/{verified.log,final-preflight.log,deploy.log,edge.log}`.
+
 **December 31, 5:16 PM ET — 18b, Privacy rebased and built, not installed.** Latest Game `82adf933a` passed the installed Guest checks at 5:14 PM ET (36/36, flat and emulated VR, `evidence/82adf-installed/`). 9d8e verified 19/19 served files, not all fonts or images. Keep this package for rollback.
 
 - `jmwu6`: `52814d32b` directly follows `82adf933a`. Only the adult leaderboard explanation and README changed. Chip internal disk build `jmwu631r2` passed 4/4 score tests, 28/28 supplier and preview checks and 355/355 file checks. See `.review/cal28dm/jmwu631r2.log`. Manifest SHA-256 `ef1b93871d053344453779eb9905c81fb96aabdcc5d19d527ab94597dff75965`; entry `BvIAwMLJ` SHA-256 `2baf519b5df9fceb567c9a70e19786f568fe1ab47513372eee5940e84c65609b`.
