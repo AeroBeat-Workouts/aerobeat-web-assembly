@@ -1,12 +1,34 @@
 # Glove rotation: return to play after calibration
 
-P1 aerobeat-web-assembly-t0zke, discovered from ffqhu. Owner: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Dec 30, 10:06 PM ET. Diagnosis in progress, no glove failure confirmed. Existing tracker keys tuner-webcam and tuner-mouse remain historical, not new results.
+P1 aerobeat-web-assembly-t0zke, discovered from ffqhu. Owner: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Dec 30, 10:06 PM ET. Confirmed playback pause hides the transport. Tab trigger not yet verified. Existing tracker keys tuner-webcam and tuner-mouse remain historical, not new results.
 
 **Next check:** Compare the knee reproduction with the hosted glove page. Coordinator confirmed standalone Mouse and Webcam only. VR/AR is an unapproved decision follow-up (2ddq9). Baseline: the Dec 29 hosted CLj7KNH7 baseline (fix/ii7yr-tuner at 6841ee17f) exposes Mouse and Webcam only. Game 3e6925d8d has knee-tuning but no glove-tuning entry. Do not add XR buttons without an explicit scope decision. Knee Lead owns knee and shared runtime fixes first. Glove Lead owns glove-specific tests and changes only. During Daily, offline and code work only.
 
 1. Reproduce using the assigned browser window, silent fixture and genuine camera setup. Check framing without a T-pose, measured pose, cancel and camera refusal. Record what is visible and whether play and controls return. No external song access.
 2. Compare with knee findings. Apply only a demonstrated glove-specific correction after the knee handoff. Protect Mouse, static note, rotation and seek. Run targeted tests and the actual built page.
 3. Capture visible calibration and advancing playfield, request fresh review, then use the approved publisher and verify the hosted page. Document outcomes here and in the Bead. No direct publication.
+
+## Confirmed expansion, Dec 30 at 10:21 PM ET
+
+Derrick reports that leaving the page and returning hides the timeline and options until refresh. Test this separately from calibration. Verify a genuine visibility change, then use playback and seek after returning. Keep the knee owner's shared runtime boundary.
+
+4. Add Idle and actual guard targets. Outside a guard note's approach and hit window, return to Idle or move directly to the next punch. Keep static isolation useful. Check the actual chart and both hands.
+5. Replace simple rotation interpolation with constrained turns. Derive the cuff axis from the rendered gloves. Check each pose and every blended frame against a list: opening never faces the note or sky. Reject unsafe settings and paths. Test all 20 ordered pairs across Idle, Guard, Straight, Hook and Uppercut on both hands, including interruption during a turn.
+6. Add From/To preview and pair adjustment to the existing tuner. Document saving and loading. Wait for the Coordinator's updated hook and Idle signal before taking the newest export read-only from Glitch and applying defaults. Verify the real page and get fresh review before publisher handoff.
+
+Guard chart coder e8c9af0a-ce25-48e2-956a-19a20f9530ee verified running for q2bu6: add playable guards and focused chart tests only. Parent integrates.
+
+## Diagnosis, 10:23 PM ET
+
+Problem: a paused tuner must keep a way back to play.
+Observed symptom: on hosted CLj7KNH7 with silent fixture, click Mouse field, choose Webcam, keep the synthetic T-pose. Calibration measured, play reached 1.109 seconds, then paused_manual at 2.005 seconds. Status still said Playing with your webcam. Timeline and bottom controls disappeared, while the settings panel remained.
+Root cause: startFlat resumes only on entry. Each menu update then hides transport unless state is playing. A later pause therefore hides the controls even though hostedFlat remains true. This was not stalled setup or a destroyed panel (54 parts).
+Evidence: private glove30-repro.log and glove30-repro/later.png. No worker changes. The pause preceded the tab attempt.
+Failed approaches: headless bringToFront left the page visible and focused. No product fix tried.
+Corrective action: retain transport in hosted pause, give the athlete an explicit resume action and accurate status; do not automatically override intentional pauses.
+Verification test: distinguish held-pose pause from actual background pause with a headed tab switch and pause reason. Lower arms, resume, seek, check Mouse and static note.
+Related files/components: src/glove-tuning/main.js (startFlat and updateTransport), transport.js.
+Remaining uncertainty: pause trigger likely held pose, not proven. True tab return and camera refusal remain untested.
 
 ## Initial trace
 
