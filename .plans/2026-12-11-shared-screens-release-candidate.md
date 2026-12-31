@@ -1,5 +1,32 @@
 # Latest shared-screen release candidate
 
+**December 30, 9:01 PM ET — #2594 hqf5c remains open.** No product change. Hold #2594 per bb75 until Derrick answers about song state and a logged test. If agreed, coordinate two short runs with 5ba9 outside the Daily: Derrick presses physical Meta, then Resume in one run and Quit in the other. Continue independent kit and ticket reconciliation. No install GO.
+
+**Exact observed failure / expected behavior.** Derrick: “Press 'Resume' or 'Quit', neither functions.” Resume should return to the same immersive session. Quit should end it and allow fresh entry. The browser owns both controls.
+
+**Minimal reproduction.** Enter Latest Game VR or AR, press Meta, then open Review in a second tab while the original session is still live. Try one browser action per run. The Quest 2 Guest VR Home run at 8:54–8:55 PM ET did not meet that condition: simulated HOME was followed by `xr end` before Review opened. Home returned to flat view. No intervening visibility change, blur or page error was logged. Both tabs reported visible and focused. No prompt or press. See `/media/derrick/gambit-sdxc/aerobeat-kft3r/notes/hqf5c/quest/20261230-2054-repro/r1/events.jsonl:9–21` and captures 1–7. WebGL warnings predated HOME. The earlier hidden mid-song case did not test either click.
+
+**Execution path.** In `3e6925d8d`, `src/integration/app.js:1499–1548,3900–3910` handles explicit entry and interrupted workout re-entry. `src/menu/xr.js:392–461` reuses active or pending same-mode entry. PlayCanvas calls `navigator.xr.requestSession` at the sole call site in served `integration-5mKdNntl.js`. It forwards session visibility and on native end emits end, clears session state and schedules rendering. `src/menu/xr.js:167–172`, `src/menu/runtime.js:945–953` and `app.js:709–725` restore flat menu framing and refresh the route on ordinary exit. Document hiding in `src/index.js:5841–5888` affects media, tracking and play. Hosted play and rejoin handlers at 4415 and 4467 recenter and pause eligible play, not idle Home. No blur or visibility retry found. Review is static. The game worker scope is its own directory; bundle locks protect recordings, not XR. No BroadcastChannel in that bundle.
+
+**Most likely root cause / alternatives.** Unresolved. First test browser focus or session routing because the buttons are browser-owned. Second, check whether Game stalls after native visibility or end. The successful end here only tests the latter path without a second tab. Cross-tab contention from Review script is unlikely given the served HTML.
+
+**Why previous fixes failed / unknowns.** No patch attempted. Simulated HOME is not proof of physical Meta behavior. Neither who ended this session nor whether the real clicks reach WebXR is known.
+
+**Proposed verification / recommended fix.** Confirm a live session before Review, compare a plain second tab, and timestamp each physical action against both tabs, session visibility, frames, end and errors. If no native response, document the browser case with a plain WebXR control. If a delivered event stalls Game, fix only that transition on current Latest, check staged flat and emulated VR plus physical Resume, Quit and re-entry, independent review, separate GO, immediate checksum recheck and installed verification. Do not force exit on blur or silently re-request XR.
+
+```text
+Debugging Record
+Problem: #2594 browser recovery
+Observed symptom: inert Resume and Quit after opening Review
+Root cause: unknown
+Evidence: installed Quest 2 r1, served bundle and Review HTML
+Failed approaches: automated HOME lost the required live session
+Corrective action: none justified yet
+Verification test: physical controls with two-tab trace
+Related files/components: menu XR, PlayCanvas, hosted play, Quest Browser
+Remaining uncertainty: browser delivery versus Game response
+```
+
 **December 30, 8:52 PM ET — #2594 (hqf5c) diagnosis, not a fix.** Derrick reproduced the browser’s inert Resume and Quit controls after entering VR or AR, pressing Meta and opening Review in a second tab. Claimed the ticket. Requested a 20-minute Quest 2 trace from 5ba9 before 11:20 PM ET. The served Review landing page has no script; the game’s offline worker uses its own directory, not the parent Review route. See `.review/cal28dm/hq2594` (served page and exact `3e6925d8d` source). Trace session visibility, focus, end and request handling against actual events before proposing a change to bb75. No speculative fix.
 
 **December 30, 8:49 PM ET — #569 installed alone and verified on Latest Game.** bb75 relayed Derrick’s 8:46 PM ET clarification: headset testing does not hold Latest. Keep per-install GO and the Daily window. Notified 4a82 again before and after. Verified rollback and all 355 files again immediately before installing `3e6925d8d` / `a0ce43ddd` at 8:48 PM ET. Six served files matched and pause cleared. Installed Preview passed 4/4 flat webcam and IWER hovers on `integration-5mKdNntl.js` with synthetic account and playlist metadata. Boxing had no skipped warning; Mix kept it. No page errors or activity writes. Evidence: `.review/cal28dm/tip569go/{deploy,edge}.log` and `tip569-live-evidence`. UI 99rx remains open for separate demo parity: Latest UI still reports `efdc0303d`; no demo deployment authorized here. Track cosmetic `mhy7` separately. Await actual #2594 repro steps, not a speculative change.
