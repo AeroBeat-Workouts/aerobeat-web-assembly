@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { equipmentEulerDegreesToQuaternion } from "@aerobeat/web-contracts";
+import { equipmentEulerDegreesToQuaternion, slerpEquipmentQuaternionShortest } from "@aerobeat/web-contracts";
 import {
   GLOVE_MOTION_DEAD_ZONE,
   GLOVE_MOTION_WINDOW_MS,
@@ -126,10 +126,12 @@ import { equipmentConfigDefaults } from "../src/equipment-config-defaults.js";
   const renderGameplayBody = assemblySource.match(/\n  renderGameplay\(graph = this\.graph, equipmentOverride = null\) \{(?<body>[\s\S]*?)\n  \}\n\n  \/\*\* @param \{ReturnType<typeof createAeroGameServiceGraph>\} \[graph\] \*\//u)?.groups?.body ?? "";
   assert.notEqual(renderGameplayBody, "", "renderGameplay source body must be found");
   assert.match(renderGameplayBody, /const frame = this\.rendererFrame\(\)/u, "renderGameplay owns one presentation frame");
-  assert.match(renderGameplayBody, /equipmentOverride \?\? this\.resolveEquipmentPoses/u, "renderer consumes the already-resolved shared pose frame when supplied");
-  assert.match(renderGameplayBody, /renderGameplayFrameWithCursorsAndEquipment\(frame,/u, "renderer consumes that same frame object");
-  const poseBody=assemblySource.match(/\n  resolveEquipmentPoses\(graph, session, equipmentInput, frame\) \{(?<body>[\s\S]*?)\n  \}\n\n  visualTestProductionFrame/u)?.groups?.body??"";
-  assert.match(poseBody,/this\.computeBoxingStateRotations\(graph, frame\)/u,"Boxing state selection receives the rendered frame");
+  assert.equal(renderGameplayBody.match(/this\.rendererFrame\(/gu)?.length, 1, "renderGameplay projects exactly one frame");
+  assert.match(renderGameplayBody, /equipmentOverride \?\? this\.resolveEquipmentPoses\(graph, session, fallbackInput, frame\)/u, "renderer reuses supplied poses or resolves them from the presentation frame");
+  assert.match(renderGameplayBody, /const displayFrame = menuVisible \? \{ \.\.\.frame,[^}]*\}\s*: [^?;]+\? \{ \.\.\.frame,[^}]*\} : frame;/u, "menu and overlay frames derive from the same frame used directly in ordinary play");
+  assert.match(renderGameplayBody, /renderGameplayFrameWithCursorsAndEquipment\(displayFrame,/u, "renderer consumes the derived display frame");
+  const poseBody = assemblySource.match(/\n  resolveEquipmentPoses\(graph, session, equipmentInput, frame\) \{(?<body>[\s\S]*?)\n  \}/u)?.groups?.body ?? "";
+  assert.match(poseBody, /this\.computeBoxingStateRotations\(graph, typeof frame === "function" \? frame\(\) : frame\)/u, "Boxing uses the supplied frame or evaluates its lazy provider");
   const boxingRotationBody = assemblySource.match(/\n  computeBoxingStateRotations\(graph, frame\) \{(?<body>[\s\S]*?)\n  \}\n\n  \/\*\*/u)?.groups?.body ?? "";
   assert.notEqual(boxingRotationBody, "", "computeBoxingStateRotations source body must be found");
   assert.doesNotMatch(boxingRotationBody, /rendererFrame\(/u, "Boxing state selection must not project another renderer frame");
@@ -170,6 +172,22 @@ import { equipmentConfigDefaults } from "../src/equipment-config-defaults.js";
   assert.throws(() => easeValue(NaN, "linear"), TypeError, "NaN t rejected");
   assert.throws(() => easeValue(0.5, "backOut"), TypeError, "unknown ease type rejected");
   console.log("PASS: easing curves (endpoints, midpoints, monotonicity, clamping, errors)");
+}
+
+// ── Tracker: canonical glove timing ────────────────────────────────────────
+{
+  const { states, ease } = validateEquipmentConfig(equipmentConfigDefaults).boxing.glove;
+  const tracker = createGloveRotationTracker();
+  const guard = states.guard.rotationEulerDeg;
+  const target = equipmentEulerDegreesToQuaternion(guard);
+  const tick = (nowMs) => tracker.tick("left", guard, nowMs, ease.type, ease.durationMs);
+  const start = tick(0);
+  const halfway = tick(100);
+  assert.notDeepEqual(halfway, target, "default glove turn must still be in progress at 100 ms");
+  assert.deepEqual(halfway, slerpEquipmentQuaternionShortest(start, target, 0.75), "easeOut covers 75% of the turn at 100 ms");
+  assert.deepEqual(tick(200), target, "default glove turn reaches guard at 200 ms");
+  assert.deepEqual(ease, { type: "easeOut", durationMs: 200 });
+  console.log("PASS: default glove easeOut is in progress at 100 ms and complete at 200 ms");
 }
 
 // ── Tracker: fixed-endpoint XYZ quaternion easing ──────────────────────────

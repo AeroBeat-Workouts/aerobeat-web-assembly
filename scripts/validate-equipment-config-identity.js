@@ -30,12 +30,12 @@ assert.deepEqual(runtimeEnvelope, {
   geometryIdentities: ["aerobeat/saber_capsule_v1", "aerobeat/glove_obb_v1"],
   canonicalConfigJson
 }, "runtime identity input is the exact contracts-owned canonical v4 envelope");
-assert.equal(sha256(runtimeInput), "5c18953e359cc87091d605333770f0529e7d5fe8714ab768dc684d27fcf7ffd4", "canonical runtime v4 identity golden");
+assert.equal(sha256(runtimeInput), "9a808b876275b2625ef49cb3045c3450798757195f6836744aa3ef2e04d166ec", "canonical runtime v4 identity golden");
 
 const v2Input = equipmentConfigIdentityInput({ configSchema: EQUIPMENT_CONFIG_SCHEMA, configVersion: 2, canonicalConfigJson });
 const v3Input = equipmentConfigIdentityInput({ configSchema: EQUIPMENT_CONFIG_SCHEMA, configVersion: 3, canonicalConfigJson });
-assert.equal(sha256(v2Input), "e1ee8cbd8e84f93aa5b4ee1ec149e02fc1b4a8c31b63f623658a3d8f54baa63c", "exact v2 envelope golden for current visible values");
-assert.equal(sha256(v3Input), "51aeede88ff57a094311e170cdeceb0160a7facec631aeb2a532296c6bd738dc", "exact v3 envelope golden for current visible values");
+assert.equal(sha256(v2Input), "137f4ce851d3905bd6d10177bf973c2c9cf6f01907b6ea9897986f644ccfb38a", "exact v2 envelope golden for current visible values");
+assert.equal(sha256(v3Input), "3f6f5aad7021f3da3c7da3b8835926bcbc1013503641b65ab902559e74ad873c", "exact v3 envelope golden for current visible values");
 assert.equal(new Set([v2Input, v3Input, runtimeInput]).size, 3, "v2/v3/v4 envelopes remain byte-distinct");
 assert.equal(new Set([sha256(v2Input), sha256(v3Input), sha256(runtimeInput)]).size, 3, "v2/v3/v4 score/config identities remain separated");
 
