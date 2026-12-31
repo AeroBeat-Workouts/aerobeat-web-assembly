@@ -702,6 +702,7 @@ test('native fallback prepares the actual persisted identity without publishing 
     f.game.selectLibraryPackage = async target => { selected.push(target); return target; };
     const next = vm.runInNewContext(`${binding}\nnextSong`, {
       createNextSongPreparation, selectedApiRecipe, game: f.game,
+      songChartChoice: (await import('../src/integration/preview-screen-model.js')).songChartChoice,
       vertical: { previewAuthGeneration: 1 }, state: { athleteTier: 'free' }, calibrationUi: { generation: 1 },
       apiContent: { isApiSong: () => true, prepare: async () => {
         await f.game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection });
