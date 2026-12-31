@@ -93,6 +93,11 @@ export function previewScreenModel(view) {
   const songs = maps.map(map => {
     const edit = view.songEdits?.get(map);
     const choice = songChartChoice(map, settings, edit);
+    // 5adly: a BeatSaver song asks for BeatSaver but stores no chart at its level, so the
+    // AeroBeat chart plays. The row says so; which chart plays is unchanged. Library and
+    // other-provider songs never had a BeatSaver chart and keep their plain AeroBeat tag.
+    const fallback = map.provider === 'beatsaver' && !map.library
+      && (edit?.charts ?? settings.charts) === 'beatsaver' && choice.charts === 'aerobeat';
     const modeScoreLines = view.modeScoreLinesForSong?.(map);
     return {
       id: map.id ?? map.mapId ?? map.collectionId,
@@ -108,6 +113,7 @@ export function previewScreenModel(view) {
         ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: providerIcons.beatsaver ?? null }
         : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
       settings: choices(map, choice.difficulty, choice.charts),
+      ...(fallback && { providerFallback: { level: choice.difficulty, requested: 'beatsaver' } }),
       skipped: Boolean(map.removed || edit?.skipped), overridden: Boolean(edit), playEnabled: !map.removed,
       unavailableReason: map.removed ? 'Removed after a copyright notice' : null,
       artwork: view.imageFor(map.cover, map.coverVariants),

@@ -371,3 +371,32 @@ test('plj99/d1bk7: a carried BeatSaver choice reads as what plays, and skipped s
   assert.deepEqual(skipped.settings.beatsaverDifficulties, [3]);
   assert.equal(skipped.settings.charts, 'aerobeat');
 });
+
+test('5adly: a song set to BeatSaver at a level it lacks names the AeroBeat fallback, without changing what plays', () => {
+  const hard = { ...provider, id: 'h', mapId: 'h', beatsaverDifficulties: [3, 4] };
+  const other = { ...provider, id: 'o', mapId: 'o', beatsaverDifficulties: [2] };
+  const pending = { ...provider, id: 'p', mapId: 'p', beatsaverDifficulties: undefined };
+  const base = { mode: 'flow', lane: 'off', difficulty: 2, charts: 'aerobeat', modifiers: {}, imageFor: () => null };
+  const rows = songEdits => previewScreenModel({ ...base, playlist: { maps: [hard, other, pending] }, songEdits }).playlist.songs;
+  // Not swapped: no field at all, so the row paints as before.
+  assert.ok(rows().every(song => !('providerFallback' in song)));
+  // A song edit asks for BeatSaver Hard and the song stores it: BeatSaver plays, no fallback.
+  const stored = rows(new Map([[hard, { difficulty: 3, charts: 'beatsaver' }]]))[0];
+  assert.equal(stored.source.kind, 'beatsaver');
+  assert.equal('providerFallback' in stored, false);
+  // BeatSaver Expert+ is not stored: AeroBeat Expert+ plays and the row says why.
+  const swapped = rows(new Map([[hard, { difficulty: 5, charts: 'beatsaver' }]]))[0];
+  assert.deepEqual(swapped.providerFallback, { level: 5, requested: 'beatsaver' });
+  assert.equal(swapped.source.kind, 'aerobeat');
+  assert.deepEqual([swapped.settings.difficulty, swapped.settings.charts], [5, 'aerobeat']);
+  // The playlist asks for BeatSaver Easy: only the song without it falls back; unknown levels stay BeatSaver.
+  const playlist = previewScreenModel({ ...base, charts: 'beatsaver', playlist: { maps: [hard, other, pending] } }).playlist.songs;
+  assert.deepEqual(playlist.map(song => song.providerFallback ?? null), [{ level: 2, requested: 'beatsaver' }, null, null]);
+  assert.deepEqual(playlist.map(song => song.source.kind), ['aerobeat', 'beatsaver', 'beatsaver']);
+  // Library and other-provider songs never had a BeatSaver chart: no fallback mark.
+  const others = previewScreenModel({ ...base, charts: 'beatsaver', playlist: { maps: [other, { ...other, id: 'l', mapId: 'l', library: true }, { id: 'u', provider: 'aerobeat' }] } }).playlist.songs;
+  assert.deepEqual(others.map(song => song.providerFallback ?? null), [null, null, null]);
+  assert.deepEqual(others.map(song => song.source.kind), ['beatsaver', 'aerobeat', 'aerobeat']);
+  // An AeroBeat choice never reads as a fallback.
+  assert.equal('providerFallback' in rows(new Map([[hard, { difficulty: 5, charts: 'aerobeat' }]]))[0], false);
+});
