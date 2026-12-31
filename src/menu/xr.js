@@ -23,6 +23,7 @@ import { createXrStartupGuard } from "../integration/xr-startup-guard.js";
 import { installXrDebug } from "./xr-debug.js";
 import { batchXrHandPoses } from "./xr-hand-batch.js";
 import { reuseEyeUploads } from "./xr-frame-cuts.js";
+import { installOnePassVr } from "./xr-one-pass.js";
 
 /**
  * @typedef {Object} XrPointerHit
@@ -78,7 +79,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   let startupFramePending = false;
   /** @param {Error} [error] */
   const settleEntry = (error) => { if (error) startup.cancel(); const current = entry; entry = null; current?.release(); if (error) current?.reject(error); else current?.resolve(); };
-  const clearStartup = () => { restoreResolution(); restoreResolution = () => {}; startupSession = null; renderedSession = null; startupFrames = 0; startupFramePending = false; };
+  const clearStartup = () => { onePass?.setEntering(false); restoreResolution(); restoreResolution = () => {}; startupSession = null; renderedSession = null; startupFrames = 0; startupFramePending = false; };
   const onDeviceLost = () => { renderedSession = null; startupFrames = 0; startupFramePending = false; };
   // Two genuine native updates and their real render separate heavy content from XR startup.
   const onPostRender = () => {
@@ -277,6 +278,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   };
   // Debug-only GPU probes (?xrscale, ?xrfov, ?xrhide); inert without those URL flags.
   const xrDebug = supported ? installXrDebug(app) : null;
+  // Both eyes in one draw where the headset can; must be in place before a session starts.
+  const onePass = supported ? installOnePassVr({ pc, app }) : null;
   if (supported) {
     device.on("devicelost", onDeviceLost);
     app.on("postrender", onPostRender);
@@ -410,7 +413,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
       /** @param {string} type @param {(err: Error) => void} onErr */
       const start = (type, onErr) => {
         space = type;
-        camera.startXr(wanted === 'ar' ? pc.XRTYPE_AR : pc.XRTYPE_VR, type, { ...xrDebug?.startOptions, callback: (/** @type {Error | null} */ err) => {
+        camera.startXr(wanted === 'ar' ? pc.XRTYPE_AR : pc.XRTYPE_VR, type, { ...xrDebug?.startOptions, ...(wanted === 'vr' && onePass?.enabled ? { optionalFeatures: ['layers'] } : {}), callback: (/** @type {Error | null} */ err) => {
           if (entry !== request) {
             if (!err && xr.active) xr.end();
             else if (nativeEntry === request) nativeEntry = null;
@@ -424,10 +427,11 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
       try {
         request.release = onEntry?.() ?? (() => {});
         if (entry !== request) { request.release(); if (nativeEntry === request) nativeEntry = null; return promise; }
+        onePass?.setEntering(wanted === 'vr');
         prepare?.();
         if (entry !== request) { if (nativeEntry === request) nativeEntry = null; return promise; }
         // Legitimate flat prewarm stays before suppression on the gesture stack.
-        app.render();
+        app.render(); onePass?.setEntering(false);
         if (entry !== request) { if (nativeEntry === request) nativeEntry = null; return promise; }
         // Guard only the native entry, not the flat prewarm. No activation-losing await.
         startup.run(() => start(pc.XRSPACE_LOCALFLOOR, (error) => {
@@ -510,7 +514,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
         xr.off("update", onXrUpdate);
         xr.off("available", onAvailable);
         xr.off("start", onXrStart);
-        xrDebug?.destroy();
+        xrDebug?.destroy(); onePass?.destroy();
         xr.off("end", onXrEnd);
         xr.input.off("selectstart", onSelectStart);
         xr.input.off("select", onSelect);
