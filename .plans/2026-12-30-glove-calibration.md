@@ -44,6 +44,12 @@ After a hit, keep the strike while the hand follows through. Increase Idle as th
 
 The parsed private export matches the tuner defaults exactly. The shared equipment contract still receives only five poses. All 48 tuner tests passed, including 40 directed turns and their interrupted returns. The first build lacked tracked environments in the sparse checkout. Including assets produced private Cnh6ExvE. This is a build, not browser proof. Next: use the measured wrist history to drive recovery, add pair preview and save/load, then verify the actual page. Keep the Chip slot released through the restart. Staged check and Coordinator GO wait for Daily-done.
 
+### Restart handoff, 10:49 PM ET
+
+Private Du__Sb6b built with per-hand retraction. All 51 source tests passed. The right hook test holds the extension through 1 second before moving down and right, through Idle, uppercut, Idle and straight. A fast arrival at rest still has partial weight until speed settles. A stale wrist falls back after 250 ms. These are source checks, not a feel or camera verdict. The Chip slot is released. No publication or install.
+
+Resume after the Pico restart with From/To tuning on the real panel. Use the same turn path in preview and song. Save/load overrides without adding fields to the shared contract. Include the right-hand sequence, static guard and checks for bad edits. Check which UI package supplies the calibration screen before browser QA. Ask the scheduler for a headed window when ready. During Daily only offline/code work; staged check and GO after Daily-done. Keep the original acceptance rows historical.
+
 ## Initial trace
 
 Derrick observed the knee playfield disappear after Webcam. Glove behavior is suspected, not observed. The prior glove run reached 7.68 seconds after a synthetic T-pose. In src/glove-tuning/main.js, chooseInput queues playWebcam; leaveHosted hides the field, calibrate reveals setup and waits while bodyCalibration.running. Only measured status with a profile returns true and triggers startFlat. A non-measured exit removes setup in finally without restarting play. A pending request or missing pose instead leaves setup active. Distinguish these by inspecting request outcome, status, visible controls and session state before making changes. No attempted fix yet.

@@ -17,6 +17,7 @@ import { tapGameplayCoordinator } from "../xr-capture.js";
 import { createTransport } from "./transport.js";
 import { boxingUpcomingActions } from "../glove-rotation-states.js";
 import { compilePoses, createTurnTracker, poseFor } from './turn.js';
+import { createRecovery } from './recovery.js';
 import { createTuningSong, loadSongAudio } from "./song.js";
 import { createMouseAthlete } from "./hands.js";
 import { GLOVE_EASE_TYPES, GLOVE_RANGES, GLOVE_STATES, defaultGloveValues, gloveEquipmentConfig, gloveSettingsJson, parseGloveSettingsFile, pickJsonFile } from "./settings-file.js";
@@ -38,6 +39,7 @@ const settingsJson = () => gloveSettingsJson(values);
 // Recordings and score records keep the identity of the config the run started with; judging only needs it constant.
 let poses = compilePoses(values);
 const turn = createTurnTracker();
+let recover = createRecovery();
 function applyValues() {
   poses = compilePoses(values);
   game.equipmentConfig = gloveEquipmentConfig(values);
@@ -110,12 +112,14 @@ game.rendererFrame = (/** @type {number|null} */ at) => {
 };
 game.computeBoxingStateRotations = (/** @type {any} */ graph, /** @type {any} */ frame) => {
   const nowMs = Number(frame.nowMs), upcoming = boxingUpcomingActions(frame.targets, nowMs, values.upcomingBeatWindowMs);
-  const clock = Number(graph.gameplay.getSnapshot().session?.timestampMs ?? 0);
+  const snapshot = graph.gameplay.getSnapshot(), clock = Number(snapshot.session?.timestampMs ?? 0);
   handStates.nowMs = nowMs;
   const resolve = (/** @type {'left'|'right'} */ hand) => {
-    const next = upcoming[hand], key = poseFor(hand, next);
+    const next = upcoming[hand], sample = snapshot.saberWristHistory?.[`${hand}_wrist`]?.at(-1);
+    const { key, limit } = staticNote ? { key: poseFor(hand, next), limit: 1 }
+      : recover(hand, next, nowMs, clock, sample, game.sessionGeneration, values.ease.durationMs);
     handStates[hand] = { state: key, upcoming: next ? { type: next.kind === 'guard' ? 'guard' : `${next.family}_${next.hand}`, family: next.family, inMs: next.beatCenterMs - nowMs } : null };
-    return turn(hand, poses, key, clock, values.ease, game.sessionGeneration);
+    return turn(hand, poses, key, clock, values.ease, game.sessionGeneration, limit);
   };
   return { left: resolve('left'), right: resolve('right') };
 };
@@ -175,6 +179,7 @@ async function resumeSong() {
 const { update: updateTransport } = createTransport({
   onStatic: note => run(async () => {
     if (session().state !== 'playing') return;
+    recover = createRecovery();
     staticNote = note;
     if (audioStatus().state === 'playing') await game.graph.audio.pause();
     chooseHand(note.hand);
@@ -191,6 +196,7 @@ const { update: updateTransport } = createTransport({
     seekClock = audio.getClockSnapshot();
     try { await audio.seek(ms / 1000); } finally { seekClock = null; }
     if (audio.getStatus().state === 'error') throw new Error('Could not seek the song');
+    recover = createRecovery();
     gameplay.seekTo(audio.getClockSnapshot().positionSeconds * 1000);
   })
 });
@@ -290,7 +296,7 @@ const steppers = [
   { key: "ease-type", label: () => "Ease", help: "How the glove turns into a new state: linear, easeIn, easeOut or easeInOut.", step: 1, min: 0, max: GLOVE_EASE_TYPES.length - 1, unit: "", choice: true,
     get: () => GLOVE_EASE_TYPES.indexOf(values.ease.type), set: (v) => { values.ease.type = GLOVE_EASE_TYPES[v]; } },
   { key: "ease-ms", label: () => "Ease time", help: "How long the glove takes to turn into a new state.", step: 10, ...GLOVE_RANGES.durationMs, unit: "ms", get: () => values.ease.durationMs, set: (v) => { values.ease.durationMs = v; } },
-  { key: "window-ms", label: () => "Beat window", help: "How far ahead a note picks the glove's state. With no note that close, recent motion picks it.", step: 10, ...GLOVE_RANGES.upcomingBeatWindowMs, unit: "ms",
+  { key: "window-ms", label: () => "Beat window", help: "How early the glove prepares for a note. Pull your hand back after a punch to return to Idle.", step: 10, ...GLOVE_RANGES.upcomingBeatWindowMs, unit: "ms",
     get: () => values.upcomingBeatWindowMs, set: (v) => { values.upcomingBeatWindowMs = v; } },
   ...AXES.flatMap((axis) => /** @type {const} */ (["left", "right"]).map((hand) => ({ key: `base-${hand}-${axis}`, label: () => `${hand === "left" ? "Left" : "Right"} base ${axis.toUpperCase()}`,
     help: `The ${hand} glove's base rotation, under every state: ${axis.toUpperCase()} ${AXIS_HELP[axis]}, in degrees.`, step: 5, ...GLOVE_RANGES.angle, unit: "°",

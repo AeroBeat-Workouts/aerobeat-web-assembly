@@ -89,7 +89,7 @@ export function compilePoses(values) {
 
 export function createTurnTracker() {
   const hands = new Map();
-  return (hand, poses, key, now, ease, generation) => {
+  return (hand, poses, key, now, ease, generation, limit = 1) => {
     const { base, targets } = poses[hand];
     const target = targets[key];
     let current = hands.get(hand);
@@ -100,7 +100,7 @@ export function createTurnTracker() {
       hands.set(hand, current);
     }
     const progress = ease.durationMs ? easeValue((now - current.started) / ease.durationMs, ease.type) : 1;
-    const result = current.turn(progress);
+    const result = current.turn(Math.min(progress, limit));
     current.absolute = multiply(base, result);
     checkCuff(current.absolute);
     return result;

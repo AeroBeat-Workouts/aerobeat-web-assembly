@@ -3,7 +3,7 @@
 // It only supplies body landmarks, so the game's own calibration, judging and glove-state choice run unchanged.
 const sourceId = "glove-tuning-mouse";
 /** Resting wrists in the game's body-grid cells (x -0.5..3.5 left to right, y -0.5..2.5 bottom to top). */
-const REST = Object.freeze({ left: Object.freeze({ x: .6, y: .55 }), right: Object.freeze({ x: 2.4, y: .55 }) });
+export const REST = Object.freeze({ left: Object.freeze({ x: .6, y: .55 }), right: Object.freeze({ x: 2.4, y: .55 }) });
 
 /**
  * @param {{hand:()=>"left"|"right", point:()=>({x:number,y:number}|null), bounds:()=>({left:number,right:number,top:number,bottom:number}|null)}} game
