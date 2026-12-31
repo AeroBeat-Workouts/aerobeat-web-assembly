@@ -6,6 +6,7 @@
 // The runtime (runtime.js) turns mouse, touch, webcam wrists and VR rays into the pointers used here.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createVerbs, VERB_VERSIONS, DRAW_DWELL_MS, LAUNCH_HOLD_MS, WRIST_REST_MS, SPIN_FLICK_MS } from "../src/menu/verbs.js";
 
 /** The few PlayCanvas Vec3 methods verbs.js uses. */
@@ -257,6 +258,44 @@ test("a bubble in front of the sky pops instead of launching; a press on a bubbl
   verbs.release("p1");
   assert.equal(verbs.click(ptr([0, 0, -2.5])), true);
   assert.deepEqual([pops, launches.length, phases()], [["pop", "snowball"], 0, []]);
+});
+
+test("VR grip: no sparkler stroke while the host's song plays; menus, Pause and Between keep it", () => {
+  // The integrated game keeps the menu visible during play, so hidden alone never paused verbs there.
+  // Build the runtime's real pause rule from source, with the host's real verbsPaused option.
+  const host = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
+  const runtime = readFileSync(new URL("../src/menu/runtime.js", import.meta.url), "utf8");
+  const option = host.match(/^\s*verbsPaused: (.*),$/m);
+  const rule = runtime.match(/createVerbs\(\{ pc, paused: (.*) \}\);/);
+  assert.ok(option && rule);
+  const state = { mode: "menu" }, flatUi = { phase: /** @type {string | null} */ (null) };
+  const verbsPaused = new Function("state", "flatUi", `return ${option[1]};`)(state, flatUi);
+  const paused = new Function("destroyed", "changingTheme", "screen", "verbsPaused", `return ${rule[1]};`)(false, false, { id: "home" }, verbsPaused);
+  const verbs = createVerbs({ pc, paused });
+  /** @type {string[]} */
+  const events = [];
+  verbs.addDrawSurface(entity(0, 1.6, -2), { vr: "ray-endpoint", plane: { normal: [0, 0, 1] }, extent: [4, 4], onStroke: ({ phase }) => events.push(phase) });
+  const p = ptr([0, 3, -2]);
+  const grip = { ...p, grip: p.d.clone().set(.64, 2, -1), endpoint: p.d.clone().set(1, 2, -1) };
+  /** @param {string} mode @param {string | null} phase */
+  const squeeze = (mode, phase) => {
+    state.mode = mode; flatUi.phase = phase;
+    const drew = verbs.grab("grip", grip);
+    verbs.release("grip");
+    return drew;
+  };
+  assert.equal(squeeze("menu", null), true, "menus");
+  for (const phase of ["paused", "between"]) assert.equal(squeeze("game", phase), true, phase);
+  assert.equal(squeeze("game", "playing"), false, "the song is playing");
+  assert.equal(verbs.active, false);
+  assert.equal(squeeze("menu", null), true, "back on after the workout");
+  // A stroke held from Between into the song ends when the song starts (the runtime calls stopAll each paused frame).
+  state.mode = "game"; flatUi.phase = "between";
+  assert.equal(verbs.grab("grip", grip), true);
+  flatUi.phase = "playing";
+  if (!verbs.active) verbs.stopAll();
+  assert.equal(verbs.drawing("grip"), false);
+  assert.deepEqual(events.slice(-2), ["start", "end"]);
 });
 
 test("off during gameplay: while the menu is hidden no verb responds and strokes end; back on after", () => {

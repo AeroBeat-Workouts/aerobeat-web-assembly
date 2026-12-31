@@ -480,6 +480,8 @@ const switcher = createThemeSwitcher({
     // Keep that boot-only loading shape isolated from real shared-screen content.
     const m = await createMenu({ pc, canvas, theme, content: placeholderContent(), coverUrl: (p) => p, stockUi: false, onPlay, onItem,
       showXrBeam: () => state.mode !== 'game' || flatUi.phase !== 'playing',
+      // Derrick, Dec 31: grips are too easy to squeeze mid-song. Sparklers stay on in menus, Pause and Between.
+      verbsPaused: () => state.mode === 'game' && flatUi.phase === 'playing',
       xrBeamCeiling: layer => {
         const kit = round5Host?.kit;
         if (kit?.uiLayer.id !== layer) return;

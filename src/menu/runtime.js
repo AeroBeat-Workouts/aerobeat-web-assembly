@@ -99,6 +99,8 @@ function detectSoftware() {
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
  * @param {() => boolean} [options.showXrBeam] Hide the beam during play without disabling Pause input.
+ * @param {() => boolean} [options.verbsPaused] Host gameplay in a visible menu: true turns the scenery verbs off
+ *   (a VR grip squeezed while playing must not start a sparkler or snow stroke).
  * @param {(layer: number) => number | undefined} [options.xrBeamCeiling] First host overlay above the rays.
  * @param {() => number} [options.hudYaw] Hosted gameplay yaw in degrees; zero outside play.
  * @param {(hand: string) => {x:number,y:number,z:number} | null} [options.equipmentRayOrigin]
@@ -114,7 +116,7 @@ function detectSoftware() {
  * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
  *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, onXrRecentre, equipmentRayOrigin, hudYaw, showXrBeam, xrBeamCeiling, deferProgramLinks = () => true }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, onXrRecentre, equipmentRayOrigin, hudYaw, showXrBeam, verbsPaused, xrBeamCeiling, deferProgramLinks = () => true }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   let lists = prepareMenuContent(content, coverUrl);
@@ -327,11 +329,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     return m;
   }
 
-  // Interactable verbs (verbs.js): off while the menu is hidden (gameplay plays in the same scene then).
+  // Interactable verbs (verbs.js): off while the menu is hidden (gameplay plays in the same scene then),
+  // or while the host says its gameplay is playing in a visible menu (verbsPaused).
   let destroyed = false, changingTheme = false, loadingTheme = false;
   /** @type {MenuScreen} */
   let screen = { id: "boot" };
-  const verbs = createVerbs({ pc, paused: () => destroyed || changingTheme || screen.id === "hidden" });
+  const verbs = createVerbs({ pc, paused: () => destroyed || changingTheme || screen.id === "hidden" || verbsPaused?.() === true });
   /**
    * @type {MenuThemeContext & {time: number, readyAt: number, verbs: {
    *   supported: typeof verbs.supported, pop: typeof verbs.addPoppable,
