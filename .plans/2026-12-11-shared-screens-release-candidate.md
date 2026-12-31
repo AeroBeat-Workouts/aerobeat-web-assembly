@@ -1,5 +1,16 @@
 # Latest shared-screen release candidate
 
+**December 31, 6:39 PM ET — 19, Live `y1bl2` in progress.** Derrick chose the pre-swap version he played, `52814d32b` / `BvIAwMLJ`. Approval `apr-2bab059857ac` covers this one public release. bb75 confirmed that retained package as the approved candidate and 81cf as sole publisher. Chip’s harness release owner confirmed no AeroBeat activity. No Live writes yet.
+
+- 19a complete: 355/355 staged and 7/7 key hashes match. Origin HTML equals the saved public rollback; preserve `text/html`, `no-cache`. Daily owner 4a82 has the pin and rollback.
+- 19b–c next: compare site assets, verify root compatibility and publish additively, switching HTML last. Do not use the standard deploy script: it deletes assets and modifies infrastructure. No API changes. Record installed checks and rollback outcome here.
+- 18d complete: #2664 `5adly` closed. All four installed signed-out runs passed 9/9 each, zero page errors, in `evidence/5adly-installed`. Latest stays frozen at `c7a483d44` / `e657c75` through Live verification.
+- 20 after Live: `dqwve.2` #2515 Moto 75% standalone review from `b3767b201`, with `?cvDispatch=current`, synthetic Webcam smoke by 4e22. Coordinate its index link with 18f cleanup. Keep 18g `7jafd` paused through the freeze.
+
+- Current Live rollback: `0.1.2`, `integration-BPSfkvfe.js` SHA-256 `98f2d777655f4faa58e2ae13aeedc122b47cd3d21ca33037f3cfc2fb40c5cc21`, identical to the retained release. Preserve exact root HTML `34350964372a3eff0492dc9357f964dc04247339f8807a1e12079fa1cd2979b6` in `.review/cal28dm/live31-pre/rollback.html`; it includes icon and social metadata absent from the release copy.
+- Recheck all package hashes before publishing. Preserve old assets, Daily content, account and site settings, Demo and Latest. Verify Live hashes, signed-out Flow flat/IWER, sign-in load and Daily with 4a82. Restore on any failure. Hand off by 10:30 PM ET; finish or restore before 11 PM ET.
+- 18e complete: standalone knee tuner `513ca4428` published. `.review/cal28dm/knee513-proof/install.log` confirms 309/309, four matching served files and no change to Latest’s 355 files or origin inventory.
+
 **December 31, 6:24 PM ET — 18d installed; signed-out check underway.** Latest Game `c7a483d44` / UI `e657c75` serves `integration-L6-8L_ua.js`. a707 is checking installed Guest on flat and IWER. Rollback is `52814d32b` / `fa5e2a0`.
 
 - Fresh independent reviewer inspected `evidence/5adly-staged-r2/`: GO on all 10 provider checks, including immersive ↺ and phone first tap explanation then second tap editor. The earlier phone timeout was a setup tap targeting error. **Correction:** the staged playback runs (36/36) used offline synthetic Pro, not Guest. This applies to earlier qa1661 staging too. bb75 accepts that route; only installed tests with signed-out identity count as Guest.
