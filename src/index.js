@@ -5277,8 +5277,8 @@ export class AeroGame extends HTMLElement {
         this.songAward = { ...hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule), stats, awards };
         this.songAwardModifiers = appliedScoreModifiers(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
         if (gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) this.songAward = { ...this.songAward, songRankable: false };
-        // Authored fixed charts can play without an adaptive rating run.
-        // z4vuv: a finished song always posts once, rated or not; an unrated adaptive song posts after its run closes.
+        // z4vuv: a finished song always posts once, rated or not. Fixed charts without an adaptive run post here;
+        // an adaptive song whose rating does not count posts after its run closes.
         if (!(gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) && this.athleteApi && (this.songLeaderboard || this.radioSlot)) {
           if (this.adaptiveRun) completedFallback = gameplay;
           else this.postCompletedSongPlay(gameplay);
@@ -5290,7 +5290,9 @@ export class AeroGame extends HTMLElement {
     this.adaptiveRun = null; this.adaptiveLastRun = run;
     let result = null, finished = null;
     try { finished = run.finish(reason); result = recordAdaptiveSong(this.athleteRatingStore, run.plan, finished, Date.now(), reason); }
-    catch (error) { console.warn("Athlete score:", error instanceof Error ? error.message : String(error)); if (completedFallback) this.postCompletedSongPlay(completedFallback); return null; }
+    catch (error) { console.warn("Athlete score:", error instanceof Error ? error.message : String(error)); result = null; }
+    if (!(result && this.postAthletePlay(result, finished, reason)) && completedFallback) this.postCompletedSongPlay(completedFallback);
+    if (!result) return null;
     this.authoredAutoCarry = null;
     if (reason === 'completed' && result.counted && run.plan.packageBound) {
       const { servedLevel, servedDifficulty, controllerLevel } = run.snapshot();
@@ -5301,7 +5303,6 @@ export class AeroGame extends HTMLElement {
       }
     }
     this.lastAthleteResult = result;
-    if (!this.postAthletePlay(result, finished, reason) && completedFallback) this.postCompletedSongPlay(completedFallback);
     this.postStoppedStationSong(reason);
     if (this.lifecycle === "connected") this.emitGameEvent("athlete_score_changed", { result });
     return result;
