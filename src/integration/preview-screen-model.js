@@ -45,9 +45,15 @@ function sameProgress(value) {
 export function previewScreenModel(view) {
   const playlist = view.playlist, maps = view.previewOrder ?? playlist?.maps ?? [];
   // Stored mapper charts are independent of generated-chart readiness.
+  // 2ggmz: a playlist BeatSaver level is offered only when some song stores it, or a
+  // song's stored levels are still unknown. Songs play their own chart in Flow, so this
+  // ignores the mode and modifier axes that limit an individual song picker.
+  const stored = maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed);
+  const playlistLevels = [2, 3, 4, 5].filter(level => stored.some(map =>
+    !Array.isArray(map.beatsaverDifficulties) || map.beatsaverDifficulties.includes(level)));
   const choices = (map, difficulty, charts = 'aerobeat') => {
     const levels = [2, 3, 4, 5];
-    const beatsaverDifficulties = !map ? levels : view.mode === 'flow' && view.lane === 'off' && !view.knees && !map.library && map.provider === 'beatsaver'
+    const beatsaverDifficulties = !map ? playlistLevels : view.mode === 'flow' && view.lane === 'off' && !view.knees && !map.library && map.provider === 'beatsaver'
       ? levels.filter(level => map.beatsaverDifficulties?.includes(level)) : [];
     const beatsaverAvailable = beatsaverDifficulties.length > 0;
     // 2f4qp (Derrick, Dec 22): conversion in progress is only told on the Workout hover and Up Next queue.

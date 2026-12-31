@@ -241,7 +241,7 @@ test('1zyr: playlist levels stay available while song edits retain their own eli
     charts: 'beatsaver', modifiers: {}, imageFor: () => null,
     songEdits: new Map([[second, { difficulty: 'auto', charts: 'aerobeat' }]]) };
   const model = previewScreenModel(view);
-  assert.deepEqual(model.settings.beatsaverDifficulties, [2, 3, 4, 5]);
+  assert.deepEqual(model.settings.beatsaverDifficulties, [2, 3, 4], '2ggmz: playlist levels are the songs\' stored levels');
   assert.equal(model.settings.beatsaverAvailable, true);
   assert.deepEqual(model.playlist.songs[0].settings.beatsaverDifficulties, [2, 4]);
   assert.equal(model.playlist.songs[0].source.kind, 'beatsaver');
@@ -328,4 +328,27 @@ test('every host-described modifier has a one-line hover description, Mirror inc
   const reasons = Object.fromEntries(model.modifiers.map(m => [m.id, m.reason]));
   assert.equal(reasons.mirror, 'Reverses left and right notes to spice up your workout');
   for (const id of ['ghostNotes', 'noHop', 'beatEffects']) assert.match(reasons[id], /^[A-Z].{20,}[^.]$/);
+});
+
+test('2ggmz: a playlist BeatSaver level needs a song that stores it, or unknown levels', () => {
+  // af9-like song: the server stores no BeatSaver chart, so readiness returns [].
+  const none = { ...provider, id: 'af9', mapId: 'af9', beatsaverDifficulties: [] };
+  const hard = { ...provider, id: '75ba', mapId: '75ba', beatsaverDifficulties: [3] };
+  const pending = { ...provider, id: 'pending', mapId: 'pending', beatsaverDifficulties: undefined };
+  const base = { mode: 'flow', lane: 'off', difficulty: 3, charts: 'beatsaver', modifiers: {}, imageFor: () => null };
+  const only = previewScreenModel({ ...base, playlist: { maps: [none] } });
+  // Center Settings (playlist picker): every BeatSaver level is disabled, not a silent AeroBeat fallback.
+  assert.deepEqual(only.settings.beatsaverDifficulties, []);
+  assert.equal(only.settings.beatsaverAvailable, false);
+  // Right-panel song picker: same fact, and the song never claims a BeatSaver source.
+  assert.deepEqual(only.playlist.songs[0].settings.beatsaverDifficulties, []);
+  assert.equal(only.playlist.songs[0].source.kind, 'aerobeat');
+  const mixed = previewScreenModel({ ...base, playlist: { maps: [none, hard] } });
+  assert.deepEqual(mixed.settings.beatsaverDifficulties, [3]);
+  assert.deepEqual(mixed.playlist.songs.map(s => s.source.kind), ['aerobeat', 'beatsaver']);
+  assert.deepEqual(mixed.playlist.songs[1].settings.beatsaverDifficulties, [3]);
+  // Unknown inventory stays offered while it loads.
+  assert.deepEqual(previewScreenModel({ ...base, playlist: { maps: [none, pending] } }).settings.beatsaverDifficulties, [2, 3, 4, 5]);
+  // Library and removed songs never offer BeatSaver levels.
+  assert.deepEqual(previewScreenModel({ ...base, playlist: { maps: [{ ...hard, library: true }, { ...pending, removed: true }] } }).settings.beatsaverDifficulties, []);
 });

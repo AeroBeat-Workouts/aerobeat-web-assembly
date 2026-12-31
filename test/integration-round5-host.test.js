@@ -240,9 +240,10 @@ for (const [entry, source, versioned] of [['Library > Daily', 'aerobeat-api', fa
     const map = { id: 'a1', mapId: 'a1', provider: 'beatsaver', songName: 'One', ...(versioned && { versionHash: hash }) };
     c.probe.selectPlaylist({ id: 'list', source, name: 'List', maps: [map] });
     assert.equal(c.primaryView().model.playlist.songs[0].settings.beatsaverAvailable, false);
+    assert.deepEqual([...c.primaryView().model.settings.beatsaverDifficulties], [2, 3, 4, 5], '2ggmz: unknown levels stay offered while they load');
     await new Promise(setImmediate);
     const { settings, playlist } = c.primaryView().model;
-    assert.deepEqual([...settings.beatsaverDifficulties], [2, 3, 4, 5]);
+    assert.deepEqual([...settings.beatsaverDifficulties], [2, 3, 4], '2ggmz: the playlist offers only stored levels');
     assert.deepEqual([...playlist.songs[0].settings.beatsaverDifficulties], [2, 3, 4]);
     assert.equal(playlist.songs[0].settings.beatsaverAvailable, true);
     assert.deepEqual(looked, versioned ? [] : ['a1'], 'only an unknown version is looked up');
