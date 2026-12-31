@@ -7,9 +7,9 @@
  */
 export function prepareXrResolution(app) {
   const xr = app.xr, device = app.graphicsDevice;
-  const layer = /** @type {{framebufferWidth?: number, framebufferHeight?: number, width?: number, height?: number} | null} */ (xr?.session && (xr.xrBridge?.presentationLayer ?? xr.session.renderState.baseLayer));
-  const width = layer?.framebufferWidth ?? layer?.width;
-  const height = layer?.framebufferHeight ?? layer?.height;
+  const layer = /** @type {{framebufferWidth?: number, framebufferHeight?: number, textureWidth?: number, textureHeight?: number, width?: number, height?: number} | null} */ (xr?.session && (xr.xrBridge?.presentationLayer ?? xr.session.renderState.baseLayer));
+  const width = layer?.framebufferWidth ?? layer?.textureWidth ?? layer?.width;
+  const height = layer?.framebufferHeight ?? layer?.textureHeight ?? layer?.height;
   if (!device?.canvas || !Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
     return { prepared: false, cleanup() {} };
   }
