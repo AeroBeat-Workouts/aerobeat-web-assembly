@@ -1,5 +1,12 @@
 # Latest shared-screen release candidate
 
+**December 31, 5:58 PM ET — 18d, reject `swap31r1`; no publication.** Keep Latest `52814d32b` / `fa5e2a0`. a707 owns the corrected Assembly pin and phone selector. 81cfd will rebuild from the exact base, then repeat all staged checks and fresh review.
+
+- Problem and observed symptom: Preview on flat and IWER showed “Expert • AeroBeat” without ↺ and “Not played before · Click to change” instead of the fallback explanation. Phone timed out locating the row. See `evidence/5adly-staged-r1/`.
+- Root cause: `d1154b6db` still pins UI `fa5e2a0` in `scripts/release-fingerprint.js:18`. `scripts/integration-suppliers.js:25–35` archives that pin, not sibling HEAD. The supplier test also expects the old pin. Passing the new UI revision to packaging only labeled the build.
+- Evidence and reproduction: stage that pair, compare the Preview source in the resolved UI snapshot (`46ac8c4`, old) with sibling `e657c75` (`5c72767`, expected). The entry includes Game’s `providerFallback` but lacks “Playing the AeroBeat chart instead”. This rules out a browser cache or missing font as the cause of the missing code. The phone selector remains a separate uncertainty.
+- Failed approach: relying on the sibling revision and 29 passing tests. Corrective action: update both the Assembly UI commit/tree and expected test pin. Verification: compare the actual snapshot blob, require the tip in the new bundle and rerun Guest, flat, phone and immersive VR. No assumption about glyph visibility until captured.
+
 **December 31, 5:45 PM ET — 18d, stage provider fallback option A (#2664, `5adly`).** Both prior installs accepted. The rescheduled final #1731 check is finished. The glove tuner check released slot 2. Staging started at 5:49 PM ET on Chip’s internal disk.
 
 - **18c, #1731 (`52l8q`) remains unverified.** On `52814d32b`, Settings registered 50 right-hand timestamps and zero left-hand timestamps. No arm or selection occurred. The script hash matched and there were no page errors. This does not establish a product defect. No further attempts. Verified `.review/webcam27/queued31/lowpair/observed/proof31/report.json`.
