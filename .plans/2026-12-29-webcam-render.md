@@ -1,5 +1,7 @@
 # Keep flat webcam tracking responsive under render load
 
+Dec 31 — Derrick requested a separate Moto comparison on the review page. Keep Latest frozen. Scale the shared menu and workout canvas to 75% of its usual width and height in the review copy only. This matches the earlier 2 to 1.5 pixel ratio trial on dense displays. Use `?cvDispatch=current` on both links to show tracking without changing draw pacing. Verify synthetic Webcam on Chip and have 81cf publish the review link. Only Derrick’s Moto test can establish whether the tradeoff is worth it.
+
 Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275 · aerobeat-web-assembly-dqwve.2 (#2515) · Latest 31b8e2e68. Coordinator authorized targeted fix Dec 29. Tracker: dqwve-render-budget, dqwve-phone-age.
 
 On Moto, select Webcam and hold still on Home for the current-dispatch comparison at 480 px. Normal / Reduced / Normal returned 5.9 / 12.9 / 6.4 poses per second and 164 / 75.2 / 152.8 ms per inference. Detection stayed at 100%. Draws per second were 43.7 / 9 / 44.9. We want faster tracking without slowing game updates or forcing fast devices into the reduced test mode.
