@@ -13,8 +13,8 @@ const approved = {
   "@aerobeat/theme-frutiger-aero": "e53c25a", "@aerobeat/theme-frutiger-aqua": "40c6d28",
   "@aerobeat/theme-new-years": "48b3e44", "@aerobeat/theme-winter-holidays": "f9e4b93",
   "@aerobeat/web-api": "1c1b599", "@aerobeat/web-audio": "c1c9e9e", "@aerobeat/web-content": "46cd4a9",
-  "@aerobeat/web-content-authoring": "5beab77", "@aerobeat/web-contracts": "402b765", "@aerobeat/web-cv": "c76057d",
-  "@aerobeat/web-gameplay": "1171b28", "@aerobeat/web-hash": "60de87b", "@aerobeat/web-input": "862f506",
+  "@aerobeat/web-content-authoring": "5beab77", "@aerobeat/web-contracts": "e9b1285", "@aerobeat/web-cv": "c76057d",
+  "@aerobeat/web-gameplay": "ffe272b", "@aerobeat/web-hash": "60de87b", "@aerobeat/web-input": "862f506",
   "@aerobeat/web-renderer": "000337c", "@aerobeat/web-style": "c6f11dc", "@aerobeat/web-ui": "fa5e2a0",
   "@aerobeat/web-vendor-beatsaver": "8aa9fe7", "@aerobeat/web-vendor-cognito": "5730d85",
   "@aerobeat/web-vendor-mediapipe": "8514747", "@aerobeat/web-video": "eb48431"
