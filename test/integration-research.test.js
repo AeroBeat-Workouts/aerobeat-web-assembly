@@ -88,6 +88,9 @@ test("the bundle is a converted-charts bundle: BeatSaver 32ca9 song.egg by SHA-2
   assert.equal(bundle.version, 1);
   const m = bundle.audioManifest;
   assert.deepEqual({ provider: m.source.provider, mapId: m.source.mapId, entry: m.source.entry }, { provider: "beatsaver", mapId: "32ca9", entry: "song.egg" });
+  assert.equal(m.source.sourceVersionHash, "f7074c40d4835836e86bcbe800094cf30f8a8fa8");
+  assert.equal(m.source.sourceDownloadUrl, `https://r2cdn.beatsaver.com/${m.source.sourceVersionHash}.zip`);
+  assert.equal(m.source.archiveSha256, "f466faab2364eb9e439d7c8d673d6ac0743c91880a2061397b6b0d21d35f5322");
   assert.equal(m.verify.kind, "sha256");
   assert.match(m.verify.sha256, /^[0-9a-f]{64}$/u);
   assert.deepEqual(m.edits, { leadSeconds: 0, gainDb: 0 });
