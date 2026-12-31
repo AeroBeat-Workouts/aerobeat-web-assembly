@@ -13,11 +13,12 @@ import { tapGameplayCoordinator } from "../xr-capture.js";
 import { chartPhases, createTuningSong, loadLoopAudio } from "./song.js";
 import { createSimulatedAthlete } from "./hands.js";
 import { parseKneeSettingsFile, pickJsonFile } from "./settings-file.js";
+import { createTuningCalibrationScreen, cameraFailure } from "../tuning-calibration-screen.js";
 
 /* global __AEROBEAT_THEME_KITS__ */
 const LEVEL_NAMES = /** @type {Record<string,string>} */ ({ Easy: "Easy", Normal: "Normal", Hard: "Hard", Expert: "Expert", ExpertPlus: "Expert+" });
 const MODES = /** @type {const} */ (["flow", "boxing"]);
-const state = { mode: /** @type {"flow"|"boxing"} */ ("flow"), level: "Easy", kneesOnly: false, input: /** @type {"vr"|"webcam"|"mouse"} */ ("mouse"), status: "Loading the song from BeatSaver…" };
+const state = { mode: /** @type {"flow"|"boxing"} */ ("flow"), level: "Easy", kneesOnly: false, input: /** @type {"vr"|"ar"|"webcam"|"mouse"} */ ("mouse"), status: "Loading the song from BeatSaver…" };
 
 // ---------------------------------------------------------------------------
 // Settings: every mode × difficulty pair keeps its own values.
@@ -127,26 +128,46 @@ const leaveHosted = async () => {
 /** Simulated hands or the real camera; the real camera is let go when leaving Webcam. */
 const useSource = (/** @type {"mouse"|"webcam"} */ next) => { if (next === source) return; if (source === "webcam") realMedia?.video.teardownCameraStream?.(); source = next; };
 
-// VR, Webcam and Mouse: the first two force the game's own T-pose calibration before the loop.
+// VR, AR, Webcam and Mouse: the first three run the game's own calibration screen before the loop.
 let inputGen = 0;
-const PROMPTS = { xr: "VR calibration: T-pose, hold trigger or grip on each controller for 1 second.", webcam: "Webcam calibration: hold a T-pose to calibrate." };
-/** The game's native calibration (as the menu's setup screens use it): request, then wait for a measured T-pose. */
+const ceremony = createTuningCalibrationScreen({ menu, pc, game });
+/** The tuning panel steps aside while the calibration screen is up. @param {boolean} on */
+let panelHidden = false;
+const panelShown = (on) => { panelHidden = !on; for (const it of parts) if (it.target) it.target.disabled = !on; };
+/** The game's native calibration on its own setup screen (camera picture or headset prompt, T-pose, progress ring).
+ * Resolves true once measured; false when the athlete leaves it (Back, or another input). */
 async function calibrate(/** @type {"xr"|"webcam"} */ kind, /** @type {number} */ gen) {
-  say(PROMPTS[kind]);
-  if (kind === "webcam") game.setWebcamCalibrationCaptureEnabled(true);
-  let shown = "";
-  for (;;) {
-    if (gen !== inputGen) return false;
-    if (!game.bodyCalibration?.running) { await game.requestBodyCalibration({ source: kind, host: host() }); await sleep(100); continue; }
-    const snapshot = game.getBodyCalibrationSnapshot();
-    if (snapshot.status === "measured" && snapshot.measuredProfile) break;
-    const text = kind === "xr" && snapshot.progress > 0 ? `${PROMPTS.xr} ${Math.round(snapshot.progress * 100)}%` : PROMPTS[kind];
-    if (text !== shown) { shown = text; say(text); }
-    await sleep(100);
+  say(kind === "xr" ? "Calibrate: T-pose and hold the grips on each controller." : "Webcam setup: hold a T-pose to calibrate.");
+  let back = false, retry = false;
+  ceremony.show(kind, { back: () => { back = true; }, retry: () => { retry = true; } }); panelShown(false);
+  try {
+    for (;;) {
+      if (gen !== inputGen || back) return false;
+      if (retry) { retry = false; ceremony.show(kind, { back: () => { back = true; }, retry: () => { retry = true; } }); }
+      if (!game.bodyCalibration?.running && !(game.getBodyCalibrationSnapshot().status === "measured")) {
+        try {
+          if (kind === "webcam") game.setWebcamCalibrationCaptureEnabled(true);
+          await game.requestBodyCalibration({ source: kind, host: host() });
+        } catch (error) {
+          console.error(error);
+          ceremony.fail(kind === "webcam" ? cameraFailure(error) : `Couldn't start ${menu.xr?.mode === "ar" ? "AR" : "VR"}`);
+          while (gen === inputGen && !back && !retry) await sleep(100);
+          continue;
+        }
+        await sleep(100); continue;
+      }
+      const snapshot = game.getBodyCalibrationSnapshot();
+      if (snapshot.status === "measured" && snapshot.measuredProfile) break;
+      await sleep(100);
+    }
+    // Let "Calibration complete." show for a moment, as the menu's setup does.
+    await sleep(700);
+  } finally {
+    if (kind === "webcam") game.setWebcamCalibrationCaptureEnabled(false);
+    ceremony.hide(); panelShown(true);
   }
-  if (kind === "webcam") game.setWebcamCalibrationCaptureEnabled(false);
-  else await game.cancelBodyCalibration(); // VR keeps the measured body for the run, as the menu's setup does
-  say(`${kind === "xr" ? "VR" : "Webcam"} calibration complete`);
+  if (kind === "xr") await game.cancelBodyCalibration(); // VR keeps the measured body for the run, as the menu's setup does
+  say(`${kind === "xr" ? (menu.xr?.mode === "ar" ? "AR" : "VR") : "Webcam"} calibration complete`);
   return true;
 }
 /** Flat play with the current source (simulated hands or the webcam's measured calibration). */
@@ -163,18 +184,24 @@ const playMouse = () => run(async () => { if (xrOn()) return; await leaveHosted(
 const playWebcam = (gen = inputGen) => run(async () => {
   if (xrOn() || gen !== inputGen) return;
   await leaveHosted(); useSource("webcam");
-  if (await calibrate("webcam", gen)) await startFlat();
+  if (await calibrate("webcam", gen)) { await startFlat(); return; }
+  // Back on the calibration screen: play on with simulated hands.
+  if (gen === inputGen) { inputGen += 1; state.input = "mouse"; redrawAll(); useSource("mouse"); await startFlat(); }
 });
 async function startVr() {
   await loadBeat(); song.select(chosenChart()); game.kneeStrikeTuning = tuning();
   await game.playInHostedVr(host(), {}, {});
-  panelOnTop(); showHosted(true); say(`Playing ${label()} in VR`);
+  panelOnTop(); showHosted(true); say(`Playing ${label()} in ${menu.xr?.mode === "ar" ? "AR" : "VR"}`);
 }
 const playVr = (/** @type {boolean} */ fresh, gen = inputGen) => run(async () => {
   if (!xrOn() || gen !== inputGen) return;
   await leaveHosted(); useSource("mouse"); await loadBeat();
   // A new calibration on the VR tile; the loop's next pass keeps that T-pose.
-  if (fresh && !await calibrate("xr", gen)) return;
+  if (fresh && !await calibrate("xr", gen)) {
+    // Back on the headset calibration screen: leave VR/AR (onChange then plays on with simulated hands).
+    if (gen === inputGen) { state.input = "mouse"; redrawAll(); menu.xr.exit().catch(() => {}); }
+    return;
+  }
   await startVr();
 });
 /** @type {string[]} */ const trace = [];
@@ -203,15 +230,17 @@ const applyThen = (/** @type {() => Promise<unknown>} */ change) => run(async ()
   await ensurePlaying();
 });
 /** VR's native request stays on the click's own call stack. */
-function chooseInput(/** @type {"vr"|"webcam"|"mouse"} */ input) {
+function chooseInput(/** @type {"vr"|"ar"|"webcam"|"mouse"} */ input) {
   const before = state.input;
   inputGen += 1; state.input = input; redrawAll();
   if (game.bodyCalibration?.running) void game.cancelBodyCalibration().catch(() => {});
-  if (input === "vr") {
-    if (xrOn()) { void playVr(true); return; }
+  if (input === "vr" || input === "ar") {
+    if (xrOn() && menu.xr.mode === input) { void playVr(true); return; }
+    // VR <-> AR: end this session first; the next press enters the other one (the browser wants a fresh click).
+    if (xrOn()) { say(`Leaving ${menu.xr.mode.toUpperCase()}. Press ${input.toUpperCase()} again to enter it.`); state.input = before; redrawAll(); menu.xr.exit().catch(() => {}); return; }
     if (game.hostedFlat) void game.endHostedPlay("host").catch(() => {});
-    menu.xr.enter("vr").then(() => playVr(true), (/** @type {Error} */ error) => {
-      say(`VR: ${error.message}`); state.input = before; redrawAll(); void (before === "webcam" ? playWebcam() : playMouse());
+    menu.xr.enter(input).then(() => playVr(true), (/** @type {Error} */ error) => {
+      say(`${input.toUpperCase()}: ${error.message}`); state.input = before; redrawAll(); void (before === "webcam" ? playWebcam() : playMouse());
     });
     return;
   }
@@ -223,7 +252,7 @@ let wasXr = false;
 menu.xr.onChange(() => {
   if (xrOn() === wasXr) return;
   wasXr = xrOn();
-  if (!wasXr && state.input === "vr") state.input = "mouse";
+  if (!wasXr && (state.input === "vr" || state.input === "ar")) state.input = "mouse";
   build();
   // The head pose is still the flat eye on the first XR frame.
   if (wasXr) setTimeout(() => pose?.home(), 600);
@@ -318,7 +347,7 @@ function nudge(s, sign) {
 }
 
 const PLAYS = /** @type {const} */ ([[false, "Song", "Play the song with its notes and knee strikes."], [true, "Knees only", "Only knee strikes, over and over, to the same song."]]);
-const INPUTS = /** @type {const} */ ([["vr", "VR", "Play in the headset. Hold a T-pose to calibrate first."],
+const INPUTS = /** @type {const} */ ([["vr", "VR", "Play in the headset. Hold a T-pose to calibrate first."], ["ar", "AR", "Play in the headset with your room around you. Hold a T-pose to calibrate first."],
   ["webcam", "Webcam", "Play with your camera. Hold a T-pose to calibrate first."], ["mouse", "Mouse", "Play on screen with simulated hands, no calibration."]]);
 const IDLE_HELP = "Point at a setting to see what it does.";
 /** @type {Map<any,string>} */ let helpFor = new Map();
@@ -373,8 +402,8 @@ function build() {
     helpFor.set(grip, "Drag this bar to move the panel.");
     y += gripH + g;
   }
-  // How to play: VR or Webcam (each calibrates first), or Mouse (simulated hands, no calibration).
-  const inputW = (inner - 2 * g) / 3;
+  // How to play: VR, AR or Webcam (each calibrates first), or Mouse (simulated hands, no calibration).
+  const inputW = (inner - (INPUTS.length - 1) * g) / INPUTS.length;
   INPUTS.forEach(([input, name, help], i) => {
     const tile = add(`knee-input-${input}`, left + i * (inputW + g), y, inputW, k, (c, w, h) => {
       rowBackground(c, w, h); centred(c, name, w, h, state.input === input ? palette.highlight : palette.text);
@@ -554,10 +583,10 @@ function panelEngaged() {
     && pointer.y >= Math.min(...boxes.map((b) => b.top)) && pointer.y <= Math.max(...boxes.map((b) => b.bottom));
 }
 menu.app.on("update", (/** @type {number} */ dt) => {
-  const want = panelEngaged() ? 1 : REST_OPACITY;
+  const want = panelHidden ? 0 : panelEngaged() ? 1 : REST_OPACITY;
   panelOpacity += (want - panelOpacity) * Math.min(1, dt * 12);
   if (Math.abs(want - panelOpacity) < .005) panelOpacity = want;
-  for (const it of parts) it.fade = panelOpacity;
+  for (const it of parts) { it.fade = panelOpacity; if (it.root) it.root.enabled = panelOpacity > .01; }
   // One line on the panel explains the setting under the mouse or the VR ray.
   const hovered = parts.find((it) => it.target?.hover && helpFor.has(it)), next = hovered ? /** @type {string} */ (helpFor.get(hovered)) : IDLE_HELP;
   if (next !== helpText) { helpText = next; helpLine?.redraw(); }
@@ -635,7 +664,7 @@ addEventListener("resize", () => setTimeout(keepOnScreen, 300));
 setTimeout(keepOnScreen, 2000);
 build();
 
-Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, flatOffset, panelBox, trace, audioContexts, get overlayShown() { return overlay.style.display !== "none"; }, get source() { return source; }, calibration: () => game.getBodyCalibrationSnapshot(), settingsJson, loadSettingsText,
+Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, flatOffset, panelBox, trace, audioContexts, get overlayShown() { return overlay.style.display !== "none"; }, get source() { return source; }, get ceremony() { return ceremony.shown; }, calibration: () => game.getBodyCalibrationSnapshot(), settingsJson, loadSettingsText,
   part: (/** @type {string} */ name) => parts.find((it) => it.key === name) ?? null } });
 // Startup and any later stall heal themselves: a run that is not playing is restarted cleanly (a few tries, then the error stays on
 // the status line until a click). A browser that blocks sound until the page is clicked (every reload) gets a prompt instead,
@@ -649,6 +678,11 @@ const noGestureYet = () => navigator.userActivation ? !navigator.userActivation.
 const heldByBrowser = () => noGestureYet() && audioContexts.some((c) => c.state === "suspended");
 const startProblem = () => { const a = audioStatus(); return a.autoplayState === "blocked" || a.error?.code === "audio_autoplay_blocked" || heldByBrowser() ? "autoplay" : a.state === "error" ? `Music could not start: ${a.error?.message ?? "audio error"}` : game.lastError?.message ? `Could not start: ${game.lastError.message}` : null; };
 setInterval(() => {
+  // Webcam: the game pauses when the athlete holds a T-pose (its Pause gesture), but this page has no Pause screen to resume
+  // from, so the run sat frozen. Play on instead (the pose must be released before it can pause again).
+  if (!busy && !xrOn() && game.hostedFlat && session().state === "paused_manual" && session().pauseReason === "tpose") {
+    mark("tpose pause resumed"); void run(async () => { if (session().state === "paused_manual") { await game.resume(); game.setMenuOpen(false); } }); return;
+  }
   if (busy || xrOn() || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
   const s = session().state, playing = s === "playing" && game.hostedFlat && audioStatus().state === "playing";
   if (playing || s === "countdown") { stalledSince = 0; tries = 0; return; }
