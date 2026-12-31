@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**December 31, 5:45 PM ET — 18d, stage provider fallback option A (#2664, `5adly`).** Both prior installs accepted. The first final #1731 window went unused. 4e22 has one rescheduled window, 5:45–5:50 PM ET on `52814d32b`. Wait for release before building on Chip’s internal disk.
+**December 31, 5:45 PM ET — 18d, stage provider fallback option A (#2664, `5adly`).** Both prior installs accepted. The rescheduled final #1731 check is finished. Wait for the separate glove tuner check to release slot 2 before building on Chip’s internal disk.
+
+- **18c, #1731 (`52l8q`) remains unverified.** On `52814d32b`, Settings registered 50 right-hand timestamps and zero left-hand timestamps. No arm or selection occurred. The script hash matched and there were no page errors. This does not establish a product defect. No further attempts. Verified `.review/webcam27/queued31/lowpair/observed/proof31/report.json`.
 
 - 81cfd verified Game `d1154b6db` directly follows `52814d32b` and UI `e657c75` has only two provider commits since `fa5e2a0`. This explains a fallback chart in Preview without changing chart selection. No Demo or review page change. Confirm UI branch handling with bb75.
 - a707 checks silent Guest, flat before/after and hover, phone tap for tip then editor, and immersive VR capture showing ↺. Require fresh independent review and unchanged parents. Under bb75’s conditional approval, notify Daily, reverify staged checksums, install Latest Game only and verify served files and Guest. Roll back to `52814d32b` with `fa5e2a0` on failure. Stop by 11 PM ET.
