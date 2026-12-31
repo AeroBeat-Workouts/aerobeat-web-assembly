@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 31, 8:33 AM ET — #2506 offline retest passed.** bb75 approved one replacement. 81cf verified the 0400 internal copy and ran the real persisted-selection test with external fetch blocked. It passed 1/1 including exact package selection, rejection of wrong pairs and cancellation without late writes. Copy removed immediately; absence verified. Test-only `b858a7f38` pushed to `review/2506-native-selection`. Evidence: `.review/cal28dm/6b55-retest31b.tap`. No hosted playback claim.
+
+**Next:** 5ba9 confirmed #2551 run42 for 9d8e, Chip slot 1 and Quest 2, 8:40–8:55 AM ET (stop by 8:54). After release, hand Chip to 4e22 for #2642 `nizxq` then `52l8q`. Stage #1661 independently on `diff2625r2` when free, with network fetch denied. Send bb75 the staged result before requesting any install. Recheck all staged checksums immediately before any authorized install.
+
 **December 31, 8:19 AM ET — replacement #2551 built privately.** 81cf confirmed Latest remains `f6494100a`. bb75 approved one build of `eee469564`, no pictures or install. Chip `cg4fix31/retained` verified 355 files with renderer `000337c03`. Latest 1,887 passes vs candidate 1,891, with identical 34 failures and two skips. The first fetch guard also blocked embedded codec data. Use `op31proof/cg4fix31-{dataonly-rest,root,preview,dataonly-others}.tap` after correcting that restriction. Proposed 8:40–8:55 AM ET slot 1 through 5ba9 for 9d8e (Quest 2 use ≤14 minutes). Preserve `diff2625r2` for comparison.
 
 **Source checks.** #1661 `swa1a` `c74043005` corrected both vendor stubs. With fetch blocked the old test hit `NETWORK_DENIED`; the fix passed six tests including the specific audio digest rejection. One optional local-original test skipped. Treat the earlier unrestricted run as one 11,744,316-byte ZIP based on the verified archive identity, not a measured transfer. Evidence: `.review/cal28dm/swa1a-{denied,offline}.tap`.
