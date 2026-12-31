@@ -1,9 +1,8 @@
-# Webcam Boxing: apply the rotation settings Derrick tested
+# Webcam Boxing: bring the tuner's rotation behavior to Latest Game
 
-Bead `aerobeat-web-assembly-7jafd`. Owner: `pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275`. Derrick requested 200 ms Ease time in Latest Game on Dec 31 at 6:02 PM ET. Use the tuner export, not a new set of angles.
+Bead `aerobeat-web-assembly-7jafd`. Owner: `pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275`. On Dec 31 at 6:06 PM ET Derrick expanded the request to full tuner behavior. The Coordinator approved this plan at 6:08 PM ET. Do not install the settings alone.
 
-1. Start from Latest `52814d32b`. Compare the standalone tuner `CLu1vedw` and the game. The game has five poses. The tuner also has Idle, retraction and constrained turns. Confirm that boundary before changing behavior.
-2. Apply the approved settings. Preserve Flow, scales, scoring, manual pause and XR controller handling. Check exported values and the turn at 100 and 200 ms. Document results here.
-3. Publisher stages on exact current Latest. Check flat, emulated VR (IWER) and a silent synthetic webcam turn at 200 ms. Get fresh independent review of staged evidence. Keep the previous installed build for rollback. Publisher installs only after all pass, before 11:20 PM ET or after the next Daily. Confirm installed pin and result.
-
-Baseline: config and identity pass. The glove test expects a direct frame argument but Latest submits displayFrame. The live-state test fails at line 86 on an unrelated aftermath assertion before changes. Worker 0131d60d-f201-43cc-ab9f-bdb72aa6b221 owns only the glove tracker regression check.
+1. Done: start on Latest `52814d32b`. Bake the exported glove angles and 500 ms lookahead with easeOut at 200 ms (`392b57428`). Config, identity and the updated frame checks passed on source.
+2. Integrated on `52814d32b`: replace the five-pose selector with the webcam behavior from standalone tuner `CLu1vedw`. Integrate Idle, retraction, recovery, cuff-safe turns and directional pair timing. Keep the game equipment contract, Flow, scale, scoring, manual pause and controller handling. No tuning page or simulator in Game.
+3. Source checks on `52814d32b`: 48/48 turn and recovery tests passed, including all 40 directed turns and their interruptions. Frame integration, pause, rewind, config and identity passed. The live-state test reaches the same unrelated aftermath assertion as before (line 86, now 87). Confirm exact Latest and repeat on any changed base.
+4. Publisher stages after clearance. Verify flat, emulated VR (IWER) and silent synthetic Webcam Boxing in an assigned slot. Obtain a fresh independent review of the candidate and evidence. Only the publisher installs, and only if all pass by 10:45 PM ET; otherwise wait until tomorrow after the Daily-done note. Confirm the installed pin, result and rollback.

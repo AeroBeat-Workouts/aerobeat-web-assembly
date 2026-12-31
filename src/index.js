@@ -98,7 +98,7 @@ import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-cove
 import { isRecord, projectAftermathEntries, projectBombExplosions, projectHazardContactEvents, projectHostedGameplayFeedback } from "./gameplay-frame-effects.js";
 import { gameplayEquipmentRecords } from "./gameplay-equipment-records.js";
 import { equipmentColliderAnchors } from "./equipment-collider-anchors.js";
-import { boxingUpcomingActions, createGloveRotationTracker, gloveMotionVector, selectGloveState } from "./glove-rotation-states.js";
+import { createGloveRotationTracker } from "./glove-rotation-states.js";
 import { squareRadialSaberTarget } from "./saber-zone-direction.js";
 import { createFrameSplineEquipmentProjector, reprojectSplineEquipmentPose } from "./spline-equipment-projection.js";
 import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-sampler.js";
@@ -610,7 +610,6 @@ export class AeroGame extends HTMLElement {
     // session generation advances so an eased rotation never bleeds across a
     // session/mode change.
     this.gloveRotationTracker = createGloveRotationTracker();
-    this.gloveRotationSessionGeneration = -1;
     this.sessionActionGeneration = 0;
     this.sessionActionIntentOrdinal = 0;
     this.visualTestTransportArmedOrdinal = -1;
@@ -6161,44 +6160,15 @@ export class AeroGame extends HTMLElement {
   }
 
   /**
-   * 0.0.63 C3 (2m10): per-hand BOXING glove state-rotation for this frame.
-   *
-   * For each hand, the TARGET state is picked by `selectGloveState`: the
-   * PRIMARY selector is the next boxing note for THAT hand within
-   * `config.upcomingBeatWindowMs` ahead on the content timeline (the same
-   * projected `targets` the frame already carries); with no upcoming beat, the
-   * hand's recent real motion (from the exposed `saberWristHistory` window) is
-   * the fallback. The target state's configured angle is then eased per hand by
-   * the shared tracker over `config.ease` (durationMs + type). State persists
-   * across frames and resets on a session-generation change (see the reset
-   * call inside this method) so a stale eased angle never bleeds into a new
-   * session/mode.
+   * Predict each glove's pose from the displayed beats and wrist recovery.
+   * The game clock drives easing independently of the song timeline.
    *
    * @param {ReturnType<typeof createAeroGameServiceGraph>} graph
    * @param {{nowMs:number,targets:ReadonlyArray<unknown>}} frame - The exact frame that will be rendered.
    * @returns {{left: Readonly<{x:number,y:number,z:number,w:number}>, right: Readonly<{x:number,y:number,z:number,w:number}>}} Per-hand eased state quaternions.
    */
   computeBoxingStateRotations(graph, frame) {
-    if (this.gloveRotationSessionGeneration !== this.sessionGeneration) {
-      this.gloveRotationTracker.reset();
-      this.gloveRotationSessionGeneration = this.sessionGeneration;
-    }
-    const contentNowMs = Number(frame.nowMs);
-    const config = this.equipmentConfig.boxing.glove;
-    const upcoming = boxingUpcomingActions(frame.targets, contentNowMs, config.upcomingBeatWindowMs);
-    const gameplaySnapshot = graph.gameplay.getSnapshot();
-    const trackerNowMs = Number(gameplaySnapshot.session?.timestampMs ?? 0);
-    const endpointDurationMs = gameplaySnapshot.session?.state === "paused_manual" ? 0 : config.ease.durationMs;
-    const history = gameplaySnapshot.saberWristHistory ?? null;
-    const result = { left: null, right: null };
-    for (const hand of ["left", "right"]) {
-      const role = `${hand}_wrist`;
-      const motion = gloveMotionVector(history ? history[role] : null, trackerNowMs);
-      const state = selectGloveState(hand, motion, upcoming[hand] ?? null);
-      const targetEulerDeg = config.states[state].rotationEulerDeg;
-      result[hand] = this.gloveRotationTracker.tick(hand, targetEulerDeg, trackerNowMs, config.ease.type, endpointDurationMs);
-    }
-    return result;
+    return this.gloveRotationTracker.tick(this.equipmentConfig.boxing, frame, graph.gameplay.getSnapshot(), this.sessionGeneration);
   }
 
   /** Resolve one complete v4 neutral-center Flow quaternion target per hand. */
@@ -8021,6 +7991,7 @@ export class AeroGame extends HTMLElement {
       if (generation !== this.equipmentConfigIdentityGeneration || this.lifecycle !== "connected") return false;
       const session = this.graph?.gameplay.getSnapshot().session;
       const reseedVisualTest = Boolean(this.graph && this.sessionStartRequested && this.activeSessionAction === "test" && session?.purpose === "visual_test");
+      this.gloveRotationTracker.configure(candidate.boxing);
       this.equipmentConfig = candidate; this.equipmentConfigIdentity = identity;
       this.invalidateVisualTestInteraction(); this.gloveRotationTracker.reset();
       if (reseedVisualTest) this.configureGameplayFromContent(false, "visual_test");
