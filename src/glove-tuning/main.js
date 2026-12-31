@@ -9,7 +9,7 @@ import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
 import * as primitives from "@aerobeat/theme-frutiger-aqua/primitives";
 import { bindMenuTheme, createKit, setTheme, palette, fillPanel, rowBackground, rr, T, fitText, wrapLines } from "@aerobeat/web-ui/menu-kit";
 import { createMenu } from "../menu/index.js";
-import { renderOnboardingV2 } from "../integration/onboarding-v2.js";
+import { createTuningCalibrationScreen, cameraFailure } from "../tuning-calibration-screen.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { createAeroGameServiceGraph } from "../service-graph.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
@@ -231,30 +231,42 @@ const useSource = (/** @type {"mouse"|"webcam"} */ next) => { if (next === sourc
 
 let inputGen = 0;
 const WEBCAM_PROMPT = "Webcam calibration: hold a T-pose to calibrate.";
+const screen = createTuningCalibrationScreen({ menu, pc, game });
 /** The game's native webcam calibration (as the menu's setup screens use it): request, then wait for a measured T-pose. */
 async function calibrate(/** @type {number} */ gen) {
   say(WEBCAM_PROMPT);
-  const view = { step: "framing", returning: false, autoReturn: true, recalibrating: true, busy: true, continueEnabled: false, status: "Hold a T-pose to calibrate." };
-  const screen = renderOnboardingV2(kit, "setup-webcam", view, { back: () => chooseInput("mouse") });
   try {
     settingUpCamera = true;
     build();
-    screen.reveal({ delay: 0.15 });
+    screen.show("webcam", { back: () => chooseInput("mouse"), retry: () => chooseInput("webcam") });
     game.setWebcamCalibrationCaptureEnabled(true);
-    await game.requestBodyCalibration({ source: "webcam", host: host() });
-    while (gen === inputGen && game.bodyCalibration?.running) {
+    // A previous measurement can survive a switch to Mouse. Always request a new one.
+    try {
+      await game.requestBodyCalibration({ source: "webcam", host: host() });
+    } catch (error) {
+      if (gen === inputGen) screen.fail(cameraFailure(error));
+      while (gen === inputGen) await sleep(100);
+      return false;
+    }
+    while (gen === inputGen) {
       const snapshot = game.getBodyCalibrationSnapshot();
-      if (snapshot.status === "measured" && snapshot.measuredProfile) {
+      if (snapshot.source === "webcam" && snapshot.status === "measured" && snapshot.measuredProfile) {
+        await sleep(700);
+        if (gen !== inputGen) return false;
         say("Webcam calibration complete");
         return true;
       }
-      screen.update({ ...view, progress: snapshot.progress ?? null });
+      if (!game.bodyCalibration?.running) {
+        screen.fail("Webcam calibration stopped");
+        while (gen === inputGen) await sleep(100);
+        return false;
+      }
       await sleep(100);
     }
     return false;
   } finally {
     game.setWebcamCalibrationCaptureEnabled(false);
-    screen.remove();
+    screen.hide();
     settingUpCamera = false;
     build();
   }
