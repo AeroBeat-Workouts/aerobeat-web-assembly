@@ -185,7 +185,8 @@ async function resumeSong() {
   if (document.hidden || !game.hostedFlat) return;
   if (session().state === 'paused_manual') {
     await game.resume();
-    if (session().state !== 'playing') return;
+    // Manual resume enters a short countdown before playback advances.
+    if (!['countdown', 'playing'].includes(session().state)) return;
     game.setMenuOpen(false);
     say(source === 'webcam' ? 'Playing with your webcam' : `Playing: the ${state.hand} glove follows the mouse`);
   }
@@ -201,7 +202,8 @@ const { update: updateTransport, refresh: refreshPair } = createTransport({
     if (audioStatus().state === 'playing') await game.graph.audio.pause();
     chooseHand(note.hand);
     state.edit = note.sequence?.at(-1) ?? poseFor(note.hand, { family: note.family });
-    say(note.sequence ? note.sequence.map(key => STATE_NAMES[key]).join(' → ') : `Static note: ${note.hand} ${note.family}`);
+    say(note.sequence ? note.sequence.map(key => STATE_NAMES[key]).join(' → ')
+      : note.family === 'guard' ? 'Static note: both hands guard' : `Static note: ${note.hand} ${note.family}`);
     redrawAll();
   }),
   onResume: () => run(resumeSong),
@@ -454,10 +456,12 @@ function build() {
   const stateW = (inner + g) / GLOVE_STATES.length - g;
   GLOVE_STATES.forEach((key, i) => {
     const it = add(`glove-state-${key}`, left + i * (stateW + g), y, stateW, k, (c, w, h) => {
-      rowBackground(c, w, h); centred(c, STATE_NAMES[key], w, h, state.edit === key ? palette.highlight : palette.text); picked(c, w, h, state.edit === key);
-      for (const [hand, x] of /** @type {const} */ ([["left", 8], ["right", w - 30]])) if (handStates[hand].state === key) {
-        rr(c, x, 6, 22, 22, 6); c.fillStyle = palette.highlight; c.fill();
-        fitText(c, hand === "left" ? "L" : "R", x + 11, 6 + 11 + m.TEXT_MIN * .34, { size: m.TEXT_MIN * .9, align: "center", color: "#FFFFFF", max: 20 });
+      rowBackground(c, w, h);
+      fitText(c, STATE_NAMES[key], w / 2, h * .79, { size: m.BODY, align: 'center', color: state.edit === key ? palette.highlight : palette.text, max: w - 8 });
+      picked(c, w, h, state.edit === key);
+      for (const [hand, x] of /** @type {const} */ ([["left", 6], ["right", w - 26]])) if (handStates[hand].state === key) {
+        rr(c, x, 1, 20, 20, 5); c.fillStyle = palette.highlight; c.fill();
+        fitText(c, hand === "left" ? "L" : "R", x + 10, 11 + m.TEXT_MIN * .34, { size: m.TEXT_MIN * .9, align: "center", color: "#FFFFFF", max: 18 });
       }
     }, () => { if (state.edit === key) return; state.edit = key; for (const row of [...tiles, ...rows]) row.redraw(); });
     tiles.push(it); helpFor.set(it, `Edit the ${STATE_NAMES[key]} rotation. L and R show the state each glove is in right now.`);
