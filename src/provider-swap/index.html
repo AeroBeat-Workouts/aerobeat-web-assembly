@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroBeat review: chart provider swap</title>
+<style>
+  body{margin:0;background:#04263d;color:#fff;font:15px/1.4 system-ui,sans-serif}
+  header{padding:14px 18px}
+  h1{margin:0 0 4px;font-size:20px}
+  p{margin:0;color:#bcd6ea;max-width:1100px}
+  .bar{margin-top:10px;display:flex;gap:16px;align-items:center}
+  label{cursor:pointer;font-weight:600}
+  main{display:flex;gap:12px;padding:0 12px 16px;overflow-x:auto}
+  section{flex:1 0 640px;min-width:640px}
+  h2{margin:0 0 6px;font-size:17px;display:flex;justify-content:space-between;align-items:baseline}
+  h2 a{font-size:13px;font-weight:400;color:#9fd0ff}
+  iframe{display:block;width:100%;aspect-ratio:16/11.1;border:0;border-radius:10px;background:#8DBDE6}
+</style>
+</head>
+<body>
+<header>
+  <h1>Playlist Preview: chart provider swap</h1>
+  <p>"Glass Orbit" is set to BeatSaver Hard. When it has no BeatSaver Hard chart it plays the AeroBeat chart instead. Press <b>Swap</b> in each option to see the row change; <b>Reset</b> puts it back. Hover the row for the tip.</p>
+  <div class="bar"><label><input type="checkbox" id="short"> Short tip text</label></div>
+</header>
+<main>
+  <section><h2>A <a data-option="a" target="_blank">open alone</a></h2><iframe data-option="a" title="Option A"></iframe></section>
+  <section><h2>B <a data-option="b" target="_blank">open alone</a></h2><iframe data-option="b" title="Option B"></iframe></section>
+  <section><h2>A, Reduce Motion <a data-option="a-reduced" target="_blank">open alone</a></h2><iframe data-option="a-reduced" title="Option A, Reduce Motion"></iframe></section>
+</main>
+<script>
+  const short = document.getElementById('short');
+  const load = () => {
+    const suffix = short.checked ? '&short=1' : '';
+    for (const el of document.querySelectorAll('[data-option]')) {
+      const url = 'provider-swap.html?option=' + el.dataset.option + suffix;
+      if (el.tagName === 'IFRAME') el.src = url; else el.href = url;
+    }
+  };
+  short.addEventListener('change', load);
+  load();
+</script>
+</body>
+</html>
