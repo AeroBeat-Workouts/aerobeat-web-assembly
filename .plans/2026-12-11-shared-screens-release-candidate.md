@@ -4,7 +4,9 @@
 
 **December 31, 8:58 AM ET — two separate candidates staged, neither installed.** 81cf verified both 355-file sets on Chip and Pico against their own manifests. Both use `f6494100a` as base, not each other. #1661 `c74043005` passed 33 with one optional local original skipped, external fetch denied. The bundled JSON matches source. Sent bb75 the staged result. #2506 `b858a7f38` passed 27/27 supplier and preview tests. Evidence in `.review/cal28dm`: `swa1a-stage31.log`, `archive1661stage31/staged.sha` (899a1fe0), `native2506-stage31.log`, `native2506stage31/staged.sha` (804a57bb).
 
-**Next:** #2506 flat and emulated VR checks on the staged build with silent local fixtures, then fresh review and bb75 decision. Do not install either without explicit GO and fresh checksum verification. Leave both tuners untouched. 4e22 returned Chip at 8:56 AM ET after both hosted checks exited zero.
+**December 31, 9:04 AM ET — #1661 ready for a standalone decision.** Fresh independent review found no actionable issue: original index pins match 32ca9, payload, timing and audio digest are unchanged, and the emitted JSON `e8678159` matches source and its offline reference. Original-audio rebuild remains skipped. Preflight verified the rollback, all 355 staged files and seven expected responses locally (`archive1661stage31/preflight.log`). No install yet. 4e22 returned Chip at 8:56 AM ET after both hosted runs exited zero. Reserve five minutes after the Mixed repeat for 4e22’s wrist check against unchanged Latest `CdaAhEQP`.
+
+**Next:** 81cf requested bb75 GO for #1661 after the wrist check. Notify Daily and recheck all checksums immediately before install. Then rebuild #2506 on the new Latest, run flat and emulated VR with silent local fixtures, obtain fresh review and request a separate GO. Do not deploy the old #2506 stage or combine releases. Leave both tuners untouched.
 
 **#2551:** run42 finished all nine parts. 9d8e confirmed one-pass now draws on Quest 2. 5ba9 released at 8:52:15 AM ET. Preserve `cg4fix31` and `diff2625r2`. Slot 1 reserved for one Mixed repeat via 5ba9 at 9:15–9:23 AM ET, stop by 9:21:30 AM ET. No install.
 
