@@ -1,11 +1,14 @@
 # Latest shared-screen release candidate
 
-**December 31, 5:45 PM ET — 18d, stage provider fallback option A (#2664, `5adly`).** Both prior installs accepted. The rescheduled final #1731 check is finished. Wait for the separate glove tuner check to release slot 2 before building on Chip’s internal disk.
+**December 31, 5:45 PM ET — 18d, stage provider fallback option A (#2664, `5adly`).** Both prior installs accepted. The rescheduled final #1731 check is finished. The glove tuner check released slot 2. Staging started at 5:49 PM ET on Chip’s internal disk.
 
 - **18c, #1731 (`52l8q`) remains unverified.** On `52814d32b`, Settings registered 50 right-hand timestamps and zero left-hand timestamps. No arm or selection occurred. The script hash matched and there were no page errors. This does not establish a product defect. No further attempts. Verified `.review/webcam27/queued31/lowpair/observed/proof31/report.json`.
 
-- 81cfd verified Game `d1154b6db` directly follows `52814d32b` and UI `e657c75` has only two provider commits since `fa5e2a0`. This explains a fallback chart in Preview without changing chart selection. No Demo or review page change. Confirm UI branch handling with bb75.
+- 81cfd verified Game `d1154b6db` directly follows `52814d32b` and UI `e657c75` has only two provider commits since `fa5e2a0`. This explains a fallback chart in Preview without changing chart selection. At 5:48 PM ET bb75 confirmed: after QA and fresh GO, fast-forward UI main to `e657c75` alongside Game menu-integration. Leave Demo and the provider review page unchanged. Keep the deploy loop inactive.
+- **Staged, not installed:** `.review/cal28dm/swap31r1.log` records the exact Game and UI trees, 29/29 tests and 355/355 files. Manifest SHA-256 `317377b680f9eb935f659c6d05fc701480986943541a4498ee8fd6e2da5684b5`. Entry `CSC6lBr5` SHA-256 `2ca06a43ca5f603ca75d70ad55cf58748a4afc50fa7b4969db5ffd30d91b1fd0`. Handed off to a707.
 - a707 checks silent Guest, flat before/after and hover, phone tap for tip then editor, and immersive VR capture showing ↺. Require fresh independent review and unchanged parents. Under bb75’s conditional approval, notify Daily, reverify staged checksums, install Latest Game only and verify served files and Guest. Roll back to `52814d32b` with `fa5e2a0` on failure. Stop by 11 PM ET.
+
+**18e queued: knee rings (#2191, `ffqhu.1`).** After 5adly acceptance, 5824 rebases Assembly and the four renderer commits ending at `a73a825` on the exact installed pins. Do not replace the newer renderer with that old tip. Require units, 355/355, flat and emulated VR with knees enabled on the synthetic admin/paid route only, fresh review and rollback ready. If it cannot finish by 11 PM ET, put it first after the Daily.
 
 **December 31, 5:35 PM ET — 18b complete. Latest Game `52814d32b` passed installed Guest.** All four reports in `evidence/jmwu6-installed/` match the exact entry hash: af9 Hard and aa3 Expert in flat and emulated VR, 36/36, no page errors. Slot 2 released at 5:33 PM ET. a707 closed Privacy #2667 (`jmwu6`). No rollback. **18c:** 4e22 has the final five-minute #1731 (`52l8q`) slot. Await the cross-body result and release; no repeats.
 
