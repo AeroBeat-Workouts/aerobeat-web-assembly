@@ -164,7 +164,7 @@ for (const xr of [false, true]) test(`hosted ${xr ? 'XR' : 'camera'} publishes p
       playMovementFrameContext: () => null, holdCountdownForHostedWarm: () => false
     });
     for (const name of ['syncKneeCalibrationRequirement', 'updateCameraIdentity', 'updateWebcamPauseHold', 'bindPreparedKneeContent',
-      'pulseXrHits', 'adaptiveFrame', 'syncAudioForGameplay', 'syncDebugCameraControlState', 'renderVisualTestTransport',
+      'pulseXrHits', 'pulseXrKneeGuide', 'adaptiveFrame', 'syncAudioForGameplay', 'syncDebugCameraControlState', 'renderVisualTestTransport',
       'syncAbDownloadButton', 'renderRuntimePresentation']) game[name] = () => {};
     Object.assign(graph.video, { describeSurface: () => ({}) });
     Object.assign(graph.cv, { getLatestPoseFrame: () => null, getStatus: () => ({ running: false }) });

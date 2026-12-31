@@ -33,7 +33,7 @@ import { hostedFrameBreak } from "./hosted-frame-break.js";
 import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
 import { songPrepMeasure } from "./integration/next-song.js";
 import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
-import { pulseXrBombContacts, pulseXrJudgement, pulseXrSaberClash } from "./xr-hit-haptics.js";
+import { kneeGuideHandsInRange, pulseXrBombContacts, pulseXrJudgement, pulseXrKneeGuide, pulseXrSaberClash } from "./xr-hit-haptics.js";
 import { muffleNewBombContacts, syncHazardHeadFeedback } from "./hazard-muffle.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
@@ -47,7 +47,7 @@ import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent,
 import { nextRenderCutMs, authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt, laneSwitchYawOffset } from "./authored-transition-timeline.js";
 import { arThemeWindowForLane } from "./ar-theme-window.js";
 import { sha256Hex } from "@aerobeat/web-hash";
-import { createTestPresentationConfig, xrGloveMetresPerModelUnit, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
+import { createTestPresentationConfig, kneeGuideProgress, xrGloveMetresPerModelUnit, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
 import { createLiveCameraSourceDescriptor } from "@aerobeat/web-video";
 import { appMetadata } from "./release-metadata.js";
@@ -4183,6 +4183,7 @@ export class AeroGame extends HTMLElement {
           }
           this.songFever?.observe(graph.gameplay.getSnapshot());
           if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore, hazardOutcomesBefore);
+          if (this.xrPresentation) this.pulseXrKneeGuide(graph);
           muffleNewBombContacts(graph.hazardMuffle, graph.gameplay.getSnapshot(), hazardOutcomesBefore);
           if (webcamPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
@@ -5621,6 +5622,19 @@ export class AeroGame extends HTMLElement {
     }
     // r9y3j: a short strong rumble on both hands for each new bomb touch.
     pulseXrBombContacts(graph.renderer, graph.gameplay.getSnapshot().hazardOutcomes, hazardOutcomesBefore);
+  }
+
+  /** ffqhu: light rumble on each hand while its caught knee ring follows its guide dots
+   * within the strike's Closeness (pathRadius). The dots use the renderer's own eased clock. Never judges. */
+  pulseXrKneeGuide(graph) {
+    const snapshot = graph.gameplay.getSnapshot();
+    const last = this.xrKneeGuidePulseMs ?? { left: -Infinity, right: -Infinity };
+    if (snapshot.session?.state !== "playing" || this.menuOpen) { this.xrKneeGuidePulseMs = last; return; }
+    const tuning = this.kneeStrikeTuning ?? defaultKneeStrikeTuning, look = tuning.look;
+    const events = Array.isArray(this.renderEventSource) ? this.renderEventSource : [];
+    const pathRadiusFor = (eventId) => Number(events.find((entry) => entry?.eventId === eventId)?.kneeHandSequence?.pathRadius ?? tuning.judge.pathRadius);
+    const hands = kneeGuideHandsInRange(snapshot.kneeHandSequences, Number(snapshot.session.timelinePositionMs), (phases, nowMs) => kneeGuideProgress(phases, nowMs, look), pathRadiusFor);
+    this.xrKneeGuidePulseMs = pulseXrKneeGuide(graph.renderer, hands, performance.now(), last);
   }
 
   /** While the finished scene is kept, its sabers or gloves still follow the hands. Nothing is scored. */

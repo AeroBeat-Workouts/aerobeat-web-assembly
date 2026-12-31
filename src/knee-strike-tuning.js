@@ -13,7 +13,7 @@ export const defaultKneeStrikeTuning = freeze({
   timing: { Easy: null, Normal: null, Hard: null, Expert: null, ExpertPlus: null },
   /** Hands may leave the rings this long before the knee hit. */
   slamMs: null,
-  /** guideStartMs: the guide dots start leading down to the knee this long before the hit; guideCurve: 1 = steady, above 1 = late, fast drop. */
+  /** guideStartMs: how long before the hit the guide dots leave the rings and slam down to the knee (never before the slam starts, so values longer than the slam wait for it); guideCurve: 1 = steady, above 1 = linger high, then a late fast drop. */
   look: { spawnDistanceWorldUnits: null, flyInHeightWorldUnits: null, flyInMs: null, speedScale: 1, sizeScale: 1, guideStartMs: 1500, guideCurve: 1.5 },
   judge: {
     holdDurationMs: 50, contactToleranceMs: 100, freshnessMs: 150, maxSampleGapMs: 150, minimumConfidence: 0.6,
