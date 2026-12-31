@@ -1,6 +1,14 @@
 # Latest shared-screen release candidate
 
-**December 31, 7:12 AM ET — private comparisons; no install (81cf).** 4e22 has one guarded hosted glove check without seeking, then repeat calibration. After release, retry flat Flow on both retained builds with 9d8e’s `pvsong` driver. Send the picture table to bb75 before any Quest decision.
+**December 31, 7:34 AM ET — #2551 pictures accepted; no install (81cf).** 9d8e cleared Results. The silent, simulated VR rehearsal exited 0 at 7:36 AM ET. Home → Library → Preview → playing recorded 4,660 frames without a menu error. Flow reached 16.35 seconds with no game error and exited to Results. Both paths used the expected fallback, not proof of physical one-pass rendering. Blocked requests and a bookmarks fixture 404 remain in `.review/cal28dm/op31proof/op0/events.jsonl`. Next: run the declared unit suites in matching partitions, then verify knee rings. At 7:35 AM ET bb75 cancelled the Latest retry because `me91c` was specific to the knee page. Send both results to 9d8e and bb75. Quest 2 still needs bb75’s decision and 5ba9’s coordination. Recheck staged checksums immediately before any separately authorized install.
+
+`cg4q6`: flat Flow passed 3/3 per retained build. At 4 and 12 seconds, 2.533% and 3.410% of pixels differed by more than 32 grayscale levels. All 20 Results eye captures were complete. Page captures were blank once on the candidate and three times on Latest with 11 frames drawn each. These invalid pages do not establish a new regression. Both reviewers received the table. Evidence: `.review/cal28dm/op31proof/retry31.log` and the four song/repeat run logs.
+
+`kndq2`: 4e22 confirmed both hands returned to Idle from Guard and both fresh calibrations passed on hosted glove tuning. `me91c`: the knee-only coordinator omitted grip slide. 4e22’s first Latest check lacked the frame probe before navigation; no product verdict. Queue 5824’s corrected `ec73425d2` for offline verification after #2551. Require seven captures, a moving clock, positive frame count and no errors.
+
+`swa1a` #1661: pushed metadata and assertions at `981079619` and `0fa3094c2`. Focused testing remains due before the #2505 rerun with #2506. Chip cleanup removed 973 verified duplicate files; 10.23 GiB free. Preserving the required kits and #2551 makes 15 GiB unattainable from this directory alone. Reported to bb75.
+
+**Earlier checks, 7:12 AM ET:**
 
 `cg4q6` #2551: both builds passed 6/6 HUD checks. Eight frozen pairs differed by at most 0.132% of pixels above 8 grayscale levels. Look and Preview ran on both. Flat ended in Boxing, absent from this fixture: both reported `selected workout job Location unavailable`. Exclude both `playing.png` captures. Mixed changed equipment correctly on both. Mixed and Library both flagged blocked metadata attempts on both builds. 9d8e filed `x2hhu` for the driver gaps. The candidate Results page capture was blank (99.859% above 8), unlike the complete simulated eye view (0.040%). Repeat Results with ten page/eye pairs and frame counts per build after flat Flow; keep Quest on hold. Table sent to 9d8e; see `.review/cal28dm/op31proof/remaining.log`.
 
