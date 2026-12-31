@@ -2,11 +2,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { equipmentConfigDefaults } from "../src/equipment-config-defaults.js";
-import { canonicalEquipmentConfigJson, validateEquipmentConfig } from "../src/equipment-config.js";
+import { validateEquipmentConfig } from "../src/equipment-config.js";
 import { defaultGloveValues, gloveEquipmentConfig, gloveSettingsJson, parseGloveSettingsFile } from "../src/glove-tuning/settings-file.js";
 
-test("the page's defaults are the current build's glove values", () => {
-  assert.equal(canonicalEquipmentConfigJson(gloveEquipmentConfig(defaultGloveValues())), canonicalEquipmentConfigJson(validateEquipmentConfig(equipmentConfigDefaults)));
+test('the Dec 30 tuner defaults retain the five-state game contract', () => {
+  const values = defaultGloveValues();
+  assert.deepEqual(values.states.idleL, { x: 90, y: -90, z: 0 });
+  assert.deepEqual(values.states.idleR, { x: 90, y: 90, z: 0 });
+  const config = gloveEquipmentConfig(values);
+  assert.deepEqual(Object.keys(config.boxing.glove.states).sort(), ['guard', 'hookL', 'hookR', 'straight', 'uppercut']);
+  assert.deepEqual(config.boxing.glove.states.hookL.rotationEulerDeg, { x: 90, y: -90, z: -90 });
+  assert.deepEqual(config.boxing.glove.states.hookR.rotationEulerDeg, { x: 90, y: 90, z: 90 });
 });
 test("edited values reach only the boxing glove fields of a valid config", () => {
   const values = defaultGloveValues();
@@ -28,13 +34,16 @@ test("a downloaded file loads back exactly", () => {
 test('Idle is independent of Guard and survives a round trip without extending the game contract', () => {
   const values = defaultGloveValues();
   const before = gloveEquipmentConfig(values);
-  values.states.idle.z = -20;
+  values.states.idleL.z = -20;
   assert.deepEqual(gloveEquipmentConfig(values), before);
   const data = JSON.parse(gloveSettingsJson(values));
   assert.deepEqual(parseGloveSettingsFile(JSON.stringify(data)), { ok: true, values });
-  data.states.idle.z = 181;
+  data.states.idleL.z = 181;
   assert.equal(parseGloveSettingsFile(JSON.stringify(data)).ok, false);
-  delete data.states.idle;
+  delete data.states.idleL;
+  data.states.idleR = null;
+  assert.equal(parseGloveSettingsFile(JSON.stringify(data)).ok, false);
+  delete data.states.idleR;
   assert.deepEqual(parseGloveSettingsFile(JSON.stringify(data)), { ok: true, values: defaultGloveValues() });
 });
 test("bad files are refused whole with a plain message", () => {

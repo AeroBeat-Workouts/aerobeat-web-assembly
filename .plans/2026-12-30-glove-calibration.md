@@ -34,6 +34,16 @@ Remaining uncertainty: pause trigger likely held pose, not proven. True tab retu
 
 Knee Lead confirmed pause reason tpose on the same held fixture. Shared applyVisibility also sets document_hidden and intentionally leaves play paused on return. The glove page now keeps transport visible and offers Resume song on manual pause. Only a webcam T-pose pause in the first three seconds gets automatic recovery. No shared code changed. Guard coder finished; the chart already had six guards starting at 26.949 s. Added two earlier two-hand targets at 13.797 and 18.930 s. Parent verified 5/5 source tests including projection and original timing. Browser acceptance outstanding; check actual guard visibility, headed tab switch and held-pose recovery. Next source slice: trace glove orientation and integrate Idle and constrained turns.
 
+### Dec 30, 10:36 PM ET — defaults ready and motion recovery
+
+Coordinator released the read-only export. Use the newest Glitch values, including idleL/idleR and hookL/hookR, in the standalone tuner only. The model has knuckles at −Z, opening at +Z; the right mesh mirrors X only. In playfield space reject the 45° cones around −Z (note) and +Y (sky). Check after composing the base with the animated pose. All seven exported rotations clear both cones.
+
+After a hit, keep the strike while the hand follows through. Increase Idle as the hand slows and retracts toward rest. A timeout is only for lost tracking. Prefer Idle before the next pose unless the gap cannot fit it. Test the right hook → Idle → uppercut → Idle → straight example and a tight sequence. Defer incoming position and angle scoring. Verify on the real page before handoff.
+
+### 10:45 PM ET checkpoint
+
+The parsed private export matches the tuner defaults exactly. The shared equipment contract still receives only five poses. All 48 tuner tests passed, including 40 directed turns and their interrupted returns. The first build lacked tracked environments in the sparse checkout. Including assets produced private Cnh6ExvE. This is a build, not browser proof. Next: use the measured wrist history to drive recovery, add pair preview and save/load, then verify the actual page. Keep the Chip slot released through the restart. Staged check and Coordinator GO wait for Daily-done.
+
 ## Initial trace
 
 Derrick observed the knee playfield disappear after Webcam. Glove behavior is suspected, not observed. The prior glove run reached 7.68 seconds after a synthetic T-pose. In src/glove-tuning/main.js, chooseInput queues playWebcam; leaveHosted hides the field, calibrate reveals setup and waits while bodyCalibration.running. Only measured status with a profile returns true and triggers startFlat. A non-measured exit removes setup in finally without restarting play. A pending request or missing pose instead leaves setup active. Distinguish these by inspecting request outcome, status, visible controls and session state before making changes. No attempted fix yet.

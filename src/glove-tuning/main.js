@@ -15,13 +15,14 @@ import { createAeroGameServiceGraph } from "../service-graph.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { tapGameplayCoordinator } from "../xr-capture.js";
 import { createTransport } from "./transport.js";
-import { boxingUpcomingActions, gloveMotionVector, selectGloveState } from "../glove-rotation-states.js";
+import { boxingUpcomingActions } from "../glove-rotation-states.js";
+import { compilePoses, createTurnTracker, poseFor } from './turn.js';
 import { createTuningSong, loadSongAudio } from "./song.js";
 import { createMouseAthlete } from "./hands.js";
 import { GLOVE_EASE_TYPES, GLOVE_RANGES, GLOVE_STATES, defaultGloveValues, gloveEquipmentConfig, gloveSettingsJson, parseGloveSettingsFile, pickJsonFile } from "./settings-file.js";
 
 /* global __AEROBEAT_THEME_KITS__ */
-const STATE_NAMES = /** @type {Record<string,string>} */ ({ straight: "Straight", uppercut: "Uppercut", hookL: "Hook L", hookR: "Hook R", guard: "Guard" });
+const STATE_NAMES = /** @type {Record<string,string>} */ ({ idleL: 'Idle L', idleR: 'Idle R', straight: "Straight", uppercut: "Uppercut", hookL: "Hook L", hookR: "Hook R", guard: "Guard" });
 const state = { input: /** @type {"mouse"|"webcam"} */ ("mouse"), hand: /** @type {"left"|"right"} */ ("right"), edit: "straight", status: "Loading the song from BeatSaver…" };
 
 // ---------------------------------------------------------------------------
@@ -35,7 +36,10 @@ const settingsJson = () => gloveSettingsJson(values);
  */
 // The glove tracker re-targets by itself when a state angle, ease type or time changes, so no reset (that would flick the glove).
 // Recordings and score records keep the identity of the config the run started with; judging only needs it constant.
+let poses = compilePoses(values);
+const turn = createTurnTracker();
 function applyValues() {
+  poses = compilePoses(values);
   game.equipmentConfig = gloveEquipmentConfig(values);
 }
 
@@ -85,10 +89,9 @@ game.serviceGraphFactory = (/** @type {any} */ options) => {
 await customElements.whenDefined("aero-game");
 applyValues();
 
-// Which state each hand is in, and the note that chose it: the game's own pure selection, run on the very frame
-// the game is about to draw (this page's instance only; the game's own computation is called unchanged).
+// The tuner uses the game’s note window but owns its poses and safe turn paths.
 /** @typedef {{state:string,upcoming:{type:string,family:string,inMs:number}|null}} HandState */
-const handStates = /** @type {{nowMs:number,left:HandState,right:HandState}} */ ({ nowMs: 0, left: { state: "guard", upcoming: null }, right: { state: "guard", upcoming: null } });
+const handStates = /** @type {{nowMs:number,left:HandState,right:HandState}} */ ({ nowMs: 0, left: { state: 'idleL', upcoming: null }, right: { state: 'idleR', upcoming: null } });
 // Both the glove selector and renderer consume this same frame on the tuner only.
 // Do not let normal per-frame synchronization restart a deliberate hold.
 const syncSong = game.syncAudioForGameplay.bind(game);
@@ -105,19 +108,16 @@ game.rendererFrame = (/** @type {number|null} */ at) => {
     beatCenterMs: frame.nowMs + Math.min(150, game.equipmentConfig.boxing.glove.upcomingBeatWindowMs) };
   return { ...frame, targets: [target], aftermath: [], hazardContacts: [] };
 };
-const computeStates = Object.getPrototypeOf(game).computeBoxingStateRotations;
 game.computeBoxingStateRotations = (/** @type {any} */ graph, /** @type {any} */ frame) => {
-  try {
-    const config = game.equipmentConfig.boxing.glove, nowMs = Number(frame.nowMs), upcoming = boxingUpcomingActions(frame.targets, nowMs, config.upcomingBeatWindowMs);
-    const snapshot = graph.gameplay.getSnapshot(), trackerNowMs = Number(snapshot.session?.timestampMs ?? 0), history = snapshot.saberWristHistory ?? null;
-    handStates.nowMs = nowMs;
-    for (const hand of /** @type {const} */ (["left", "right"])) {
-      const next = upcoming[hand];
-      handStates[hand] = { state: selectGloveState(hand, gloveMotionVector(history ? history[`${hand}_wrist`] : null, trackerNowMs), next),
-        upcoming: next ? { type: next.family === "guard" ? "guard" : `${next.family}_${next.hand}`, family: next.family, inMs: next.beatCenterMs - nowMs } : null };
-    }
-  } catch (error) { console.error(error); }
-  return computeStates.call(game, graph, frame);
+  const nowMs = Number(frame.nowMs), upcoming = boxingUpcomingActions(frame.targets, nowMs, values.upcomingBeatWindowMs);
+  const clock = Number(graph.gameplay.getSnapshot().session?.timestampMs ?? 0);
+  handStates.nowMs = nowMs;
+  const resolve = (/** @type {'left'|'right'} */ hand) => {
+    const next = upcoming[hand], key = poseFor(hand, next);
+    handStates[hand] = { state: key, upcoming: next ? { type: next.kind === 'guard' ? 'guard' : `${next.family}_${next.hand}`, family: next.family, inMs: next.beatCenterMs - nowMs } : null };
+    return turn(hand, poses, key, clock, values.ease, game.sessionGeneration);
+  };
+  return { left: resolve('left'), right: resolve('right') };
 };
 
 const pc = await new Promise((resolve) => { const poll = () => { if (game.playcanvas) resolve(game.playcanvas); else setTimeout(poll, 50); }; poll(); });
@@ -302,7 +302,15 @@ const shown = (s) => s.choice ? GLOVE_EASE_TYPES[s.get()] : `${Math.round(s.get(
 function setValue(s, value) {
   if (!Number.isFinite(value)) return;
   const clamped = Math.max(s.min, Math.min(s.max, s.choice ? Math.round(value) : Math.round(value * 1000) / 1000));
-  s.set(clamped); applyValues(); for (const row of rows) row.redraw();
+  const previous = s.get();
+  s.set(clamped);
+  try { applyValues(); }
+  catch (error) {
+    s.set(previous);
+    if (!(error instanceof RangeError)) throw error;
+    say(`${error.message}. Kept previous value.`);
+  }
+  for (const row of rows) row.redraw();
 }
 /** @param {Stepper} s @param {number} sign */
 const nudge = (s, sign) => setValue(s, s.choice ? (s.get() + sign + GLOVE_EASE_TYPES.length) % GLOVE_EASE_TYPES.length : s.get() + sign * s.step);
@@ -328,7 +336,7 @@ function typeValue(/** @type {Stepper} */ s, /** @type {any} */ part) {
 function resetValues() {
   const fresh = defaultGloveValues();
   Object.assign(values.states, fresh.states); Object.assign(values.base, fresh.base); Object.assign(values.ease, fresh.ease); values.upcomingBeatWindowMs = fresh.upcomingBeatWindowMs;
-  applyValues(); for (const row of rows) row.redraw(); say("Back to the current build's values");
+  applyValues(); for (const row of rows) row.redraw(); say("Back to the tuner defaults");
 }
 function download() {
   const url = URL.createObjectURL(new Blob([settingsJson()], { type: "application/json" }));
@@ -341,7 +349,13 @@ function download() {
 function loadSettingsText(/** @type {string} */ text) {
   const result = parseGloveSettingsFile(text);
   if (!result.ok) { say(result.message); return false; }
-  Object.assign(values.states, result.values.states); Object.assign(values.base, result.values.base); Object.assign(values.ease, result.values.ease); values.upcomingBeatWindowMs = result.values.upcomingBeatWindowMs;
+  try { compilePoses(result.values); }
+  catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    say(`${error.message}. Nothing was changed.`);
+    return false;
+  }
+  Object.assign(values, result.values);
   applyValues(); for (const row of rows) row.redraw(); say("Loaded glove-rotation-tuning settings");
   return true;
 }
@@ -367,7 +381,7 @@ const FLAT_SCALE = .72;
 /** One line per hand: its state now and the note that picked it. @param {"left"|"right"} hand */
 const handLine = (hand) => {
   const h = handStates[hand], next = h.upcoming;
-  return `${hand === "left" ? "Left" : "Right"}: ${STATE_NAMES[h.state] ?? h.state} · ${next ? `next ${next.type} in ${Math.max(0, Math.round(next.inMs / 50) * 50)} ms` : "no note in window (motion)"}`;
+  return `${hand === "left" ? "Left" : "Right"}: ${STATE_NAMES[h.state] ?? h.state} · ${next ? `next ${next.type} in ${Math.max(0, Math.round(next.inMs / 50) * 50)} ms` : "no note in window"}`;
 };
 
 let settingUpCamera = false;
@@ -415,9 +429,9 @@ function build() {
   });
   y += headH + g;
   // The state selector: pick a state to edit; L and R mark the state each hand is in right now.
-  const fifthW = (inner - 4 * g) / 5;
+  const stateW = (inner + g) / GLOVE_STATES.length - g;
   GLOVE_STATES.forEach((key, i) => {
-    const it = add(`glove-state-${key}`, left + i * (fifthW + g), y, fifthW, k, (c, w, h) => {
+    const it = add(`glove-state-${key}`, left + i * (stateW + g), y, stateW, k, (c, w, h) => {
       rowBackground(c, w, h); centred(c, STATE_NAMES[key], w, h, state.edit === key ? palette.highlight : palette.text); picked(c, w, h, state.edit === key);
       for (const [hand, x] of /** @type {const} */ ([["left", 8], ["right", w - 30]])) if (handStates[hand].state === key) {
         rr(c, x, 6, 22, 22, 6); c.fillStyle = palette.highlight; c.fill();
@@ -456,7 +470,7 @@ function build() {
   const thirdW = (inner - 2 * g) / 3;
   helpFor.set(add("glove-download", left, y, thirdW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Download JSON", w, h, palette.highlight); }, download), "Save every glove rotation value to glove-rotation-tuning.json.");
   helpFor.set(add("glove-load", left + thirdW + g, y, thirdW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Load JSON", w, h, palette.highlight); }, loadSettings), "Load values saved with Download JSON, to carry on where you left off.");
-  helpFor.set(add("glove-reset", left + 2 * (thirdW + g), y, thirdW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Reset", w, h, palette.highlight); }, resetValues), "Put every value back to the current build's values.");
+  helpFor.set(add("glove-reset", left + 2 * (thirdW + g), y, thirdW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Reset", w, h, palette.highlight); }, resetValues), "Put every value back to the tuner defaults.");
 }
 function redrawAll() { for (const it of [...tiles, ...rows, heading]) it?.redraw(); }
 

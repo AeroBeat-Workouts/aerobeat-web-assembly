@@ -7,22 +7,25 @@ import { equipmentConfigDefaults } from "../equipment-config-defaults.js";
 import { EQUIPMENT_EASE_TYPES, GLOVE_STATE_KEYS, validateEquipmentConfig } from "../equipment-config.js";
 
 export const GLOVE_SETTINGS_SCHEMA = "aerobeat/glove_rotation_tuning", GLOVE_SETTINGS_VERSION = 1;
-export const GLOVE_STATES = GLOVE_STATE_KEYS, GLOVE_HANDS = Object.freeze(["left", "right"]), GLOVE_AXES = Object.freeze(["x", "y", "z"]);
+export const GLOVE_STATES = ['idleL', 'idleR', ...GLOVE_STATE_KEYS], GLOVE_HANDS = Object.freeze(["left", "right"]), GLOVE_AXES = Object.freeze(["x", "y", "z"]);
 export const GLOVE_EASE_TYPES = EQUIPMENT_EASE_TYPES;
 export const GLOVE_RANGES = Object.freeze({ angle: Object.freeze({ min: -180, max: 180 }), durationMs: Object.freeze({ min: 0, max: 2000 }), upcomingBeatWindowMs: Object.freeze({ min: 0, max: 3000 }) });
 
 /** @typedef {{x:number,y:number,z:number}} Euler */
 /** @typedef {{states:Record<string,Euler>,base:Record<string,Euler>,ease:{type:string,durationMs:number},upcomingBeatWindowMs:number}} GloveValues */
 
-/** The current build's values (equipment config defaults), as a fresh editable copy. @returns {GloveValues} */
+/** The Dec 30 tuner export, as a fresh editable copy. @returns {GloveValues} */
 export function defaultGloveValues() {
-  const boxing = equipmentConfigDefaults.boxing, euler = (/** @type {Euler} */ e) => ({ x: e.x, y: e.y, z: e.z });
   return {
-    states: { idle: euler(boxing.glove.states.straight.rotationEulerDeg),
-      ...Object.fromEntries(GLOVE_STATES.map((key) => [key, euler(boxing.glove.states[/** @type {keyof typeof boxing.glove.states} */ (key)].rotationEulerDeg)])) },
-    base: Object.fromEntries(GLOVE_HANDS.map((hand) => [hand, euler(boxing.perHand[/** @type {"left"|"right"} */ (hand)].rotationEulerDeg)])),
-    ease: { type: boxing.glove.ease.type, durationMs: boxing.glove.ease.durationMs },
-    upcomingBeatWindowMs: boxing.glove.upcomingBeatWindowMs
+    states: {
+      idleL: { x: 90, y: -90, z: 0 }, idleR: { x: 90, y: 90, z: 0 },
+      straight: { x: 0, y: 0, z: 0 }, uppercut: { x: 90, y: 0, z: 0 },
+      hookL: { x: 90, y: -90, z: -90 }, hookR: { x: 90, y: 90, z: 90 },
+      guard: { x: 90, y: 180, z: 0 }
+    },
+    base: { left: { x: 0, y: 0, z: 0 }, right: { x: 0, y: 0, z: 0 } },
+    ease: { type: 'easeOut', durationMs: 100 },
+    upcomingBeatWindowMs: 500
   };
 }
 
@@ -31,7 +34,7 @@ export function gloveEquipmentConfig(values) {
   const d = equipmentConfigDefaults, euler = (/** @type {Euler} */ e) => ({ x: e.x, y: e.y, z: e.z });
   return validateEquipmentConfig({ ...d, boxing: {
     perHand: Object.fromEntries(GLOVE_HANDS.map((hand) => [hand, { scale: d.boxing.perHand[/** @type {"left"|"right"} */ (hand)].scale, rotationEulerDeg: euler(values.base[hand]) }])),
-    glove: { states: Object.fromEntries(GLOVE_STATES.map((key) => [key, { rotationEulerDeg: euler(values.states[key]) }])), ease: { type: values.ease.type, durationMs: values.ease.durationMs }, upcomingBeatWindowMs: values.upcomingBeatWindowMs }
+    glove: { states: Object.fromEntries(GLOVE_STATE_KEYS.map((key) => [key, { rotationEulerDeg: euler(values.states[key]) }])), ease: { type: values.ease.type, durationMs: values.ease.durationMs }, upcomingBeatWindowMs: values.upcomingBeatWindowMs }
   } });
 }
 
@@ -63,10 +66,14 @@ export function parseGloveSettingsFile(text) {
     return { x: Number(record.x), y: Number(record.y), z: Number(record.z) };
   };
   /** @type {Record<string,Euler>} */ const states = {}, base = {};
-  for (const key of GLOVE_STATES) { const e = euler(data.states?.[key], `${key} rotation`); if (typeof e === "string") return no(e); states[key] = e; }
-  const idle = data.states.idle === undefined ? defaultGloveValues().states.idle : euler(data.states.idle, 'idle rotation');
-  if (typeof idle === 'string') return no(idle);
-  states.idle = idle;
+  const defaults = defaultGloveValues();
+  for (const key of GLOVE_STATES) {
+    const input = data.states?.[key];
+    const e = input === undefined && (key === 'idleL' || key === 'idleR')
+      ? defaults.states[key] : euler(input, `${key} rotation`);
+    if (typeof e === 'string') return no(e);
+    states[key] = e;
+  }
   for (const hand of GLOVE_HANDS) { const e = euler(data.base?.[hand], `${hand} base rotation`); if (typeof e === "string") return no(e); base[hand] = e; }
   if (!GLOVE_EASE_TYPES.includes(data.ease?.type)) return no(`Ease type must be one of ${GLOVE_EASE_TYPES.join(", ")}.`);
   const problem = number(data.ease?.durationMs, "Ease time", GLOVE_RANGES.durationMs) ?? number(data.upcomingBeatWindowMs, "Beat window", GLOVE_RANGES.upcomingBeatWindowMs);
