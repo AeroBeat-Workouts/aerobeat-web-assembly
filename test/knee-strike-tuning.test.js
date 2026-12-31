@@ -30,3 +30,23 @@ test("a knee is never projected as an ordinary note; only its result crosses for
 test("knee guide dots: start 1500 ms before the hit with a 1.5 easing unless the tuning page changes them", () => {
   assert.equal(tuning.look.guideStartMs, 1500); assert.equal(tuning.look.guideCurve, 1.5);
 });
+test("the knee strike editor's Ring lead sets the gap between the ring beat and the knee beat; rings, dots and knee still appear together (Derrick 6:05 PM ET Dec 31)", async () => {
+  const { buildGameplaySceneModel, timestampToWorldZ, defaultRendererTuning } = await import("@aerobeat/web-renderer");
+  const trails = { left: [{ x: 1, y: 2.8 }, { x: 1, y: .4 }], right: [{ x: 2, y: 2.8 }, { x: 2, y: .4 }] };
+  const hand = (p) => ({ cuePosition: p, actualPosition: null, actualProgress: null });
+  for (const ringLeadMs of [1200, 2000, 3000]) {
+    const editor = { ...tuning, timing: { ...tuning.timing, Hard: { prepMs: ringLeadMs + 1600, ringLeadMs } } };
+    const p = kneePhasesFor(phases, "Hard", editor);
+    assert.equal(p.contactMs - p.holdStartMs, ringLeadMs, "phases carry the editor's ring lead");
+    const view = { cuePhase: "hold", sequencePhase: "wait", active: true, expectedProgress: 0, contactTimeMs: null, hands: { left: hand(trails.left[0]), right: hand(trails.right[0]) } };
+    const sequence = { eventId: "k", beatCenterMs: p.contactMs, normalSpawnMs: p.contactMs - 1000, skyPreludeStartMs: p.contactMs - 2000, endpointSide: "left", phases: p, trails, view };
+    const at = (nowMs) => buildGameplaySceneModel({ presentation: "boxing_collider", nowMs, targets: [], kneeEnabled: true, timingWindowAfterMs: 200, kneeHandSequences: [sequence] }).objects.filter((o) => o.targetId === "k");
+    let appear = p.holdStartMs - 3000; while (at(appear).length === 0 && appear < p.holdStartMs) appear += 1;
+    const first = at(appear);
+    assert.equal(at(appear - 1).length, 0); assert.equal(first.length, 5, "rings, dots and knee appear together");
+    const ringZ = first.find((o) => o.id.endsWith("left-cue")).position.z, kneeZ = first.find((o) => o.id.endsWith("left-endpoint")).position.z;
+    assert.notEqual(ringZ, kneeZ, "ring beat and knee beat are not collapsed");
+    assert.equal(ringZ, timestampToWorldZ(p.holdStartMs, appear)); assert.equal(kneeZ, timestampToWorldZ(p.contactMs, appear));
+    assert.ok(Math.abs((ringZ - kneeZ) - ringLeadMs * defaultRendererTuning.worldUnitsPerMs) < 1e-9, "gap on the lane equals the editor's ring lead");
+  }
+});
