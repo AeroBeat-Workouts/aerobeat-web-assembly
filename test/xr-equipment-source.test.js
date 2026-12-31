@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
-import { equipmentEulerDegreesToQuaternion, isGameplayEvidenceSnapshot, multiplyEquipmentQuaternions, resolveSaberCapsule } from "@aerobeat/web-contracts";
+import { equipmentEulerDegreesToQuaternion, isBuiltGameplayInput, isGameplayEvidenceSnapshot, multiplyEquipmentQuaternions, resolveSaberCapsule } from "@aerobeat/web-contracts";
 import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrOrientationToJudge, xrSaberGripPose, xrSaberScale, xrSaberTipFromGripM, xrTposeCalibration } from "../src/xr-equipment-source.js";
 import { createXrKneeHandSequenceRuntimeConfig } from "../src/knee-hand-sequence-runtime.js";
 import { activeWorkoutHand, workoutEquipmentPosesMatch } from "../src/workout-modifiers.js";
@@ -545,4 +545,12 @@ test("VR saber on a held Touch controller: Derrick's tuned pose (roll -180, +6 c
   for (const controllers of [both, undefined]) assert.deepEqual(xrEquipmentFrame({ ...base, mode: "boxing", controllers, saberGrip: pitchOnly(45) }), xrEquipmentFrame({ ...base, mode: "boxing", controllers }));
   assert.throws(() => xrEquipmentFrame({ ...base, controllers: both, saberGrip: { ...xrSaberGripPose, offsetCm: Number.NaN } }), /xr_saber_grip_invalid/);
   assert.throws(() => xrEquipmentFrame({ ...base, controllers: both, saberGrip: /** @type {any} */ ({ pitchDeg: 0 }) }), /xr_saber_grip_invalid/);
+});
+
+test("the VR input snapshot is marked as built here and is safe to use without a copy", () => {
+  const grip = (x) => ({ position: metres(x, 1, 0.5), orientation: IDENTITY });
+  const frame = xrEquipmentFrame({ mode: "flow", grips: { left: grip(-0.5), right: grip(2.5) }, head: { position: metres(-0.5, 2.5, 0) }, calibration, identity: { frameSequence: 1, timestampMs: 10, sourceIdentity: "xr", calibrationId: "cal" }, configIdentity: CONFIG_IDENTITY, depth: true });
+  assert.ok(frame); assert.equal(isBuiltGameplayInput(frame.input), true);
+  const walk = (value) => { if (typeof value === "number") assert.ok(Number.isFinite(value) && !Object.is(value, -0)); else if (value && typeof value === "object") { assert.ok(Object.isFrozen(value)); Object.values(value).forEach(walk); } else assert.notEqual(value, undefined); };
+  walk(frame.input);
 });
