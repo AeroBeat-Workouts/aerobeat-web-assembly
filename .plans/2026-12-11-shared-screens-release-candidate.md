@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**December 31, 6:09 PM ET — 18d, only #2664 (`5adly`) is queued for Latest Game.** Privacy `52814d32b` / `fa5e2a0` remains installed. a707 is checking the corrected build. 81cfd owns verification and installation. No ref has moved for this change.
+
+- `swap31r2`: Assembly `c7a483d44` now pins UI `e657c75` in the release fingerprint and supplier test. Chip internal build passed 29/29 and produced 355 files. Resolved Preview blob `5c72767` and the new tip in `integration-L6-8L_ua.js` confirm the correction reached the bundle. Manifest `c79035b1dc03e4da3e341b7fbf04b8a4e5291a92ac8e610a6f43c796f8486cb8`. Never install r1.
+- Next: inspect flat hover, phone taps, immersive IWER ↺ and silent Guest evidence; require fresh independent GO. Transfer only the listed files when slot 2 returns. Verify rollback and all 355 checksums before advancing both branches and again immediately before installation. Notify Daily first. Verify installed bytes, served assets and Guest; roll back on failure. Keep Demo and the deploy loop untouched. Installer cutoff 10:45 PM ET; stop at 11 PM ET.
+- **18e removed:** `ffqhu.1` (#2633) knee rings have a timing mistake reported by Derrick. Do not install. `7jafd` glove Ease is held; no defaults-only build. Full tuner parity requires separate clearance. These decisions supersede older queue notes.
+
 **December 31, 5:58 PM ET — 18d, reject `swap31r1`; no publication.** Keep Latest `52814d32b` / `fa5e2a0`. a707 owns the corrected Assembly pin and phone selector. 81cfd will rebuild from the exact base, then repeat all staged checks and fresh review.
 
 - Problem and observed symptom: Preview on flat and IWER showed “Expert • AeroBeat” without ↺ and “Not played before · Click to change” instead of the fallback explanation. Phone timed out locating the row. See `evidence/5adly-staged-r1/`.
