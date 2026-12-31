@@ -25,11 +25,16 @@ assert.deepEqual(canonical.flow.saber.zones.edgeLeft.localRotationEulerDeg, { x:
 assert.deepEqual(canonical.flow.saber.zones.edgeRight.localRotationEulerDeg, { x:0, y:-90, z:0 });
 assert.equal(canonical.flow.saber.ease.durationMs, 1);
 assert.equal(canonical.flow.saber.blendRadius, 0.5);
-assert.deepEqual(canonical.boxing.perHand.left.rotationEulerDeg, { x:0, y:0, z:45 });
-assert.deepEqual(canonical.boxing.perHand.right.rotationEulerDeg, { x:0, y:0, z:45 });
-assert.deepEqual(canonical.boxing.glove.states.uppercut.rotationEulerDeg, { x:0, y:45, z:0 });
-assert.deepEqual(canonical.boxing.glove.states.hookL.rotationEulerDeg, { x:45, y:0, z:0 });
-assert.deepEqual(canonical.boxing.glove.states.hookR.rotationEulerDeg, { x:45, y:0, z:0 });
+for (const hand of ['left', 'right']) {
+  assert.deepEqual(canonical.boxing.perHand[hand], { scale:0.75, rotationEulerDeg:{ x:0, y:0, z:0 } });
+}
+assert.deepEqual(canonical.boxing.glove.states.straight.rotationEulerDeg, { x:0, y:0, z:0 });
+assert.deepEqual(canonical.boxing.glove.states.uppercut.rotationEulerDeg, { x:90, y:0, z:0 });
+assert.deepEqual(canonical.boxing.glove.states.hookL.rotationEulerDeg, { x:90, y:-90, z:-90 });
+assert.deepEqual(canonical.boxing.glove.states.hookR.rotationEulerDeg, { x:90, y:90, z:90 });
+assert.deepEqual(canonical.boxing.glove.states.guard.rotationEulerDeg, { x:90, y:-180, z:0 });
+assert.deepEqual(canonical.boxing.glove.ease, { type:'easeOut', durationMs:200 });
+assert.equal(canonical.boxing.glove.upcomingBeatWindowMs, 500);
 
 const yaml = serializeEquipmentConfigYaml(canonical);
 assert.equal(yaml, serializeEquipmentConfigYaml(canonical), "v4 serialization is byte deterministic");
@@ -41,8 +46,9 @@ for (const alias of ["rotationZDeg", "rotationDeg"]) assert.equal(yaml.includes(
 const fixturePath = resolve("scripts/fixtures/aerobeat-equipment-config-2026-09-25.yaml");
 const fixtureText = readFileSync(fixturePath, "utf8");
 assert.equal(createHash("sha256").update(fixtureText).digest("hex"), "25c487b1b20d31b146b01029e05f7624e1fc54b69feb51a9297596fbd8b9a066", "latest downloaded strict v4 fixture retains exact provenance bytes");
-assert.equal(yaml, fixtureText, "deterministic default export exactly reproduces the downloaded strict v4 fixture");
-assert.deepEqual(parseEquipmentConfigYaml(fixtureText), canonical, "latest downloaded strict v4 fixture exactly matches baked defaults");
+const historical = parseEquipmentConfigYaml(fixtureText);
+assert.equal(serializeEquipmentConfigYaml(historical), fixtureText, "historical v4 export remains byte-exact");
+assert.deepEqual(historical.flow, canonical.flow, "glove tuning leaves Flow unchanged");
 const v3FixtureText = readFileSync(resolve("scripts/fixtures/aerobeat-equipment-config-v3-downloaded.yaml"), "utf8");
 const parsedV3 = parseEquipmentConfigYaml(v3FixtureText);
 const rawV3 = parseYamlSubset(v3FixtureText);
@@ -79,7 +85,7 @@ assert.equal(migrated.flow.saber.zones.edgeBottom.headingDeg, -90);
 assert.deepEqual(migrated.boxing.glove.states.guard.rotationEulerDeg, { x:0, y:0, z:170 });
 assert.equal(Object.hasOwn(migrated.flow.saber.zones, "center"), false, "legacy center is validated then deleted");
 assert.equal(migrated.flow.perHand.right.scale, 2, "legacy gaps fill from baked defaults");
-assert.deepEqual(migrated.boxing.perHand.left.rotationEulerDeg, { x:0,y:0,z:45 }, "legacy gaps use downloaded defaults");
+assert.deepEqual(migrated.boxing.perHand.left.rotationEulerDeg, { x:0,y:0,z:0 }, "legacy gaps use baked defaults");
 assert.throws(() => parseEquipmentConfigYaml(`schema: "aerobeat/equipment_config"\nversion: 2\nflow:\n  perHand:\n    left:\n      rotationZDeg: 3\n`), /mixed legacy\/versioned/u);
 assert.throws(() => parseEquipmentConfigYaml(yaml.replace("rotationEulerDeg:\n        x: 0", "rotationZDeg: 1\n      rotationEulerDeg:\n        x: 0")), /mixed legacy\/versioned/u);
 assert.throws(() => parseEquipmentConfigYaml("flow:\n  saber:\n    zones:\n      center:\n        rotationDeg: nope\n"), /finite number/u);
