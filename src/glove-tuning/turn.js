@@ -1,3 +1,4 @@
+import { pairKey } from './settings-file.js';
 import { easeValue } from '../easing.js';
 import { equipmentEulerDegreesToQuaternion as rotation, multiplyEquipmentQuaternions as multiply, normalizeEquipmentQuaternion as normalize,
   slerpEquipmentQuaternionShortest as slerp } from '@aerobeat/web-contracts';
@@ -87,18 +88,24 @@ export function compilePoses(values) {
   return poses;
 }
 
+export function turnEase(values, hand, from, to) {
+  return values.pairs[pairKey(hand, from, to)] ?? values.ease;
+}
+
 export function createTurnTracker() {
   const hands = new Map();
-  return (hand, poses, key, now, ease, generation, limit = 1) => {
+  return (hand, poses, key, now, values, generation, limit = 1) => {
     const { base, targets } = poses[hand];
     const target = targets[key];
     let current = hands.get(hand);
     if (!current || current.generation !== generation || current.target !== target) {
       const start = current && current.generation === generation
         ? multiply(inverse(base), current.absolute) : target;
-      current = { generation, target, started: now, turn: planTurn(base, start, target) };
+      const from = current?.generation === generation ? current.key : key;
+      current = { generation, from, key, target, started: now, turn: planTurn(base, start, target) };
       hands.set(hand, current);
     }
+    const ease = turnEase(values, hand, current.from, key);
     const progress = ease.durationMs ? easeValue((now - current.started) / ease.durationMs, ease.type) : 1;
     const result = current.turn(Math.min(progress, limit));
     current.absolute = multiply(base, result);

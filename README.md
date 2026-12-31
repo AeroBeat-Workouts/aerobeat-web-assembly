@@ -18,6 +18,12 @@ Drawing and judging share one settings object, `src/knee-strike-tuning.js` (`def
 
 The tuning page (`knee-tuning.html`) runs the real game with a generated beat and simulated webcam hands. It needs no sign-in, sends no production requests and saves nothing. Choose Flow or Boxing, a difficulty and Auto Great, Good or Miss, then press Start, or use Play in VR on a headset (A / B move the rings earlier or later, X changes difficulty). Copy settings gives the JSON to hand back. Build it with `npx vite build -c vite.knee-tuning.config.js` into `dist-knee-tuning/` after staging suppliers.
 
+## Boxing glove rotation tuner
+
+On `glove-tuning.html`, choose Mouse or Webcam. Use **Static note** to hold a punch or a two-hand Guard. For a turn, choose the hand at the bottom, open **Turns**, pick From and To, then press **Preview**. Change the curve or milliseconds and preview again. **Right combo** shows Hook → Idle → Uppercut → Idle → Straight. **Resume song** returns to playback, including after a tab switch.
+
+Each turn setting applies to one hand in one direction. **Use default** clears just that override. **Download JSON** saves rotations and overrides; **Load JSON** restores them. Older files without overrides use the global ease. **Reset** restores all tuner defaults. In the song, retract after a punch to return toward Idle. Tight notes may skip Idle.
+
 ## Cover completion checks
 
 Home, Search, Library and Preview use the same completion history. Finishing a song alone or in a playlist counts at any score, mode or difficulty. A playlist requires one complete run. A check means a confirmed finish. Missing history or an unavailable service cannot earn a check.

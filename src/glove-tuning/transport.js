@@ -1,4 +1,7 @@
-/** @typedef {{hand:'left'|'right', family:'straight'|'hook'|'uppercut'}} StaticNote */
+import { GLOVE_EASE_TYPES, GLOVE_RANGES, pairKey } from './settings-file.js';
+import { turnEase } from './turn.js';
+
+/** @typedef {{hand:'left'|'right', family:'straight'|'hook'|'uppercut'|'guard', sequence?:string[]}} StaticNote */
 
 /** @param {number} ms */
 function clock(ms) {
@@ -6,8 +9,8 @@ function clock(ms) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-/** @param {{onSeek:(ms:number)=>void, onStatic:(note:StaticNote)=>void, onResume:()=>void}} actions */
-export function createTransport({ onSeek, onStatic, onResume }) {
+/** @param {{values:ReturnType<typeof import('./settings-file.js').defaultGloveValues>,onSeek:(ms:number)=>void, onStatic:(note:StaticNote)=>void, onResume:()=>void}} actions */
+export function createTransport({ values, onSeek, onStatic, onResume }) {
   const bar = document.createElement('section');
   bar.hidden = true;
   bar.setAttribute('aria-label', 'Glove tuning playback');
@@ -33,15 +36,56 @@ export function createTransport({ onSeek, onStatic, onResume }) {
   const family = document.createElement('select');
   family.setAttribute('aria-label', 'Punch type');
   family.append(new Option('Straight', 'straight'), new Option('Hook', 'hook'), new Option('Uppercut', 'uppercut'));
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  for (const control of [hand, family, toggle]) {
+  family.append(new Option('Guard', 'guard'));
+  const button = text => Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+  const toggle = button('Static note'), turns = button('Turns'), play = button('Preview'), example = button('Right combo');
+  const editor = document.createElement('div');
+  editor.style.cssText = `${controls.style.cssText};align-items:center;margin-top:5px;display:none`;
+  const select = (label, items) => {
+    const field = document.createElement('select');
+    field.setAttribute('aria-label', label);
+    for (const item of items) field.append(new Option(item, item));
+    return field;
+  };
+  const names = ['Idle', 'Guard', 'Straight', 'Hook', 'Uppercut'];
+  const from = select('From', names), to = select('To', names), curve = select('Pair ease', GLOVE_EASE_TYPES);
+  to.value = 'Hook';
+  const time = Object.assign(document.createElement('input'), { type: 'number', step: 'any', ...GLOVE_RANGES.durationMs });
+  time.setAttribute('aria-label', 'Pair time in milliseconds');
+  const reset = button('Use default');
+  const key = name => ['Idle', 'Hook'].includes(name) ? name.toLowerCase() + (hand.value === 'left' ? 'L' : 'R') : name.toLowerCase();
+  const pair = () => pairKey(hand.value, key(from.value), key(to.value));
+  function refresh() {
+    const ease = turnEase(values, hand.value, key(from.value), key(to.value));
+    curve.value = ease.type;
+    time.value = String(ease.durationMs);
+    reset.disabled = !values.pairs[pair()];
+    reset.style.opacity = reset.disabled ? '.55' : '1';
+  }
+  from.onchange = to.onchange = event => {
+    const other = event.target === from ? to : from;
+    if (from.value === to.value) other.selectedIndex = (other.selectedIndex + 1) % names.length;
+    refresh();
+  };
+  time.onchange = curve.onchange = () => {
+    if (time.value !== '' && time.validity.valid) values.pairs[pair()] = { type: curve.value, durationMs: time.valueAsNumber };
+    refresh();
+  };
+  reset.onclick = () => { delete values.pairs[pair()]; refresh(); };
+  turns.onclick = () => {
+    editor.style.display = editor.style.display === 'none' ? 'flex' : 'none';
+    turns.textContent = editor.style.display === 'none' ? 'Turns' : 'Hide turns';
+    refresh();
+  };
+  for (const control of [hand, family, toggle, turns, from, to, curve, time, reset, play, example]) {
     control.style.cssText = `font:inherit;color:#04283F;background:white;border:2px solid #1C9BE6;
       border-radius:12px;padding:5px 10px;cursor:pointer`;
   }
   toggle.style.minWidth = '124px';
-  controls.append(hand, family, toggle);
-  bar.append(controls, timeline);
+  time.style.width = '66px';
+  controls.append(hand, family, toggle, turns);
+  editor.append('From', from, 'to', to, curve, time, 'ms', reset, play, example);
+  bar.append(controls, editor, timeline);
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'click', 'keydown']) {
     bar.addEventListener(type, event => event.stopPropagation());
   }
@@ -50,7 +94,14 @@ export function createTransport({ onSeek, onStatic, onResume }) {
   let held = false;
   const showNote = () => onStatic(/** @type {StaticNote} */ ({ hand: hand.value, family: family.value }));
   toggle.onclick = () => held ? onResume() : showNote();
-  hand.onchange = family.onchange = () => { if (held) showNote(); };
+  hand.onchange = family.onchange = () => { refresh(); if (held) showNote(); };
+  const preview = sequence => onStatic(/** @type {StaticNote} */ ({ hand: hand.value, family: family.value, sequence }));
+  play.onclick = () => preview([key(from.value), key(to.value)]);
+  example.onclick = () => {
+    hand.value = 'right';
+    refresh();
+    preview(['hookR', 'idleR', 'uppercut', 'idleR', 'straight']);
+  };
 
   // Preview locally while dragging; seek the player only when the user commits.
   let scrubbing = false;
@@ -70,7 +121,7 @@ export function createTransport({ onSeek, onStatic, onResume }) {
     if (bar.hidden === visible) bar.hidden = !visible;
     if (!visible) { scrubbing = false; return; }
     held = paused || !!staticNote;
-    hand.disabled = family.disabled = paused;
+    hand.disabled = family.disabled = play.disabled = example.disabled = paused;
     if (paused) scrubbing = false;
     if (staticNote) {
       if (hand.value !== staticNote.hand) hand.value = staticNote.hand;
@@ -89,5 +140,5 @@ export function createTransport({ onSeek, onStatic, onResume }) {
       showTime();
     }
   }
-  return { update };
+  return { update, refresh };
 }

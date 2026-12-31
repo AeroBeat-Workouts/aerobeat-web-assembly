@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { equipmentConfigDefaults } from "../src/equipment-config-defaults.js";
 import { validateEquipmentConfig } from "../src/equipment-config.js";
-import { defaultGloveValues, gloveEquipmentConfig, gloveSettingsJson, parseGloveSettingsFile } from "../src/glove-tuning/settings-file.js";
+import { defaultGloveValues, gloveEquipmentConfig, gloveSettingsJson, pairKey, parseGloveSettingsFile } from "../src/glove-tuning/settings-file.js";
 
 test('the Dec 30 tuner defaults retain the five-state game contract', () => {
   const values = defaultGloveValues();
@@ -45,6 +45,35 @@ test('Idle is independent of Guard and survives a round trip without extending t
   assert.equal(parseGloveSettingsFile(JSON.stringify(data)).ok, false);
   delete data.states.idleR;
   assert.deepEqual(parseGloveSettingsFile(JSON.stringify(data)), { ok: true, values: defaultGloveValues() });
+});
+test('all 40 directed overrides round trip without changing shared equipment', () => {
+  const values = defaultGloveValues(), before = gloveEquipmentConfig(values);
+  assert.deepEqual(values.pairs, {});
+  assert.equal(pairKey('right', 'hookR', 'uppercut'), 'right:hookR:uppercut');
+  for (const hand of ['left', 'right']) {
+    const poses = ['straight', 'guard', 'uppercut', ...(hand === 'left' ? ['idleL', 'hookL'] : ['idleR', 'hookR'])];
+    for (const from of poses) for (const to of poses) {
+      if (from !== to) values.pairs[pairKey(hand, from, to)] = { type: 'linear', durationMs: from < to ? 0 : 2000 };
+    }
+  }
+  assert.equal(Object.keys(values.pairs).length, 40);
+  assert.deepEqual(parseGloveSettingsFile(gloveSettingsJson(values)), { ok: true, values });
+  assert.deepEqual(gloveEquipmentConfig(values), before);
+  const old = JSON.parse(gloveSettingsJson(values));
+  delete old.pairs;
+  assert.deepEqual(parseGloveSettingsFile(JSON.stringify(old)), { ok: true, values: defaultGloveValues() });
+});
+test('invalid pair maps, keys and timings reject the entire file', () => {
+  const file = JSON.parse(gloveSettingsJson(defaultGloveValues()));
+  const ease = { type: 'linear', durationMs: 100 };
+  for (const pairs of [null, [], false, 'bad',
+    ...['right:hookL:guard', 'left:straight:idleR', 'left:guard:guard', 'both:straight:guard', 'left:idle:guard', 'left:guard:straight:x'].map(key => ({ [key]: ease })),
+    ...[null, {}, { type: 'bounce', durationMs: 100 }, ...[-1, 2001, '100', undefined].map(durationMs => ({ type: 'linear', durationMs }))]
+      .map(value => ({ 'left:guard:straight': ease, 'right:hookR:uppercut': value }))]) {
+    const result = parseGloveSettingsFile(JSON.stringify({ ...file, pairs }));
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.message, /pair.*Nothing was changed/i);
+  }
 });
 test("bad files are refused whole with a plain message", () => {
   const good = JSON.parse(gloveSettingsJson(defaultGloveValues()));

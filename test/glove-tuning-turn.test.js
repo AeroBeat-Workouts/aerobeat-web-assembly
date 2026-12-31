@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { equipmentEulerDegreesToQuaternion as rotation, multiplyEquipmentQuaternions as multiply } from '@aerobeat/web-contracts';
 import { defaultGloveValues } from '../src/glove-tuning/settings-file.js';
-import { planTurn, safeArc } from '../src/glove-tuning/turn.js';
+import { compilePoses, createTurnTracker, planTurn, safeArc } from '../src/glove-tuning/turn.js';
 
 const angles = (x, y, z = 0) => rotation({ x, y, z });
 const identity = angles(0, 0);
@@ -32,6 +32,18 @@ for (const hand of ['left', 'right']) {
     });
   }
 }
+test('the tracker applies the selected direction only, then falls back to global timing', () => {
+  const values = defaultGloveValues(), poses = compilePoses(values), track = createTurnTracker();
+  values.pairs['right:hookR:uppercut'] = { type: 'linear', durationMs: 400 };
+  const tick = (key, at) => track('right', poses, key, at, values, 1);
+  const { base, targets } = poses.right;
+  tick('hookR', 0);
+  tick('uppercut', 100);
+  assert.deepEqual(tick('uppercut', 300), planTurn(base, targets.hookR, targets.uppercut)(.5));
+  assert.deepEqual(tick('uppercut', 500), targets.uppercut);
+  tick('hookR', 600);
+  assert.deepEqual(tick('hookR', 700), targets.hookR);
+});
 test('safe endpoints with an unsafe short arc take a continuous detour', () => {
   const a = angles(0, 120), b = angles(0, -120);
   assert.equal(safeArc(a, b), false);

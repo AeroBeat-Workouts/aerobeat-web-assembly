@@ -40,14 +40,15 @@ export function createRecovery() {
       }
       const remaining = next ? next.beatCenterMs - now : Infinity;
       // Reserve time for the incoming pose. Never snap through Idle on tight beats.
-      const canReturn = remaining > duration && (hit.returnedAt !== undefined || remaining >= 2 * duration);
+      const outgoing = duration(hit.key, idle), incoming = duration(idle, key);
+      const canReturn = remaining > incoming && (hit.returnedAt !== undefined || remaining >= outgoing + incoming);
       if (canReturn && hit.weight < 1) {
         hit.weight = hit.key === 'guard' ? 1 : retraction(hit, hand, sample, clock);
         if (!hit.weight) return { key: hit.key, limit: 1 };
         hit.returnedAt ??= clock;
         return { key: idle, limit: hit.weight };
       }
-      if (remaining > duration && clock - hit.returnedAt <= duration) return { key: idle, limit: 1 };
+      if (remaining > incoming && clock - hit.returnedAt <= outgoing) return { key: idle, limit: 1 };
       hands.delete(hand);
     }
     if (next) {

@@ -12,7 +12,22 @@ export const GLOVE_EASE_TYPES = EQUIPMENT_EASE_TYPES;
 export const GLOVE_RANGES = Object.freeze({ angle: Object.freeze({ min: -180, max: 180 }), durationMs: Object.freeze({ min: 0, max: 2000 }), upcomingBeatWindowMs: Object.freeze({ min: 0, max: 3000 }) });
 
 /** @typedef {{x:number,y:number,z:number}} Euler */
-/** @typedef {{states:Record<string,Euler>,base:Record<string,Euler>,ease:{type:string,durationMs:number},upcomingBeatWindowMs:number}} GloveValues */
+/** @typedef {{type:string,durationMs:number}} GloveEase */
+/** @typedef {{states:Record<string,Euler>,base:Record<string,Euler>,ease:GloveEase,pairs:Record<string,GloveEase>,upcomingBeatWindowMs:number}} GloveValues */
+
+/** @param {string} hand @param {string} from @param {string} to */
+export function pairKey(hand, from, to) {
+  return `${hand}:${from}:${to}`;
+}
+
+const validPairs = new Set();
+for (const hand of GLOVE_HANDS) {
+  const side = hand === 'left' ? 'L' : 'R';
+  const poses = [`idle${side}`, 'guard', 'straight', `hook${side}`, 'uppercut'];
+  for (const from of poses) for (const to of poses) {
+    if (from !== to) validPairs.add(pairKey(hand, from, to));
+  }
+}
 
 /** The Dec 30 tuner export, as a fresh editable copy. @returns {GloveValues} */
 export function defaultGloveValues() {
@@ -25,6 +40,7 @@ export function defaultGloveValues() {
     },
     base: { left: { x: 0, y: 0, z: 0 }, right: { x: 0, y: 0, z: 0 } },
     ease: { type: 'easeOut', durationMs: 100 },
+    pairs: {},
     upcomingBeatWindowMs: 500
   };
 }
@@ -40,7 +56,7 @@ export function gloveEquipmentConfig(values) {
 
 /** The Download JSON file text. @param {GloveValues} values */
 export function gloveSettingsJson(values) {
-  return JSON.stringify({ schema: GLOVE_SETTINGS_SCHEMA, version: GLOVE_SETTINGS_VERSION, states: values.states, base: values.base, ease: values.ease, upcomingBeatWindowMs: values.upcomingBeatWindowMs }, null, 2);
+  return JSON.stringify({ schema: GLOVE_SETTINGS_SCHEMA, version: GLOVE_SETTINGS_VERSION, states: values.states, base: values.base, ease: values.ease, pairs: values.pairs, upcomingBeatWindowMs: values.upcomingBeatWindowMs }, null, 2);
 }
 
 /**
@@ -78,7 +94,17 @@ export function parseGloveSettingsFile(text) {
   if (!GLOVE_EASE_TYPES.includes(data.ease?.type)) return no(`Ease type must be one of ${GLOVE_EASE_TYPES.join(", ")}.`);
   const problem = number(data.ease?.durationMs, "Ease time", GLOVE_RANGES.durationMs) ?? number(data.upcomingBeatWindowMs, "Beat window", GLOVE_RANGES.upcomingBeatWindowMs);
   if (problem) return no(problem);
-  return { ok: true, values: { states, base, ease: { type: data.ease.type, durationMs: data.ease.durationMs }, upcomingBeatWindowMs: data.upcomingBeatWindowMs } };
+  const { pairs: overrides = {} } = data;
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) return no('Pairs must be an object.');
+  /** @type {Record<string,GloveEase>} */ const pairs = {};
+  for (const [key, ease] of Object.entries(overrides)) {
+    if (!validPairs.has(key)) return no(`Unknown glove pair: ${key}.`);
+    if (!GLOVE_EASE_TYPES.includes(ease?.type)) return no(`Pair ${key} ease type must be one of ${GLOVE_EASE_TYPES.join(', ')}.`);
+    const error = number(ease.durationMs, `Pair ${key} ease time`, GLOVE_RANGES.durationMs);
+    if (error) return no(error);
+    pairs[key] = { type: ease.type, durationMs: ease.durationMs };
+  }
+  return { ok: true, values: { states, base, pairs, ease: { type: data.ease.type, durationMs: data.ease.durationMs }, upcomingBeatWindowMs: data.upcomingBeatWindowMs } };
 }
 
 /** Open the browser's file picker (inside the click) and resolve the chosen file's text, or null when cancelled. @returns {Promise<string|null>} */

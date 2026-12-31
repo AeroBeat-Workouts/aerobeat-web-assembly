@@ -5,7 +5,7 @@ import { createRecovery } from '../src/glove-tuning/recovery.js';
 const note = (family, beatCenterMs) => ({ kind: family === 'guard' ? 'guard' : 'punch', family, beatCenterMs });
 function right() {
   const recover = createRecovery();
-  return (t, next, x, y) => recover('right', next, t, t, x == null ? null : { t, x, y }, 1, 100);
+  return (t, next, x, y) => recover('right', next, t, t, x == null ? null : { t, x, y }, 1, () => 100);
 }
 
 test('right hook follows through across the body, retracts to Idle, uppercut, Idle, straight', () => {
@@ -36,11 +36,21 @@ test('only tight notes skip Idle and a missing wrist falls back after tracking l
   assert.equal(tick(380, null).key, 'idleR');
 });
 
+test('the available gap must fit both selected Idle turns', () => {
+  const duration = (from, to) => to === 'idleR' ? 160 : 80;
+  for (const gap of [239, 240]) {
+    const recover = createRecovery();
+    recover('right', note('guard', 100), 100, 100, null, 1, duration);
+    const result = recover('right', note('hook', 110 + gap), 110, 110, null, 1, duration);
+    assert.equal(result.key, gap === 240 ? 'idleR' : 'hookR');
+  }
+});
+
 test('guard releases even with extended wrists; hands and sessions stay independent', () => {
   const recover = createRecovery();
   const sample = { t: 100, x: 1.5, y: 2 };
-  assert.equal(recover('left', note('guard', 100), 100, 100, sample, 1, 100).key, 'guard');
-  assert.equal(recover('left', null, 101, 101, sample, 1, 100).key, 'idleL');
-  assert.equal(recover('right', note('hook', 200), 130, 130, sample, 1, 100).key, 'hookR');
-  assert.equal(recover('right', null, 140, 140, sample, 2, 100).key, 'idleR');
+  assert.equal(recover('left', note('guard', 100), 100, 100, sample, 1, () => 100).key, 'guard');
+  assert.equal(recover('left', null, 101, 101, sample, 1, () => 100).key, 'idleL');
+  assert.equal(recover('right', note('hook', 200), 130, 130, sample, 1, () => 100).key, 'hookR');
+  assert.equal(recover('right', null, 140, 140, sample, 2, () => 100).key, 'idleR');
 });

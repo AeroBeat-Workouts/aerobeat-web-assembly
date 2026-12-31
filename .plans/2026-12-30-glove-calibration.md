@@ -2,7 +2,7 @@
 
 P1 aerobeat-web-assembly-t0zke, discovered from ffqhu. Owner: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Dec 30, 10:06 PM ET. Confirmed playback pause hides the transport. Tab trigger not yet verified. Existing tracker keys tuner-webcam and tuner-mouse remain historical, not new results.
 
-**Next check:** Compare the knee reproduction with the hosted glove page. Coordinator confirmed standalone Mouse and Webcam only. VR/AR is an unapproved decision follow-up (2ddq9). Baseline: the Dec 29 hosted CLj7KNH7 baseline (fix/ii7yr-tuner at 6841ee17f) exposes Mouse and Webcam only. Game 3e6925d8d has knee-tuning but no glove-tuning entry. Do not add XR buttons without an explicit scope decision. Knee Lead owns knee and shared runtime fixes first. Glove Lead owns glove-specific tests and changes only. During Daily, offline and code work only.
+**Next check:** Run private DcaUsCJu in the requested headed Chip slot. Check real tab return, Resume song, static Guard, both hands’ Turns previews, Right combo, JSON and Webcam calibration. Await knee handoff and fresh review before publisher coordination. Coordinator confirmed standalone Mouse and Webcam only. VR/AR is an unapproved decision follow-up (2ddq9). Baseline: the Dec 29 hosted CLj7KNH7 baseline (fix/ii7yr-tuner at 6841ee17f) exposes Mouse and Webcam only. Game 3e6925d8d has knee-tuning but no glove-tuning entry. Do not add XR buttons without an explicit scope decision. Knee Lead owns knee and shared runtime fixes first. Glove Lead owns glove-specific tests and changes only. During Daily, offline and code work only.
 
 1. Reproduce using the assigned browser window, silent fixture and genuine camera setup. Check framing without a T-pose, measured pose, cancel and camera refusal. Record what is visible and whether play and controls return. No external song access.
 2. Compare with knee findings. Apply only a demonstrated glove-specific correction after the knee handoff. Protect Mouse, static note, rotation and seek. Run targeted tests and the actual built page.
@@ -49,6 +49,12 @@ The parsed private export matches the tuner defaults exactly. The shared equipme
 Private Du__Sb6b built with per-hand retraction. All 51 source tests passed. The right hook test holds the extension through 1 second before moving down and right, through Idle, uppercut, Idle and straight. A fast arrival at rest still has partial weight until speed settles. A stale wrist falls back after 250 ms. These are source checks, not a feel or camera verdict. The Chip slot is released. No publication or install.
 
 Resume after the Pico restart with From/To tuning on the real panel. Use the same turn path in preview and song. Save/load overrides without adding fields to the shared contract. Include the right-hand sequence, static guard and checks for bad edits. Check which UI package supplies the calibration screen before browser QA. Ask the scheduler for a headed window when ready. During Daily only offline/code work; staged check and GO after Daily-done. Keep the original acceptance rows historical.
+
+### Dec 30, 11:13 PM ET — ready for assigned browser QA
+
+Private DcaUsCJu built; 55/55 source tests passed. Turns previews and the song now use the same constrained tracker. The gap decision uses both configured Idle legs. The bottom controls include static Guard and Right combo. README describes the controls. Coder 095dc71d-8e66-4e6d-8369-b02816861c5f was verified running and finished the optional v1 pair map and tests. Parent inspected and integrated the diff. Old files use global timing. No shared game contract change.
+
+Scheduler confirmed no pre-Daily slot. Retain this build until the Coordinator assigns a fresh headed window after Daily-done. No browser, installed or publication claim. Verify with silent input, including a genuine tab visibility change, controls after return, guard rendering and pair timing. Capture the actual build for fresh review.
 
 ## Initial trace
 

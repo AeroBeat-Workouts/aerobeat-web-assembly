@@ -16,7 +16,7 @@ import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { tapGameplayCoordinator } from "../xr-capture.js";
 import { createTransport } from "./transport.js";
 import { boxingUpcomingActions } from "../glove-rotation-states.js";
-import { compilePoses, createTurnTracker, poseFor } from './turn.js';
+import { compilePoses, createTurnTracker, poseFor, turnEase } from './turn.js';
 import { createRecovery } from './recovery.js';
 import { createTuningSong, loadSongAudio } from "./song.js";
 import { createMouseAthlete } from "./hands.js";
@@ -64,8 +64,9 @@ const live = (key, sim) => {
 };
 /** The mouse over the canvas (client and canvas pixels); read by the simulated glove. @type {{clientX:number,clientY:number,x:number,y:number}|null} */ let pointer = null;
 /** @type {ReturnType<typeof createMouseAthlete>|null} */ let athlete = null;
-/** @type {{hand:'left'|'right',family:'straight'|'hook'|'uppercut'} | null} */
+/** @type {import('./transport.js').StaticNote | null} */
 let staticNote = null;
+let previewIndex = 0, previewUntil = 0;
 /** @type {any} */ let seekClock = null;
 game.serviceGraphFactory = (/** @type {any} */ options) => {
   const base = /** @type {any} */ (createAeroGameServiceGraph(options));
@@ -108,7 +109,9 @@ game.rendererFrame = (/** @type {number|null} */ at) => {
     cell: left ? 5 : 6, cells: [], judgement: 'pending',
     direction: family === 'hook' ? (left ? 'right' : 'left') : family === 'uppercut' ? 'up' : null,
     beatCenterMs: frame.nowMs + Math.min(150, game.equipmentConfig.boxing.glove.upcomingBeatWindowMs) };
-  return { ...frame, targets: [target], aftermath: [], hazardContacts: [] };
+  const guard = { ...target, kind: 'guard', hand: 'both', lane: 'both', cells: [9, 10], cell: 9 };
+  const targets = staticNote.sequence ? [] : [family === 'guard' ? guard : target];
+  return { ...frame, targets, aftermath: [], hazardContacts: [] };
 };
 game.computeBoxingStateRotations = (/** @type {any} */ graph, /** @type {any} */ frame) => {
   const nowMs = Number(frame.nowMs), upcoming = boxingUpcomingActions(frame.targets, nowMs, values.upcomingBeatWindowMs);
@@ -116,10 +119,22 @@ game.computeBoxingStateRotations = (/** @type {any} */ graph, /** @type {any} */
   handStates.nowMs = nowMs;
   const resolve = (/** @type {'left'|'right'} */ hand) => {
     const next = upcoming[hand], sample = snapshot.saberWristHistory?.[`${hand}_wrist`]?.at(-1);
+    const duration = (/** @type {string} */ from, /** @type {string} */ to) => turnEase(values, hand, from, to).durationMs;
+    if (staticNote?.sequence && staticNote.hand === hand) {
+      const sequence = staticNote.sequence, at = performance.now();
+      if (!previewUntil) previewUntil = at + 600;
+      else if (at >= previewUntil && previewIndex < sequence.length - 1) {
+        previewUntil = at + duration(sequence[previewIndex], sequence[previewIndex + 1]) + 550;
+        previewIndex++;
+      }
+      const key = sequence[previewIndex];
+      handStates[hand] = { state: key, upcoming: null };
+      return turn(hand, poses, key, at, values, staticNote);
+    }
     const { key, limit } = staticNote ? { key: poseFor(hand, next), limit: 1 }
-      : recover(hand, next, nowMs, clock, sample, game.sessionGeneration, values.ease.durationMs);
+      : recover(hand, next, nowMs, clock, sample, game.sessionGeneration, duration);
     handStates[hand] = { state: key, upcoming: next ? { type: next.kind === 'guard' ? 'guard' : `${next.family}_${next.hand}`, family: next.family, inMs: next.beatCenterMs - nowMs } : null };
-    return turn(hand, poses, key, clock, values.ease, game.sessionGeneration, limit);
+    return turn(hand, poses, key, clock, values, game.sessionGeneration, limit);
   };
   return { left: resolve('left'), right: resolve('right') };
 };
@@ -176,15 +191,17 @@ async function resumeSong() {
   }
   await releaseNote();
 }
-const { update: updateTransport } = createTransport({
+const { update: updateTransport, refresh: refreshPair } = createTransport({
+  values,
   onStatic: note => run(async () => {
     if (session().state !== 'playing') return;
     recover = createRecovery();
+    previewIndex = previewUntil = 0;
     staticNote = note;
     if (audioStatus().state === 'playing') await game.graph.audio.pause();
     chooseHand(note.hand);
-    state.edit = note.family === 'hook' ? (note.hand === 'left' ? 'hookL' : 'hookR') : note.family;
-    say(`Static note: ${note.hand} ${note.family}`);
+    state.edit = note.sequence?.at(-1) ?? poseFor(note.hand, { family: note.family });
+    say(note.sequence ? note.sequence.map(key => STATE_NAMES[key]).join(' → ') : `Static note: ${note.hand} ${note.family}`);
     redrawAll();
   }),
   onResume: () => run(resumeSong),
@@ -316,7 +333,7 @@ function setValue(s, value) {
     if (!(error instanceof RangeError)) throw error;
     say(`${error.message}. Kept previous value.`);
   }
-  for (const row of rows) row.redraw();
+  refreshPair(); for (const row of rows) row.redraw();
 }
 /** @param {Stepper} s @param {number} sign */
 const nudge = (s, sign) => setValue(s, s.choice ? (s.get() + sign + GLOVE_EASE_TYPES.length) % GLOVE_EASE_TYPES.length : s.get() + sign * s.step);
@@ -340,9 +357,8 @@ function typeValue(/** @type {Stepper} */ s, /** @type {any} */ part) {
 }
 
 function resetValues() {
-  const fresh = defaultGloveValues();
-  Object.assign(values.states, fresh.states); Object.assign(values.base, fresh.base); Object.assign(values.ease, fresh.ease); values.upcomingBeatWindowMs = fresh.upcomingBeatWindowMs;
-  applyValues(); for (const row of rows) row.redraw(); say("Back to the tuner defaults");
+  Object.assign(values, defaultGloveValues());
+  applyValues(); refreshPair(); for (const row of rows) row.redraw(); say("Back to the tuner defaults");
 }
 function download() {
   const url = URL.createObjectURL(new Blob([settingsJson()], { type: "application/json" }));
@@ -362,7 +378,7 @@ function loadSettingsText(/** @type {string} */ text) {
     return false;
   }
   Object.assign(values, result.values);
-  applyValues(); for (const row of rows) row.redraw(); say("Loaded glove-rotation-tuning settings");
+  applyValues(); refreshPair(); for (const row of rows) row.redraw(); say("Loaded glove-rotation-tuning settings");
   return true;
 }
 const loadSettings = () => { void pickJsonFile().then((text) => { if (text !== null) loadSettingsText(text); }); };
