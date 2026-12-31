@@ -5256,6 +5256,7 @@ export class AeroGame extends HTMLElement {
    * @param {"completed"|"stopped"|"restart"} reason
    */
   finishAdaptiveSong(reason) {
+    let completedFallback = null;
     if (reason === "completed" && !this.songAward && (this.hostedVr || this.hostedFlat)) {
       const gameplay = this.graph.gameplay.getSnapshot();
       if (gameplay.session.purpose === "play" && gameplay.session.state === "completed") {
@@ -5277,13 +5278,10 @@ export class AeroGame extends HTMLElement {
         this.songAwardModifiers = appliedScoreModifiers(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
         if (gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) this.songAward = { ...this.songAward, songRankable: false };
         // Authored fixed charts can play without an adaptive rating run.
-        const board = this.songLeaderboard;
-        if (!(gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) && !this.adaptiveRun && this.athleteApi && (board || this.radioSlot)) {
-          const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0], this.athleteWeightKg);
-          this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? activityXrInput(this.sessionXrMode) : "webcam",
-            song: this.radioSlot?.song ?? board.song ?? `${board.provider}:${board.id}`,
-            ...((board?.playlist || this.radioSlot) && caloriesEstimate !== undefined ? { calories: caloriesEstimate } : {}),
-            durationSec: Math.round(gameplay.session.timelinePositionMs / 1000), score: { points: this.songAward.score } });
+        // z4vuv: a finished song always posts once, rated or not; an unrated adaptive song posts after its run closes.
+        if (!(gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) && this.athleteApi && (this.songLeaderboard || this.radioSlot)) {
+          if (this.adaptiveRun) completedFallback = gameplay;
+          else this.postCompletedSongPlay(gameplay);
         }
       }
     }
@@ -5292,7 +5290,7 @@ export class AeroGame extends HTMLElement {
     this.adaptiveRun = null; this.adaptiveLastRun = run;
     let result = null, finished = null;
     try { finished = run.finish(reason); result = recordAdaptiveSong(this.athleteRatingStore, run.plan, finished, Date.now(), reason); }
-    catch (error) { console.warn("Athlete score:", error instanceof Error ? error.message : String(error)); return null; }
+    catch (error) { console.warn("Athlete score:", error instanceof Error ? error.message : String(error)); if (completedFallback) this.postCompletedSongPlay(completedFallback); return null; }
     this.authoredAutoCarry = null;
     if (reason === 'completed' && result.counted && run.plan.packageBound) {
       const { servedLevel, servedDifficulty, controllerLevel } = run.snapshot();
@@ -5303,7 +5301,7 @@ export class AeroGame extends HTMLElement {
       }
     }
     this.lastAthleteResult = result;
-    this.postAthletePlay(result, finished, reason);
+    if (!this.postAthletePlay(result, finished, reason) && completedFallback) this.postCompletedSongPlay(completedFallback);
     this.postStoppedStationSong(reason);
     if (this.lifecycle === "connected") this.emitGameEvent("athlete_score_changed", { result });
     return result;
@@ -5355,7 +5353,7 @@ export class AeroGame extends HTMLElement {
    */
   postAthletePlay(result, finished, reason) {
     const api = this.athleteApi, graph = this.graph;
-    if (!api || !graph || !result?.counted || !finished?.counted) return;
+    if (!api || !graph || !result?.counted || !finished?.counted) return false;
     try {
       const content = graph.content.getSnapshot(), gameplay = graph.gameplay.getSnapshot(), lineage = content.lineage ?? null;
       const partition = Array.isArray(gameplay.scorePartitions) ? gameplay.scorePartitions[0] : null;
@@ -5363,8 +5361,19 @@ export class AeroGame extends HTMLElement {
       const eventTypes = new Map(content.resolvedEvents.map((event) => [String(event.eventId), String(event.authoredBeat?.type ?? "")]));
       const region = typeof this.athleteRegion === "function" ? this.athleteRegion() : this.athleteRegion;
       const event = songPlayEvent({ result, ...songActivity(gameplay.session, this.sessionInputKind, partition, this.athleteWeightKg), sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", xrMode: this.sessionXrMode, score: { points: this.songAward?.score ?? Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
-      if (event) this.submitSongPlay(event);
+      if (event) { this.submitSongPlay(event); return true; }
     } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
+    return false;
+  }
+
+  /** A finished song without a counted rating posts its plain completed play. @param {any} gameplay */
+  postCompletedSongPlay(gameplay) {
+    const board = this.songLeaderboard;
+    const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0], this.athleteWeightKg);
+    this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? activityXrInput(this.sessionXrMode) : "webcam",
+      song: this.radioSlot?.song ?? board.song ?? `${board.provider}:${board.id}`,
+      ...((board?.playlist || this.radioSlot) && caloriesEstimate !== undefined ? { calories: caloriesEstimate } : {}),
+      durationSec: Math.round(gameplay.session.timelinePositionMs / 1000), score: { points: this.songAward.score } });
   }
 
   submitSongPlay(event, joinedAtMs = null) {
@@ -5388,7 +5397,8 @@ export class AeroGame extends HTMLElement {
       }
       const board = event.completed ? this.songLeaderboard : null;
       const ranked = board?.rankable && this.songAward?.songRankable;
-      const finish = ranked || board?.playlist ? Object.freeze({ ...event, song: board.song ?? `${board.provider}:${board.id}`,
+      // z4vuv: every finished workout song carries its completion ID, so Personal counts it ranked or not.
+      const finish = board ? Object.freeze({ ...event, song: board.song ?? `${board.provider}:${board.id}`,
         ...(board.playlist ? { playlist: board.playlist } : {}), context: board.context,
         partial: false, completionId: board.completionId ?? crypto.randomUUID(),
         ...(ranked ? { leaderboard: { id: board.id } } : {}) }) : event;

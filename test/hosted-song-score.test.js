@@ -65,9 +65,9 @@ const end = source.slice(source.indexOf('  endHostedPlay(reason ='), source.inde
 const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, {
   hostedSongScore, appliedScoreModifiers, activeWorkoutHand, crypto, songPlayEvent, activityXrInput: xrInput, console, CustomEvent,
   libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hostedSongStats, songAwards, workoutGrade, songBoardFacts: (...args) => songBoardFacts(...args),
-  recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
+  recordAdaptiveSong: (_store, _plan, finished) => finished.counted ? { counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } } : { counted: false },
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions, run, reason = 'completed', xrMode } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, counted = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions, run, reason = 'completed', xrMode } = {}) {
   const posts = [], game = new Native();
   game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout', ...standalone, ...run } : null);
   Object.assign(game, {
@@ -78,7 +78,7 @@ function finish({ metadata = packages, signedIn = true, eligible = true, adaptiv
     } },
     activeSessionSetup: { kneeStrikesEnabled: Boolean(kneePlans) },
     activeMemorySongFamily: { bundle: { packages: metadata } }, sessionInputKind: 'xr', sessionXrMode: xrMode, hostedVr: {},
-    adaptiveRun: adaptive ? { plan: {}, finish: () => ({ counted: true }) } : null, songLeaderboard: game.nextSongLeaderboard,
+    adaptiveRun: adaptive ? { plan: {}, finish: () => ({ counted }) } : null, songLeaderboard: game.nextSongLeaderboard,
     athleteApi: signedIn ? { postPlay: async event => posts.push(event) } : null,
   });
   game.finishAdaptiveSong(reason); // adaptive frame
@@ -354,6 +354,23 @@ test('a completed fixed track without ranking metadata records private history o
   assert.equal(posts[0].playlist, undefined);
   assert.equal(game.songPost.id, '570');
   assert.equal(finish({ adaptive: false, metadata: [], eligible: false }).posts.length, 0);
+});
+
+test('z4vuv: every finished workout song posts one completed play with a completion ID, ranked or not', () => {
+  for (const [label, options] of [['fixed, no score counts', { adaptive: false, metadata: [] }], ['adaptive not counted', { counted: false }],
+    ['adaptive not counted, no score counts', { counted: false, metadata: [] }], ['adaptive counted, no score counts', { metadata: [] }]]) {
+    const { posts } = finish(options);
+    assert.equal(posts.length, 1, label);
+    assert.equal(posts[0].song, 'beatsaver:570', label);
+    assert.equal(posts[0].completed, true, label);
+    assert.equal(posts[0].partial, false, label);
+    assert.equal(posts[0].context, 'workout', label);
+    assert.match(posts[0].completionId, /^[A-Za-z0-9_.:-]{1,128}$/, label);
+    assert.equal(posts[0].leaderboard?.id, options.metadata ? undefined : '570', label);
+  }
+  assert.equal(finish({ counted: false, signedIn: false }).posts.length, 0);
+  assert.equal(finish({ counted: false, reason: 'stopped' }).posts.length, 0);
+  assert.equal(finish().posts[0].leaderboard.id, '570');
 });
 
 test('guest, unranked and metadata-free plays retain normal results without a song entry', () => {
