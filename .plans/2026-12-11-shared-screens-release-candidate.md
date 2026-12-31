@@ -1,8 +1,12 @@
 # Latest shared-screen release candidate
 
-**December 30, 11:25 PM ET — wait for two notices (81cf).** First 4a82 must confirm Daily-done. Then bb75 must forward “Chip restart done” after the R7.26 DSH restart. No Chip work, #2505 claim or staging until both arrive. During Daily, no headed runs, installs or live writes. Slot 1 belongs to Daily. 4e22 reported the private `t0zke` #2636 headed run on `DcaUsCJu` exited 0 and slot 2 was free at 11:19 PM ET. This was not an installed check.
+**December 31, 5:37 AM ET — Pico cleared; wait for bb75’s “Chip restart done” (81cf).** 4a82 reported Daily 20/20 on `f6494100a` / `fa5e2a09f` at 5:36 AM ET, signed out and released slot 1. Chip’s R7.26 restart is underway.
 
-After both notices claim `swa1a` for #2505, then check the standalone glove tuner and knee candidates separately against their supplied pins. Use internal disk only. Each install needs its own bb75 GO and immediate staged checksum recheck. Coordinate the lower-priority #2506 input as below. UI `mhy7` is open as #587. Board batch 2 is Assembly `599314d21`, not the later #2148 update.
+1. After explicit restart clearance, give 9d8e a start time for `cg4q6` #2551 run40. 5ba9 uses Chip slot 1 and Quest 2 for at most five minutes, Guest test page only. No build or install. Confirm release and free space.
+2. Then claim `swa1a` #1661 for `mp25v` #2505. Coordinate lower-priority #2506 as below.
+3. Check `t0zke` #2636 and `ffqhu.1` separately. For `t0zke` / `q2bu6`, 4e22 needs a fresh offline Mouse/Webcam run on `45598c9ab` (`C0tbpX_8`): hidden-tab return, Resume countdown, seek, Guard, badge spacing, pair JSON and combo. The previous `DcaUsCJu` exit 0 does not cover this revision. No tuner install requested by this check.
+
+Use internal disk only. Each install needs its own bb75 GO and immediate staged checksum recheck. UI `mhy7` is open as #587. Board batch 2 is Assembly `599314d21`, not the later #2148 update.
 
 **December 30, 10:47 PM ET — mp25v #2505 remains open (81cf).** Both original inputs are indexed on Spark A, not in Spark C’s catalog-zips. f979 checked the October 16 verified index and matching file sizes only. Backend3 checked the live catalog. No archive was opened, transferred or rehashed. The earlier 559/559 focused result is not a full-suite pass.
 
