@@ -74,7 +74,7 @@ export const equipmentConfigDefaults = Object.freeze({
           rotationEulerDeg: Object.freeze({
             x: 0,
             y: 0,
-            z: 45
+            z: 0
           })
         }),
         right: Object.freeze({
@@ -82,7 +82,7 @@ export const equipmentConfigDefaults = Object.freeze({
           rotationEulerDeg: Object.freeze({
             x: 0,
             y: 0,
-            z: 45
+            z: 0
           })
         })
       }),
@@ -97,36 +97,36 @@ export const equipmentConfigDefaults = Object.freeze({
           }),
           uppercut: Object.freeze({
             rotationEulerDeg: Object.freeze({
-              x: 0,
-              y: 45,
+              x: 90,
+              y: 0,
               z: 0
             })
           }),
           hookL: Object.freeze({
             rotationEulerDeg: Object.freeze({
-              x: 45,
-              y: 0,
-              z: 0
+              x: 90,
+              y: -90,
+              z: -90
             })
           }),
           hookR: Object.freeze({
             rotationEulerDeg: Object.freeze({
-              x: 45,
-              y: 0,
-              z: 0
+              x: 90,
+              y: 90,
+              z: 90
             })
           }),
           guard: Object.freeze({
             rotationEulerDeg: Object.freeze({
-              x: 0,
-              y: 0,
-              z: -70
+              x: 90,
+              y: -180,
+              z: 0
             })
           })
         }),
         ease: Object.freeze({
           type: "easeOut",
-          durationMs: 100
+          durationMs: 200
         }),
         upcomingBeatWindowMs: 500
       })
