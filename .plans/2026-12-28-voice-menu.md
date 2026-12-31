@@ -1,14 +1,22 @@
 # Voice Menu Control — zh3r4
 
-**Decision, Dec 30: no microphone integration.** bb75 agreed the detector misses too many wakes and triggers too often. All 2,862 clips passed after the window fix. Thirty epochs on Spark C (PyTorch 2.9.1 cu130, seed 28) exported two 24 × 24 × 5 convolutions and a 624-input classifier. Verified copied results, removed Spark scratch and returned C at 3:40 PM ET with 115 GiB available. Independent QA 8ff4fd00-a601-4f25-b74d-2f25957e3785 verified running to check the export, speaker split and results.
+**Decision, Dec 31: do not integrate the detector.** The second model missed all 450 held-out wakes. The validation rule chose a threshold that suppressed every timely detection. A future trial should stop at validation unless both recall and false-trigger targets are met. Do not tune against this test set. No microphone, device or installed-product claim. Owner: 4e22, pending Coordinator review.
+
+**Dec 30 history: no microphone integration.** bb75 agreed the detector misses too many wakes and triggers too often. All 2,862 clips passed after the window fix. Thirty epochs on Spark C (PyTorch 2.9.1 cu130, seed 28) exported two 24 × 24 × 5 convolutions and a 624-input classifier. Verified copied results, removed Spark scratch and returned C at 3:40 PM ET with 115 GiB available. Independent QA 8ff4fd00-a601-4f25-b74d-2f25957e3785 verified running to check the export, speaker split and results.
 
 Validation chose threshold 0.79. Centered test accuracy was 393/420, but only 8/24 wakes detected and 11/396 negative clips misclassified. Streaming detected 16/24 isolated wakes and triggered on 121/216 wake-plus-command clips. White noise (standard deviation 0.01) reduced these to 11/24 and 68/216. In 535.912 seconds of negative speech the detector fired 11 times clean and 8 with noise (73.9 and 53.7 per hour extrapolated). These are not command recognition results. No music or real-device test. Private evidence: speech30/export.log, manifest.jsonl and wake.json. Screenshot not applicable.
 
 QA confirmed disjoint speakers and finite export weights. Centered accuracy was below the 396/420 always-negative baseline. Four combined hits across both conditions were at least 2.4 seconds late relative to clip start. Do not credit arbitrary command hits as wake recognition.
 
-### Round two — Dec 31 Spark C trial in progress
+### Round two — Dec 31 Spark C trial failed recall
 
-Backend3 handed off Spark C from 10:30 AM to 1:00 PM ET after uploads and repairs paused. At 10:32 AM ET the assigned host had 115 GiB available and no GPU compute jobs. The isolated PyTorch 2.9.1 cu130 environment detected CUDA. All 4,800 files passed input checks. Training started at 11:43 AM ET. Next: measure streaming performance, verify the private export and return C. Limit work to one GPU job on cores 4–9 at nice 19 and 60 GiB combined. Stop within five minutes if requested. Stop compute by 12:39 PM ET, remove scratch and confirm at least 109 GiB available before returning C to Backend3.
+After 30 epochs the one-hour validation stream selected 0.999 with zero false triggers but 0/450 timed hits. Four out-of-window triggers were on combined clips (Serena 1, Eric 3; 3/9/15 dB: 1/1/2). All three validation voices missed 150 each. At 3/9/15 dB the misses were 141/144/165.
+
+With that frozen threshold, four hours of music-backed negative speech produced zero false triggers. The detector missed 180/180 isolated and 270/270 combined wakes, versus a 90% recall target. Piper presets 4–6 missed 150 each. At 3/9/15 dB the misses were 144/140/166. One combined trigger fell outside the timing window (preset 6, 15 dB). Neither split had valid repeats or measurable first-hit latency. Negative-stream counts are aggregate, not attributed to individual speakers. No field reliability claim.
+
+Private `trial31.gMOXLY` evidence: `wake.json`, `train.log`, `train.err`, `check31.log` verified against Spark checksums, plus `clips/manifest.jsonl` and `retakes.log`. Screenshot N/A for this offline trial. Fresh QA 9123b303-eddc-488f-b120-0eb266172bd0 was verified running and independently confirmed NO-GO, disjoint voice IDs, finite export and threshold agreement. The four hours reused 450 negative clips under synthetic music. No raw scores were saved to replay selection. Reserve fresh held-out speech for any future viable candidate. Returned C at 11:45 AM ET with trial scope inactive, GPU empty and 115 GiB available after removing owned scratch.
+
+Backend3 handed off Spark C from 10:30 AM to 1:00 PM ET after uploads and repairs paused. At 10:32 AM ET the assigned host had 115 GiB available and no GPU compute jobs. The isolated PyTorch 2.9.1 cu130 environment detected CUDA. All 4,800 files passed input checks. Training started at 11:43 AM ET. The run used one GPU job on cores 4–9 at nice 19 within the 60 GiB budget and finished before the 12:39 PM ET compute cutoff.
 
 #### Dec 31 input verification
 
