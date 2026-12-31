@@ -1,5 +1,10 @@
 # Latest shared-screen release candidate
 
+**December 31, 5:16 PM ET — 18b, Privacy rebased and built, not installed.** Latest Game `82adf933a` passed the installed Guest checks at 5:14 PM ET (36/36, flat and emulated VR, `evidence/82adf-installed/`). 9d8e verified 19/19 served files, not all fonts or images. Keep this package for rollback.
+
+- `jmwu6`: `52814d32b` directly follows `82adf933a`. Only the adult leaderboard explanation and README changed. Chip internal disk build `jmwu631r2` passed 4/4 score tests, 28/28 supplier and preview checks and 355/355 file checks. See `.review/cal28dm/jmwu631r2.log`. Manifest SHA-256 `ef1b93871d053344453779eb9905c81fb96aabdcc5d19d527ab94597dff75965`; entry `BvIAwMLJ` SHA-256 `2baf519b5df9fceb567c9a70e19786f568fe1ab47513372eee5940e84c65609b`.
+- Next: a707 checks Guest and adult Privacy on this build. After slot release, 81cfd verifies the transfer and preflight, obtains fresh independent review and notifies Daily before install. Recheck all staged checksums immediately before installing. Verify served files and installed Guest; roll back on failure. Only then release the final #1731 test slot. Stop by 11 PM ET.
+
 **December 31, 5:10 PM ET — 18, `82adf933a` installed on Latest Game.** Corrected preflight passed. Daily notified. Rechecked all 355 files immediately before installation and verified both staged and installed copies afterward. Seven public checks passed; pause cleared. Entry `D9AhzB-t`. Evidence: `.review/cal28dm/wluzg31r2/{preflight-preload.log,deploy.log,edge.log}`. Await a707 installed Guest and 9d8e served file checks. Roll back to `52d5d8e79` on failure. Otherwise stage `52814d32b` for Privacy. First GO spent.
 
 **December 31, 5:08 PM ET — 18, candidate review GO; preflight stopped before installation.** 9d8e released slot 2. Independent foreground QA and 81cfd inspected `crop35.png`: the last s in Miss is clear. QA found six matching views unchanged in geometry. All 1,928 isolated unit outcomes match `52d5d8e79`, including 34 failures and two skips.
