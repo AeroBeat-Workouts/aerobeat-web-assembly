@@ -15,6 +15,8 @@
     "source": {
       "provider": "beatsaver",
       "mapId": "32ca9",
+      "sourceVersionHash": "f7074c40d4835836e86bcbe800094cf30f8a8fa8",
+      "sourceDownloadUrl": "https://r2cdn.beatsaver.com/f7074c40d4835836e86bcbe800094cf30f8a8fa8.zip",
       "archiveSha256": "f466faab2364eb9e439d7c8d673d6ac0743c91880a2061397b6b0d21d35f5322",
       "entry": "song.egg",
       "serverDelivered": false
