@@ -65,11 +65,13 @@ export function createTransport({ onSeek, onStatic, onResume }) {
   seek.onchange = () => { scrubbing = false; onSeek(seek.valueAsNumber); };
   seek.onpointerup = seek.onpointercancel = seek.onblur = () => { scrubbing = false; };
 
-  /** @param {{visible:boolean,positionMs:number,durationMs:number,staticNote:StaticNote|null}} state */
-  function update({ visible, positionMs, durationMs, staticNote }) {
+  /** @param {{visible:boolean,paused:boolean,positionMs:number,durationMs:number,staticNote:StaticNote|null}} state */
+  function update({ visible, paused, positionMs, durationMs, staticNote }) {
     if (bar.hidden === visible) bar.hidden = !visible;
     if (!visible) { scrubbing = false; return; }
-    held = !!staticNote;
+    held = paused || !!staticNote;
+    hand.disabled = family.disabled = paused;
+    if (paused) scrubbing = false;
     if (staticNote) {
       if (hand.value !== staticNote.hand) hand.value = staticNote.hand;
       if (family.value !== staticNote.family) family.value = staticNote.family;
@@ -77,9 +79,9 @@ export function createTransport({ onSeek, onStatic, onResume }) {
     const label = held ? 'Resume song' : 'Static note';
     if (toggle.textContent !== label) toggle.textContent = label;
     const end = Math.max(0, Math.round(durationMs) || 0);
+    seek.disabled = paused || !end;
     if (seek.max !== String(end)) {
       seek.max = String(end);
-      seek.disabled = !end;
       duration.textContent = clock(end);
     }
     if (!scrubbing) {

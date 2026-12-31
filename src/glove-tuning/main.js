@@ -162,6 +162,16 @@ async function releaseNote() {
   staticNote = null;
   say(source === 'webcam' ? 'Playing with your webcam' : `Playing: the ${state.hand} glove follows the mouse`);
 }
+async function resumeSong() {
+  if (document.hidden || !game.hostedFlat) return;
+  if (session().state === 'paused_manual') {
+    await game.resume();
+    if (session().state !== 'playing') return;
+    game.setMenuOpen(false);
+    say(source === 'webcam' ? 'Playing with your webcam' : `Playing: the ${state.hand} glove follows the mouse`);
+  }
+  await releaseNote();
+}
 const { update: updateTransport } = createTransport({
   onStatic: note => run(async () => {
     if (session().state !== 'playing') return;
@@ -172,7 +182,7 @@ const { update: updateTransport } = createTransport({
     say(`Static note: ${note.hand} ${note.family}`);
     redrawAll();
   }),
-  onResume: () => run(releaseNote),
+  onResume: () => run(resumeSong),
   onSeek: ms => run(async () => {
     if (session().state !== 'playing') return;
     const { audio, gameplay } = game.graph;
@@ -465,7 +475,8 @@ function panelEngaged() {
 let statesShown = "", linesShown = "", linesAt = 0;
 menu.app.on("update", (/** @type {number} */ dt) => {
   const current = session();
-  updateTransport({ visible: Boolean(game.hostedFlat && current.state === 'playing' && !settingUpCamera),
+  const paused = current.state === 'paused_manual';
+  updateTransport({ visible: Boolean(game.hostedFlat && (current.state === 'playing' || paused) && !settingUpCamera), paused,
     positionMs: current.timelinePositionMs, durationMs: game.visualTestDurationMs(), staticNote });
   const want = panelEngaged() ? 1 : REST_OPACITY;
   panelOpacity += (want - panelOpacity) * Math.min(1, dt * 12);
@@ -566,7 +577,18 @@ let stalledSince = 0, tries = 0, needGesture = false;
 const audioStatus = () => game.graph.audio.getStatus();
 const startProblem = () => { const a = audioStatus(); return a.autoplayState === "blocked" || a.error?.code === "audio_autoplay_blocked" ? "autoplay" : a.state === "error" ? `Music could not start: ${a.error?.message ?? "audio error"}` : game.lastError?.message ? `Could not start: ${game.lastError.message}` : null; };
 setInterval(() => {
-  if (busy || staticNote || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
+  if (busy || document.hidden || game.bodyCalibration?.running) { stalledSince = 0; return; }
+  if (game.hostedFlat && session().state === 'paused_manual') {
+    stalledSince = 0;
+    // Holding the calibration pose can trigger the game's pause gesture immediately after setup.
+    if (!staticNote && source === 'webcam' && session().pauseReason === 'tpose' && session().timelinePositionMs < 3000) {
+      void run(resumeSong);
+    } else if (state.status.startsWith('Playing') || staticNote && state.status.startsWith('Static note')) {
+      say('Paused. Select Resume song to continue.');
+    }
+    return;
+  }
+  if (staticNote || state.input !== "mouse") { stalledSince = 0; return; }
   const s = session().state, playing = s === "playing" && game.hostedFlat && audioStatus().state === "playing";
   // Chrome may leave resume() pending until a gesture. Tearing down this run
   // strands the pending audio start and blocks the next hosted session.

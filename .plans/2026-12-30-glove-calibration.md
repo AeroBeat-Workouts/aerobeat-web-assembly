@@ -30,6 +30,10 @@ Verification test: distinguish held-pose pause from actual background pause with
 Related files/components: src/glove-tuning/main.js (startFlat and updateTransport), transport.js.
 Remaining uncertainty: pause trigger likely held pose, not proven. True tab return and camera refusal remain untested.
 
+### Source checkpoint
+
+Knee Lead confirmed pause reason tpose on the same held fixture. Shared applyVisibility also sets document_hidden and intentionally leaves play paused on return. The glove page now keeps transport visible and offers Resume song on manual pause. Only a webcam T-pose pause in the first three seconds gets automatic recovery. No shared code changed. Guard coder finished; the chart already had six guards starting at 26.949 s. Added two earlier two-hand targets at 13.797 and 18.930 s. Parent verified 5/5 source tests including projection and original timing. Browser acceptance outstanding; check actual guard visibility, headed tab switch and held-pose recovery. Next source slice: trace glove orientation and integrate Idle and constrained turns.
+
 ## Initial trace
 
 Derrick observed the knee playfield disappear after Webcam. Glove behavior is suspected, not observed. The prior glove run reached 7.68 seconds after a synthetic T-pose. In src/glove-tuning/main.js, chooseInput queues playWebcam; leaveHosted hides the field, calibrate reveals setup and waits while bodyCalibration.running. Only measured status with a profile returns true and triggers startFlat. A non-measured exit removes setup in finally without restarting play. A pending request or missing pose instead leaves setup active. Distinguish these by inspecting request outcome, status, visible controls and session state before making changes. No attempted fix yet.

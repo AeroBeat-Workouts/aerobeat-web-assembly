@@ -26,7 +26,14 @@ export function createTuningSong(audio) {
   const manifestBytes = new TextEncoder().encode(JSON.stringify(fixture.audioManifest));
   const variant = Object.freeze({ variantId: "glove-tuning-boxing-expert", chartId: fixture.source.chartId, mode: "boxing", rulesetId: fixture.rulesetId, recipeId: null, modifierIds: [], ranked: false, localOnly: true,
     mapHash: hash("a"), scoreIdentityHash: hash("b"), provenance: { baseVariantId: "glove-tuning-boxing-expert" } });
-  const events = Object.freeze(fixture.beats.map((beat) => Object.freeze({ schema: "aerobeat/resolved_content_event", version: 3, eventId: beat.eventId, variantId: variant.variantId, chartId: variant.chartId,
+  // Practice both hands in the long rests before the first chart guard (beat 84.011).
+  const guard = fixture.beats.find((beat) => beat.type === "guard");
+  if (!guard) throw new Error("Missing tuning chart guard template");
+  const practiceGuards = [43.011, 59.011].map((start, index) => {
+    const eventId = `tuning-guard-${index}`;
+    return { ...guard, start, eventId, sourceEventIds: [eventId] };
+  });
+  const events = Object.freeze([...fixture.beats, ...practiceGuards].map((beat) => Object.freeze({ schema: "aerobeat/resolved_content_event", version: 3, eventId: beat.eventId, variantId: variant.variantId, chartId: variant.chartId,
     centerTimestampMs: beat.start * beatMs, ...(beat.end === undefined ? {} : { intervalStartTimestampMs: beat.start * beatMs, intervalEndTimestampMs: beat.end * beatMs }), authoredBeat: Object.freeze({ ...beat }) }))
     .sort((a, b) => a.centerTimestampMs - b.centerTimestampMs || (a.eventId < b.eventId ? -1 : 1)));
   let playback = { state: "idle", positionMs: 0 };
