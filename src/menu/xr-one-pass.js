@@ -42,6 +42,26 @@ export function onePassSource(source, vertex) {
   return lines.join('\n');
 }
 
+/**
+ * Quest Browser lists gl_ViewID_OVR among a program's inputs. PlayCanvas does not know that built-in, marks the shader
+ * failed and never draws with it again. Name it only while the engine checks the linked program: naming it earlier would
+ * make the engine bind a location to a built-in.
+ * @param {any} impl @returns {any}
+ */
+export function allowEyeInput(impl) {
+  const finalize = impl?.finalize;
+  if (!finalize) return impl;
+  impl.finalize = function (/** @type {any} */ device, /** @type {any} */ shader) {
+    const inputs = shader.definition.attributes;
+    inputs.gl_ViewID_OVR = 'EYE';
+    try { return finalize.call(this, device, shader); } finally {
+      delete inputs.gl_ViewID_OVR;
+      for (const [at, name] of shader.attributes ?? []) if (name === 'gl_ViewID_OVR') shader.attributes.delete(at);
+    }
+  };
+  return impl;
+}
+
 /** @param {string} [search] @returns {{off: boolean, foveation: boolean}} */
 export function readOnePassFlags(search = globalThis.location?.search ?? '') {
   const q = new URLSearchParams(search);
@@ -103,8 +123,9 @@ export function installOnePassVr({ pc, app, flags = readOnePassFlags() }) {
   const wraps = {
     /** @this {any} */ createShaderImpl(/** @type {any} */ shader) {
       const d = shader.definition;
-      if (pairFormats.has(d.processingOptions?.uniformFormats[VIEW_GROUP])) { d.vshader = onePassSource(d.vshader, true); d.fshader = onePassSource(d.fshader, false); }
-      return own.createShaderImpl.call(this, shader);
+      if (!pairFormats.has(d.processingOptions?.uniformFormats[VIEW_GROUP])) return own.createShaderImpl.call(this, shader);
+      d.vshader = onePassSource(d.vshader, true); d.fshader = onePassSource(d.fshader, false);
+      return allowEyeInput(own.createShaderImpl.call(this, shader));
     },
     /** @this {any} */ createXrBridgeImpl(/** @type {any} */ bridge) {
       const impl = own.createXrBridgeImpl.call(this, bridge);
