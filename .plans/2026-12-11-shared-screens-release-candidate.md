@@ -4,7 +4,8 @@
 
 1. After explicit restart clearance, give 9d8e a start time for `cg4q6` #2551 run40. 5ba9 uses Chip slot 1 and Quest 2 for at most five minutes, Guest test page only. No build or install. Confirm release and free space.
 2. Then claim `swa1a` #1661 for `mp25v` #2505. Coordinate lower-priority #2506 as below.
-3. Check `t0zke` #2636 and `ffqhu.1` separately. For `t0zke` / `q2bu6`, 4e22 needs a fresh offline Mouse/Webcam run on `45598c9ab` (`C0tbpX_8`): hidden-tab return, Resume countdown, seek, Guard, badge spacing, pair JSON and combo. The previous `DcaUsCJu` exit 0 does not cover this revision. No tuner install requested by this check.
+3. For `t0zke` #2636 / `q2bu6`, 4e22’s 5:52 AM ET candidate `142b8d7e3` (`CLu1vedw`) supersedes `C0tbpX_8`. Run private offline Mouse/Webcam with shared framing and fresh measurement, hidden-tab return, Resume countdown, seek, Guard, badge spacing, pair JSON and combo. The previous `DcaUsCJu` exit 0 does not cover this revision.
+4. Separately check `ffqhu.1` #2633 after slot 2 releases. 5824 supplied Assembly `3830f3651b1b58a829236bf3faa3b99d82a3be54`, renderer `a73a825d22a2bd409adca35d486607583ac558d5`. The source is on USB. Copy to internal storage only if 8 GiB remains free including test overhead. Verify `dist-rings.sha256` against `397c8ef191a861cf10e0be17ea6d964ad16fbb004ed32a1db5792a473f217090` and check all 309 files. Inspect simultaneous appearance, ring catch and follow, and vertical dot impact at knee contact. Report captures to 5824. Neither check authorizes installation.
 
 Use internal disk only. Each install needs its own bb75 GO and immediate staged checksum recheck. UI `mhy7` is open as #587. Board batch 2 is Assembly `599314d21`, not the later #2148 update.
 
