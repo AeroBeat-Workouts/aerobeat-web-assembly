@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
-import { previewScreenModel } from '../src/integration/preview-screen-model.js';
+import { previewScreenModel, playlistCharts } from '../src/integration/preview-screen-model.js';
 
 const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const region = app.slice(app.indexOf('function previewReadinessKey('), app.indexOf('function syncPreviewPreparation('));
@@ -16,7 +16,7 @@ function preview(maps, choices, ready) {
   const vertical = { playlist: { id: 'unit-playlist', maps }, charts: 'aerobeat', previewAuthGeneration: 1 };
   const context = vm.createContext({ vertical, state: { athleteTier: 'paid' }, auth: { athlete: { athleteId: 'unit' } },
     createRunRecipe, selectedApiRecipe, paidWorkoutAccess: () => true, previewChoices: () => choices,
-    previewQueue: list => list, refreshRound5: () => refreshed.push(1), JSON, Promise, Set, AbortController,
+    previewQueue: list => list, playlistCharts, refreshRound5: () => refreshed.push(1), JSON, Promise, Set, AbortController,
     apiContent: { signedIn: true, isApiSong: map => typeof map.provider === 'string',
       variantReady: async (song, recipe) => { calls.push([song.mapId, recipe]); return ready(song); } } });
   vm.runInContext(region, context);

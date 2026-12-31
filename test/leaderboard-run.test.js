@@ -34,7 +34,8 @@ test('private upload hashes and partial catalog queues cannot submit as singles'
   assert.equal(leaderboardRun(r), undefined);
 });
 
-const choices = { mode: 'mixed', difficulty: 'auto', charts: 'aerobeat', maps: [{}, {}] };
+// BeatSaver songs whose stored levels are unknown offer every level (gpbbp).
+const choices = { mode: 'mixed', difficulty: 'auto', charts: 'aerobeat', maps: [{ provider: 'beatsaver' }, { provider: 'beatsaver' }] };
 function run() {
   const maps = [{ id: 'display', mapId: 'a1' }, { id: 'f2' }];
   const queue = [...maps].reverse();
@@ -106,4 +107,26 @@ test('song points must be known nonnegative integers and total must fit activity
   }
   r.songs[0].score = 1e9 - 100;
   assert.equal(leaderboardRun(r).songs[1].points, 1e9 - 100);
+});
+
+test('gpbbp: a carried BeatSaver choice boards and posts as the AeroBeat chart that plays', () => {
+  const hard = { id: 'h', mapId: 'h', provider: 'beatsaver', beatsaverDifficulties: [3] };
+  const expert = { id: 'x', mapId: 'x', provider: 'beatsaver', beatsaverDifficulties: [4] };
+  // No counted song stores Expert: the whole playlist plays AeroBeat Expert.
+  assert.equal(leaderboardBoard({ mode: 'flow', difficulty: 4, charts: 'beatsaver', maps: [hard] }).provider, 'aerobeat');
+  // A song that stores it keeps the BeatSaver board.
+  assert.equal(leaderboardBoard({ mode: 'flow', difficulty: 4, charts: 'beatsaver', maps: [hard, expert] }).provider, 'beatsaver');
+  // Unknown levels stay BeatSaver while they load.
+  assert.equal(leaderboardBoard({ mode: 'flow', difficulty: 4, charts: 'beatsaver', maps: [{ ...hard, beatsaverDifficulties: undefined }] }).provider, 'beatsaver');
+  // A song edit keeps its own provider.
+  assert.equal(leaderboardBoard({ mode: 'flow', difficulty: 4, charts: 'beatsaver', maps: [hard, expert],
+    songEdits: new Map([[expert, { difficulty: 3, charts: 'beatsaver' }]]) }).provider, 'beatsaver');
+  // The posted score uses the same board.
+  const r = run();
+  r.playlist.maps.forEach(map => { map.provider = 'beatsaver'; map.beatsaverDifficulties = [3]; });
+  r.settings = { ...r.settings, difficulty: 4, charts: 'beatsaver' };
+  r.recipe = { musicalVariants: { mode: 'flow' } };
+  const post = leaderboardRun(r);
+  assert.ok(post, 'the run posts');
+  assert.equal(post.provider, 'aerobeat');
 });

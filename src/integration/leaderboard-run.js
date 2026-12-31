@@ -1,4 +1,5 @@
 import { fullPlaylistRun } from './playlist-scores.js';
+import { playlistCharts } from './preview-screen-model.js';
 
 function level(value) {
   if (value === 'auto') return value;
@@ -11,6 +12,8 @@ const dimension = values => new Set(values).size === 1 ? values[0] : values.join
 export function leaderboardBoard({ mode, difficulty, charts, maps, songEdits } = {}) {
   if (!['flow', 'boxing', 'mixed'].includes(mode) || !maps?.length) return;
   const levels = [], providers = [];
+  // gpbbp: the board follows the chart that plays, as Settings shows it.
+  charts = playlistCharts(maps, songEdits, difficulty, charts);
   for (const map of maps) {
     const edit = songEdits?.get(map);
     const selected = level(edit?.difficulty ?? difficulty);

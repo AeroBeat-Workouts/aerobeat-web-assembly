@@ -43,7 +43,7 @@ import { renderSettingsAchievementsV2 } from '../src/integration/settings-achiev
 import { readSettingsAchievements } from '../src/integration/settings-achievements-read.js';
 import { renderDestinationV2, renderSettingsFriendsV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
-import { previewScreenModel, songChartChoice, playlistBeatsaverLevels } from '../src/integration/preview-screen-model.js';
+import { previewScreenModel, songChartChoice, playlistBeatsaverLevels, playlistCharts } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
 import { createSongAudioPreview, resolveSongAudioPreview, songAudioPreviewAvailable } from '../src/integration/song-audio-preview.js';
 import { serverFinalFixture } from './server-final-fixture.js';
@@ -419,7 +419,7 @@ function fixture({storage, search = ''} = {}) {
     renderAudioV2, renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
-    previewScreenModel, playlistBeatsaverLevels, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingReview: false, pendingMusic: null, previewShareActions: () => ({}),
+    previewScreenModel, playlistBeatsaverLevels, playlistCharts, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingReview: false, pendingMusic: null, previewShareActions: () => ({}),
     // Host intent/lifetime spies only; actual shared gameplay parts are covered in integration-gameplay-v2.test.js.
     renderPlayingV2: gameplayIntentSpy('playing-v2'),
     renderPausedV2: gameplayIntentSpy('paused-v2'),

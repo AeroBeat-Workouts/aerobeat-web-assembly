@@ -43,6 +43,13 @@ export function playlistBeatsaverLevels(maps, songEdits) {
     !Array.isArray(map.beatsaverDifficulties) || map.beatsaverDifficulties.includes(level)));
 }
 
+/** plj99/gpbbp: the playlist chart that actually plays. A BeatSaver choice carried to a
+ * playlist where no counted song stores that level plays (and scores) as AeroBeat. */
+export function playlistCharts(maps, songEdits, difficulty, charts) {
+  const level = Number(difficulty);
+  return charts === 'beatsaver' && [2, 3, 4, 5].includes(level) && !playlistBeatsaverLevels(maps, songEdits).includes(level) ? 'aerobeat' : charts;
+}
+
 // Preview repaints its leaderboard when this object changes, so an equal one keeps its identity (66iaw).
 let lastProgress = { key: '', value: null };
 function sameProgress(value) {
@@ -66,8 +73,7 @@ export function previewScreenModel(view) {
   };
   // plj99: a BeatSaver choice carried from another playlist reads as what plays here,
   // AeroBeat at that level; the host keeps the choice for playlists that store it.
-  const settings = choices(null, view.difficulty,
-    view.charts === 'beatsaver' && !playlistLevels.includes(view.difficulty) ? 'aerobeat' : view.charts);
+  const settings = choices(null, view.difficulty, playlistCharts(maps, view.songEdits, view.difficulty, view.charts));
   const hand = view.modifiers.oneHanded === null ? 'off'
     : ['left', 'right'].includes(view.modifiers.oneHanded) ? view.modifiers.oneHanded : null;
   const spawn = normalizeEarlySpawn(view.modifiers.earlySpawn);

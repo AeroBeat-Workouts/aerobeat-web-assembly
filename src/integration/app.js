@@ -88,7 +88,7 @@ import { renderSettingsAchievementsV2 } from "./settings-achievements-v2.js";
 import { readSettingsAchievements } from "./settings-achievements-read.js";
 import { renderSettingsMultiplayerV2 } from "./settings-multiplayer-v2.js";
 import { buildIdentityText } from "./build-identity.js";
-import { previewScreenModel, songAudioPreviewState, songChartChoice, playlistBeatsaverLevels } from "./preview-screen-model.js";
+import { previewScreenModel, songAudioPreviewState, songChartChoice, playlistBeatsaverLevels, playlistCharts } from "./preview-screen-model.js";
 import { startingSongScoreFactor } from './hosted-song-score.js';
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
@@ -2491,7 +2491,9 @@ function syncPreviewReadiness() {
   if (!key) return;
   const recipe = selectedApiRecipe(createRunRecipe(choices)), controller = new AbortController();
   const readiness = vertical.previewReadiness = { key, controller, playlist, missing: new Set(), limited: new Set(), done: false };
-  const songs = queue.filter(map => !map.library && (vertical.songEdits?.get(map)?.charts ?? vertical.charts) !== "beatsaver");
+  // gpbbp: a carried BeatSaver choice that plays AeroBeat here still needs AeroBeat readiness.
+  const charts = playlistCharts(vertical.previewOrder ?? playlist?.maps ?? [], vertical.songEdits, vertical.difficulty, vertical.charts);
+  const songs = queue.filter(map => !map.library && (vertical.songEdits?.get(map)?.charts ?? charts) !== "beatsaver");
   // A few GETs at a time, so a long playlist never bursts the service.
   const next = songs.values(), worker = async () => {
     for (const map of next) {
