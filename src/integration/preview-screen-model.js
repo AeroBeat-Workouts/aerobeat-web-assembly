@@ -4,6 +4,7 @@
 import { ISSUE_CHOICES } from './round5-issue.js';
 import { songAudioPreviewAvailable } from './song-audio-preview.js';
 import { songScorePercent } from './song-score.js';
+import { normalizeEarlySpawn } from '../workout-modifiers.js';
 const modifierScoreLine = options => `${songScorePercent(options) / 100}× score`;
 const BEATSAVER_LOGO_URL = new URL('./beatsaver.png', import.meta.url).href;
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -32,13 +33,27 @@ export function songChartChoice(map, settings, edit) {
   return { difficulty, charts: map.beatsaverDifficulties.includes(difficulty) ? 'beatsaver' : 'aerobeat' };
 }
 
+// Preview repaints its leaderboard when this object changes, so an equal one keeps its identity (66iaw).
+let lastProgress = { key: '', value: null };
+function sameProgress(value) {
+  const key = JSON.stringify(value);
+  if (key !== lastProgress.key) lastProgress = { key, value };
+  return lastProgress.value;
+}
+
 /** @param {object} view Complete actual Root preview snapshot, including raw playlist. */
 export function previewScreenModel(view) {
   const playlist = view.playlist, maps = view.previewOrder ?? playlist?.maps ?? [];
   // Stored mapper charts are independent of generated-chart readiness.
+  // 2ggmz: a playlist BeatSaver level is offered only when some song stores it, or a
+  // song's stored levels are still unknown. Songs play their own chart in Flow, so this
+  // ignores the mode and modifier axes that limit an individual song picker.
+  const stored = maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed);
+  const playlistLevels = [2, 3, 4, 5].filter(level => stored.some(map =>
+    !Array.isArray(map.beatsaverDifficulties) || map.beatsaverDifficulties.includes(level)));
   const choices = (map, difficulty, charts = 'aerobeat') => {
     const levels = [2, 3, 4, 5];
-    const beatsaverDifficulties = !map ? levels : view.mode === 'flow' && view.lane === 'off' && !view.knees && !map.library && map.provider === 'beatsaver'
+    const beatsaverDifficulties = !map ? playlistLevels : view.mode === 'flow' && view.lane === 'off' && !view.knees && !map.library && map.provider === 'beatsaver'
       ? levels.filter(level => map.beatsaverDifficulties?.includes(level)) : [];
     const beatsaverAvailable = beatsaverDifficulties.length > 0;
     // 2f4qp (Derrick, Dec 22): conversion in progress is only told on the Workout hover and Up Next queue.
@@ -47,6 +62,7 @@ export function previewScreenModel(view) {
   const settings = choices(null, view.difficulty, view.charts);
   const hand = view.modifiers.oneHanded === null ? 'off'
     : ['left', 'right'].includes(view.modifiers.oneHanded) ? view.modifiers.oneHanded : null;
+  const spawn = normalizeEarlySpawn(view.modifiers.earlySpawn);
   const rate = [1, 1.25, 0.75].includes(view.modifiers.speed) ? view.modifiers.speed : null;
   const locked = view.modifiers.locked === true, paid = view.paid === true;
   const modifier = (id, label, selected, premium, extra = {}) => ({
@@ -69,6 +85,8 @@ export function previewScreenModel(view) {
       id: map.id ?? map.mapId ?? map.collectionId,
       title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
       playedBefore: view.completionState?.('song', map) === 'completed',
+      // e47l: the song panel's Bookmark, only for a song the host can bookmark.
+      ...(view.songSaved?.(map) !== undefined && { saved: view.songSaved(map) }),
       settingsLimited: view.limitedSongs?.has(map) ?? false,
       description: privateNotice || copy(map.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
@@ -167,18 +185,25 @@ export function previewScreenModel(view) {
       modifier('speed', 'Playback speed', rate !== null && rate !== 1, true,
         { kind: 'playback-speed', rate, disabled: locked || rate === null,
           ...(rate !== null && rate !== 1 && { scoreLine: modifierScoreLine({ speed: rate }) }) }),
-      modifier('seated', 'Seated', view.modifiers.seated, false),
       modifier('video', 'Video', view.video !== false, false, { kind: 'video' }),
       modifier('mirror', 'Mirror', view.modifiers.mirror, true, { reason: 'Reverses left and right notes to spice up your workout' }),
       modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade out as they approach for an extra challenge', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
       modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs glide in without hopping for a calmer workout' }),
-      modifier('earlySpawn', 'Early Spawn', view.modifiers.earlySpawn, false, { reason: 'Notes, obstacles and bombs appear farther away, giving you more time to react.', scoreLine: modifierScoreLine({ earlySpawn: true }) }),
+      modifier('earlySpawn', 'Early Spawn', spawn !== 'off', false, {
+        kind: 'early-spawn', spawn,
+        ...(spawn !== 'off' && { scoreLine: modifierScoreLine({ earlySpawn: spawn }) }),
+        reason: {
+          off: 'Notes, obstacles and bombs appear at the normal distance. Your score is unchanged.',
+          half: 'Notes, obstacles and bombs appear halfway between normal and the far end of the lane.',
+          full: 'Notes, obstacles and bombs appear at the far end of the lane for the most reaction time.',
+        }[spawn],
+      }),
       modifier('beatEffects', 'Beat Effects', view.modifiers.beatEffects !== false, false, { reason: 'Theme visuals pulse with the beat and Fever without changing your score' }),
     ],
     settings,
     theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,
       name: theme.name, artwork: view.themeImage, disabled: locked } : null,
-    progress,
+    progress: sameProgress(progress),
     ...(view.sessionBoard ? { sessionBoard: view.sessionBoard } : {}),
     start: { label: 'Workout', enabled: startEnabled,
       // The converting hint only ever describes a Workout the athlete can press.

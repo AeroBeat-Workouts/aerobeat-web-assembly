@@ -13,6 +13,7 @@
 //   AFTERMATH_MAX_HAZARD_EVENTS = 32, HAZARD_GLOW_RAMP_MS = 150,
 //   HAZARD_GLOW_DECAY_MS = 600.
 
+import { activeWorkoutHand } from "./workout-modifiers.js";
 import { canonicalWorldUnitsPerMs } from "./gameplay-visual-runtime.js";
 import { boxingTargetHeightWorldY } from "@aerobeat/web-gameplay";
 // 0.0.59 B15: the shared row-reach mapping — the SAME contract function the
@@ -324,6 +325,8 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
   const judgementsValue = recordValue(gameplay, "judgements");
   if (!Array.isArray(judgementsValue)) return [];
   const eventsById = eventsByIdFor(events);
+  const modifierIds = recordValue(recordValue(gameplay, "selectedVariant"), "modifierIds");
+  const guardHand = activeWorkoutHand(Array.isArray(modifierIds) ? modifierIds : []);
   /** @type {{targetId:string,hitCommitMs:number,family:"flow"|"punch"|"guard",hand:"left"|"right"|"both"|"neutral",mode:"straight"|"hook"|"uppercut"|"slice"|"bonk",spawn:{x:number,y:number,z:number},seed:number,shape?:"arrow"|"orb",direction?:string,sliceT?:number,evictedAtMs?:number}[]} */
   const output = [];
   /** @type {{commitMs:number,targetId:string,entry:{family:string,hand:string,mode:string,spawn:{x:number,y:number,z:number},seed:number,shape?:string,direction?:string,sliceT?:number}}[]} */
@@ -352,14 +355,16 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
     const sliceT = typeof accepted === "number" && Number.isFinite(accepted) && accepted >= SLICE_T_MIN && accepted <= SLICE_T_MAX ? accepted : null;
     // Never forward the source beat or contact geometry into the renderer frame.
     const direction = flowAftermathDirection(event, mapping);
+    const hand = mapping.family === "guard" && guardHand ? guardHand : mapping.hand;
+    const position = mapping.family === "guard" && guardHand ? guardSpawnPositionsForEvent(event)[guardHand] : spawnForEvent(event, rowReach, flowRowY);
     candidates.push({
       commitMs,
       targetId: eventId,
       entry: {
         family: mapping.family,
-        hand: mapping.hand,
+        hand,
         mode: mapping.mode,
-        spawn: atBoxingHeight(spawnForEvent(event, rowReach, flowRowY), mapping, boxingHeightTuning, event),
+        spawn: atBoxingHeight(position, mapping, boxingHeightTuning, event, hand),
         seed: aftermathSeedForTargetId(eventId),
         ...(mapping.shape ? { shape: mapping.shape } : {}),
         ...(direction !== null ? { direction } : {}),
@@ -409,10 +414,11 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
           ...(direction !== null ? { direction } : {})
         };
         if (mapping.family === "guard") {
-          // B3.3 (6wy4): a guard hit spawns TWO corpses — one per guard target
-          // (left + right) at the authored cell positions — instead of one
-          // central bonk. The renderer tints each per hand and desaturates.
           const positions = guardSpawnPositionsForEvent(event);
+          if (guardHand) {
+            candidates.push({ commitMs, targetId, entry: { ...baseEntry, hand: guardHand, spawn: atBoxingHeight(positions[guardHand], mapping, boxingHeightTuning, event, guardHand) } });
+            continue;
+          }
           candidates.push({ commitMs, targetId, entry: { ...baseEntry, hand: "left", spawn: atBoxingHeight(positions.left, mapping, boxingHeightTuning, event, "left") } });
           candidates.push({ commitMs, targetId: `${targetId}#r`, entry: { ...baseEntry, hand: "right", spawn: atBoxingHeight(positions.right, mapping, boxingHeightTuning, event, "right") } });
         } else {
@@ -435,6 +441,7 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
       hitCommitMs: item.commitMs,
       family: item.entry.family,
       hand: item.entry.hand,
+      ...(guardHand && item.entry.family === "guard" ? { activeGuardOnly: true } : {}),
       mode: item.entry.mode,
       spawn: Object.freeze(item.entry.spawn),
       seed: item.entry.seed,

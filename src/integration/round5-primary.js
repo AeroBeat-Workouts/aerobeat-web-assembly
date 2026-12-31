@@ -8,7 +8,7 @@
 // Preview: {playlist,page,mode,useTheme,playLocked?,playDisabled?,backLabel?,
 //           progress?:{loading?,last?,best?,friends?:[{handle,score,when}],community?}};
 // actions: {back,play,options,selectMode,setUseTheme,setPage}.
-// Options: {difficulty:'auto'|1..5,obstaclesOff,oneHanded,seated};
+// Options: {difficulty:'auto'|1..5,obstaclesOff,oneHanded};
 // actions: {back,done,setDifficulty,setOption}. Host normalizes/authorizes requests.
 // Every renderer returns {parts,update(nextView),reveal(options),remove()}.
 // update replaces the view (not a patch), preserving native identities; it does not
@@ -180,9 +180,9 @@ export function renderOptions(kit, view, actions) {
       }
       if (v.paid === true) T(g, lv ? `Level ${lv}` : 'Auto', W - 24, H / 2 + 6, { size: 17, align: 'right', max: 85 });
     } }, (v) => ({ locked: v.paid !== true, disabled: Boolean(v.loading) }));
-  [['obstaclesOff', 'Obstacles off'], ['oneHanded', 'One-handed'], ['seated', 'Seated']].forEach(([key, label], i) => {
+  [['obstaclesOff', 'Obstacles off'], ['oneHanded', 'One-handed']].forEach(([key, label], i) => {
     // Only Obstacles has a real gameplay controller in 0.1.3. Coordinator-approved
-    // residual: keep the other two visible, disabled and explicitly Coming soon.
+    // residual: keep One-handed visible, disabled and explicitly Coming soon.
     const available = key === 'obstaclesOff';
     s.add({ kind: 'pill', x: 800, y: 400 + i * 100, w: 460, h: 80, name: 'opt-' + key,
       onSelect: () => { if (available) actions.setOption(key, !s.view[key]); }, draw: (g, W, H) => {

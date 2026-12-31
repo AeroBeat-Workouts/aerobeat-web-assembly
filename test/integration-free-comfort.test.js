@@ -19,7 +19,7 @@ for (const tier of [null, 'free', 'paid', 'admin']) test(`${tier ?? 'Guest'} com
     savePreviewChoices: () => saved.push(true), refreshRound5() {}, showMouseNotice() { throw Error('unexpected mouse'); } });
   vm.runInContext(['paidWorkoutAccess', 'requirePaidWorkout', 'previewModifiers', 'selectPreviewModifier', 'admitWorkout'].map(fn).join('\n'), c);
   const choices = { mode: 'flow', lane: 'off', knees: false };
-  for (const key of ['noObstacles', 'noBombs', 'earlySpawn']) for (const value of [true, false, true]) {
+  for (const key of ['noObstacles', 'noBombs', 'earlySpawn']) for (const value of key === 'earlySpawn' ? ['full', 'off', 'half'] : [true, false, true]) {
     c.selectPreviewModifier(key, value);
     assert.equal(c.previewModifiers()[key], value, key);
     assert.equal(c.admitWorkout(choices), true);
@@ -36,11 +36,19 @@ for (const tier of [null, 'free', 'paid', 'admin']) test(`${tier ?? 'Guest'} com
   c.state.mode = 'menu'; c.state.athleteTier = 'free';
   c.vertical.previewModifiers = { ...c.vertical.previewModifiers, speed: 1.25, mirror: true, ghostNotes: true, noHop: true };
   const downgraded = c.previewModifiers();
-  for (const key of ['noObstacles', 'noBombs', 'earlySpawn']) assert.equal(downgraded[key], true, 'free choice retained on downgrade');
+  for (const key of ['noObstacles', 'noBombs', 'earlySpawn']) assert.equal(downgraded[key], key === 'earlySpawn' ? 'half' : true, 'free choice retained on downgrade');
   assert.equal(downgraded.speed, 1);
   for (const key of ['mirror', 'ghostNotes', 'noHop']) assert.equal(downgraded[key], false);
   assert.equal(c.admitWorkout({ ...choices, mode: 'boxing' }), false);
   assert.equal(c.admitWorkout({ ...choices, knees: true }), false);
   for (const [key, value] of [['mirror', true], ['ghostNotes', true], ['noHop', true], ['speed', 1.25]]) c.selectPreviewModifier(key, value);
   assert.equal(saved.length, 9, 'other Pro handlers stay gated');
+  c.vertical.pointerMode = 'mouse';
+  assert.equal(c.previewModifiers().oneHanded, 'right');
+  c.selectPreviewModifier('oneHanded', 'left');
+  c.selectPreviewModifier('oneHanded', null);
+  assert.equal(c.previewModifiers().oneHanded, 'left');
+  c.vertical.pointerMode = 'touch';
+  c.selectPreviewModifier('oneHanded', null);
+  assert.equal(c.previewModifiers().oneHanded, null);
 });

@@ -22,6 +22,20 @@ function storage() {
 }
 const controller = (s = storage()) => createCalibrationProfile({ storage: s, native });
 
+test("calibration arm defaults to two-handed and remembers only the selected choice", () => {
+  const s = storage(), c = controller(s);
+  assert.equal(c.activeHand(), null);
+  for (const hand of ["left", "right", null]) {
+    c.setActiveHand(hand);
+    assert.equal(controller(s).activeHand(), hand);
+    assert.equal(c.metrics(), null);
+    assert.equal(c.setup().needsCalibration, true);
+  }
+  assert.throws(() => c.setActiveHand("both"), /calibration_hand_invalid/);
+  c.setActiveHand("left"); c.deleteLocal();
+  assert.equal(controller(s).activeHand(), null);
+});
+
 test("first use has no fabricated metrics or ready flag", () => {
   const c = controller();
   assert.deepEqual(c.setup(), { inputMode: null, metrics: null, needsCalibration: true });
@@ -118,6 +132,17 @@ test("persistence rejects restored, missing or other provenance and invalid nati
   await assert.rejects(c.saveMeasured({ height: 1.8 }, source), /metrics_invalid/u);
   await assert.rejects(c.saveMeasured(envelope({ xr: { ...xr, armSpanM: 0 } }), source), /metrics_invalid/u);
   assert.equal(s.data.has(GUEST_CALIBRATION_KEY), false);
+});
+
+test("a new opposite-arm measurement replaces a single arm without mixing geometries", async () => {
+  const c = controller(); c.setInputMode("webcam");
+  const left = envelope({ webcam: { ...webcam, shoulderToWristWorldUnits: { left: 1.6, right: null } } });
+  const right = envelope({ webcam: { ...webcam, shoulderToWristWorldUnits: { left: null, right: 1.7 } } });
+  await c.saveMeasured(left, source);
+  await c.saveMeasured(right, source);
+  assert.deepEqual(c.metrics(), right);
+  assert.equal(c.setup({ activeHand: "right" }).needsCalibration, false);
+  assert.equal(c.setup().needsCalibration, true);
 });
 
 test("chosen-hand captures cannot replace broader measurements in either mode", async () => {

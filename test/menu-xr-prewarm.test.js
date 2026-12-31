@@ -80,9 +80,13 @@ function fixture() {
 test("one native AppBase render uses actual host device/32px target, existing hierarchy and one immediate line", () => {
   const f = fixture(); let renders = 0;
   try {
+    const nativeDraw = f.device.draw;
     f.app.renderComposition = composition => {
       renders++;
       assert.equal(composition, f.app.scene.layers);
+      // 66iaw: a second pass only starts the gameplay-gamma links and draws nothing.
+      assert.equal(f.cam.camera.gammaCorrection, renders === 1 ? pc.GAMMA_NONE : pc.GAMMA_SRGB);
+      assert.equal(f.device.draw === nativeDraw, renders === 1);
       assert.equal(f.cam.camera.frustumCulling, false);
       for (const entity of [f.root, f.visual, f.nested, f.wrist]) assert.equal(entity.enabled, true);
       assert.equal(f.unrelated.enabled, false);
@@ -95,7 +99,8 @@ test("one native AppBase render uses actual host device/32px target, existing hi
       f.device.setRenderTarget(f.targets[0]);
     };
     prewarmMenuXrParticipants(f.options);
-    assert.equal(renders, 1); assert.equal(f.lines.length, 1);
+    assert.equal(renders, 2); assert.equal(f.lines.length, 1);
+    assert.equal(f.device.draw, nativeDraw);
     assert.deepEqual(f.lines[0], { from: f.cam.getPosition(), to: f.root.getPosition(), depthTest: false });
     assert.equal(f.cam.camera.gammaCorrection, pc.GAMMA_NONE); assert.equal(f.cam.camera.toneMapping, pc.TONEMAP_LINEAR);
     f.assertRestored();
@@ -137,7 +142,8 @@ test("the control ray also draws once, alone, with the gameplay gamma, and every
     f.app.renderComposition = () => draws.push({ gamma: f.cam.camera.gammaCorrection, shown: beam.entity.enabled,
       alone: f.cam.camera.layers.length === 1 && beam.entity.render.layers[0] === f.cam.camera.layers[0] });
     prewarmMenuXrParticipants({ ...f.options, beam });
-    assert.equal(draws.length, 2); assert.equal(draws[0].gamma, pc.GAMMA_NONE);
+    assert.equal(draws.length, 3); assert.equal(draws[0].gamma, pc.GAMMA_NONE);
+    assert.deepEqual(draws[2], { gamma: pc.GAMMA_SRGB, shown: false, alone: false });
     assert.deepEqual(draws[1], { gamma: pc.GAMMA_SRGB, shown: true, alone: true });
     assert.equal(f.cam.camera.gammaCorrection, pc.GAMMA_NONE); assert.equal(beam.entity.enabled, false);
     assert.deepEqual([...f.cam.camera.layers], layers); assert.deepEqual([...beam.entity.render.layers], beamLayers);

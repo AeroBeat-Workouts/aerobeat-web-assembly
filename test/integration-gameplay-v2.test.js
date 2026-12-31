@@ -4,6 +4,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { portraitHudScale } from '../src/portrait-hud.js';
 import { bindMenuTheme, setPalette, palette, menuMetrics, menuLayout, TEXT_MIN } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPausedV2, renderBetweenV2, renderPlayingV2, renderResultsV2 } from '../src/integration/gameplay-v2.js';
@@ -118,9 +119,10 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
         set(next) { this.sets++; Object.assign(this, next); },
         base: vector(spec.x, spec.y), inner: { scaleCalls: [], scale: [1, 1, 1],
           setLocalScale(x, y, z) { this.scale = [x, y, z]; this.scaleCalls.push(this.scale); } },
-        root: { enabled: true, setRotation(q) { this.rotation = { ...q }; }, positionCalls: [], position: null, setPosition(x, y, z) {
+        root: { enabled: true, setRotation(q) { this.rotation = { ...q }; }, setLocalScale(x, y, z) { this.scale = [x, y, z]; }, positionCalls: [], position: null, setPosition(x, y, z) {
           this.position = typeof x === 'object' ? [x.x, x.y, x.z] : [x, y, z]; this.positionCalls.push(this.position);
         } } };
+      if (spec.sweep) p.nativePlateMat = { setParameter(name, value) { assert.equal(name, 'uSweep'); p.sweepValue = value; } };
       if (spec.onSelect) p.target = menu.addTarget(p.id, p.root, { onSelect: spec.onSelect });
       items.add(p); if (eager) p.paints.push(snapshot(p)); return p;
     },
@@ -213,6 +215,20 @@ test('Pause uses public split header/song/audio parts and real host copy/artwork
       assert.deepEqual(f.draw('pause-song').images, [cover]);
       assert.deepEqual(f.calls, []);
       for (const p of f.items) if (p.onSelect) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('Workout Interrupted: title, one main action and End workout; webcam waits without a tap (icydw)', () => {
+  for (const [kind, label] of [['vr', 'Re-enter VR'], ['ar', 'Re-enter AR'], ['webcam', 'Waiting for camera…']]) {
+    const f = fixture(renderPausedV2, { xr: kind !== 'webcam', interruption: { kind }, canRejoin: kind !== 'webcam' });
+    try {
+      const painted = f.draw().painted;
+      for (const text of ['Workout Interrupted', label, 'End workout']) assert.ok(painted.includes(text), `${kind}: ${text}`);
+      for (const text of ['Actual playlist', 'Paused', 'Restart song', 'Next song', 'Recalibrate', 'Exit workout']) assert.ok(!painted.includes(text), `${kind}: no ${text}`);
+      for (const name of ['pause-restart', 'pause-next', 'pause-recalibrate']) assert.equal(f.find(name), undefined, `${kind}: ${name}`);
+      f.press('pause-resume'); f.press('pause-exit');
+      assert.deepEqual(f.calls, kind === 'webcam' ? [['end']] : [['resume'], ['end']], kind);
     } finally { f.cleanup(); }
   }
 });
@@ -524,7 +540,7 @@ test('Between incoming index and ready countdown are display-only actual facts',
 
 test('Playing model passes the nullable native multiplier unchanged, separately from combo count', () => {
   const source = readFileSync(new URL('../src/integration/gameplay-v2.js', import.meta.url), 'utf8');
-  const playingModel = Function(`${source.replace(/^import .*;$/gm, '').replace(/^export /gm, '')}\nreturn playingModel;`)();
+  const playingModel = Function('portraitHudScale', `${source.replace(/^import .*;$/gm, '').replace(/^export /gm, '')}\nreturn playingModel;`)(portraitHudScale);
   for (const multiplier of ['x1', 'x2', 'x4', 'x8', null, undefined]) {
     const model = playingModel({ ...base(), combo: 17, multiplier }, {});
     assert.equal(model.multiplier, multiplier ?? null);
@@ -550,7 +566,10 @@ test('Playing public HUD keeps shared score plane, host zero/combo and native si
   try {
     for (const name of ['hud-score', 'hud-feedback', 'hud-panel', 'hud-song', 'hud-pause']) assert.ok(f.find(name), name);
     const p = f.find('hud-score'), ray = f.kit.ctx.rayAt(p.x, p.y);
-    assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10); assert.equal(p.order, 16);
+    assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10);
+    assert.equal(p.panel, f.find('hud-panel')); assert.equal(p.depth, p.panel.depth);
+    assert.equal(p.kind, 'plate'); assert.equal(p.reuseTexture, true);
+    assert.equal(p.order, undefined, 'score uses the kit’s panel-relative plate ordering');
     assert.deepEqual(f.draw('hud-score').painted, ['SCORE', '0', 'Combo', '0', 'Multiplier', '1x']);
     assert.ok(!f.draw().painted.includes('Turn left')); assert.equal(f.find('hud-panel').fade, .55); assert.equal(f.find('hud-pause').fade, .6);
     assert.deepEqual(f.calls, []);
@@ -598,7 +617,7 @@ test('feedback remains an unselectable unplated public word with actual host ton
     const f = fixture(renderPlayingV2, { feedback: { label, ageSec: 0 } }, {}, { eager: true });
     try {
       const p = f.find('hud-feedback'), out = f.draw(p.name);
-      assert.equal(p.kind, 'plate'); assert.equal(p.noMat, true); assert.equal(p.hudPlate, true); assert.equal(p.order, 21);
+      assert.equal(p.kind, 'plate'); assert.equal(p.noMat, true); assert.equal(p.reuseTexture, true); assert.equal(p.order, 21);
       assert.equal(p.onSelect, undefined); assert.equal(p.target, undefined); assert.equal(p.hidden, false); assert.equal(p.fade, 1);
       assert.equal(out.fills.length, 0); assert.ok(out.texts.some(t => t.text === label && t.ink === ink && /^800 84px /.test(t.font)));
       assert.ok(out.outlines.some(t => t.text === label && t.ink === palette.panelFill && t.width >= 12)); assert.deepEqual(f.calls, []);
@@ -689,6 +708,16 @@ test('whole webcam Playing refreshes the part set after actual public body repla
     assert.equal([...f.listeners].filter(l => l.event === 'prerender').length, 1, 'one current camera owner');
     f.screen.remove(); assert.equal(f.listeners.size, 0);
   } finally { f.cleanup(); }
+});
+
+test('pointer workouts offer Pause without a camera pose instruction', () => {
+  for (const pointerMode of ['mouse', 'touch']) {
+    const f = fixture(renderPlayingV2, { canPause: true, pointerMode });
+    try {
+      assert.ok(f.draw('hud-pause').painted.includes('Pause'));
+      f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]);
+    } finally { f.cleanup(); }
+  }
 });
 
 test('webcam Playing uses public pause caption with actual hold percentage, keeps mouse Pause and no local hold clock', () => {
@@ -807,11 +836,16 @@ test('Playlist Complete staggers rows without repainting them; leaving stops the
     try {
       const rows = workout.songs.map((_, i) => f.find(`results-song-${i}`));
       const paints = rows.map(row => row.redraws);
+      const fill = f.find('results-ring-fill');
+      assert.equal(fill.sweepValue, 0);
       f.tick(); f.tick(250);
+      assert.ok(fill.sweepValue > 0 && fill.sweepValue < 1);
       assert.deepEqual(rows.map(row => row.fade), [1, 0, 0, 0]);
       assert.deepEqual(rows.map(row => row.redraws), paints);
       f.tick(10000);
-      assert.ok(f.draw('results-ring').painted.includes('92.6%'));
+      assert.equal(fill.hidden, true, 'Fever award replaces the animated sweep');
+      assert.equal(f.find('results-accuracy'), undefined, 'The ring centre shows only the letter');
+      assert.ok(f.draw('results-facts').painted.includes('92.6%'), 'Accuracy joins the playlist facts');
       assert.equal(f.find('results-song-3').baseFade, 1);
       assert.deepEqual(rows.map(row => row.redraws), paints);
       f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
@@ -895,5 +929,45 @@ test('remove/reveal remain scoped/idempotent; retired raw callbacks, updates and
       assert.equal(f.removed.length, n); assert.equal(new Set(f.removed).size, n); assert.equal(f.reveals.length, r);
       assert.deepEqual([...f.items], [foreign]); assert.deepEqual(f.calls, []); assert.equal(f.listeners.size, 0);
     } finally { f.cleanup(); }
+  }
+});
+
+test('j5wxz: phone portrait Pause without Next song stacks the shown actions with no empty row', () => {
+  const solo = fixture(renderPausedV2, {}), radio = fixture(renderPausedV2, { lockStep: true });
+  try {
+    globalThis.innerWidth = 390; globalThis.innerHeight = 844; solo.screen.update(solo.view); radio.screen.update(radio.view);
+    assert.equal(solo.kit.metrics.phonePortrait, true, 'phone portrait fixture');
+    const y = (f, n) => Math.round(f.find(n).y);
+    assert.equal(radio.find('pause-next'), undefined);
+    assert.equal(y(radio, 'pause-recalibrate'), y(solo, 'pause-next'), 'Recalibrate moves up into Next song\'s row');
+    assert.equal(radio.find('pause-recalibrate').h, solo.find('pause-recalibrate').h, 'same button size');
+    assert.equal(y(radio, 'pause-resume'), y(solo, 'pause-resume')); assert.equal(y(radio, 'pause-restart'), y(solo, 'pause-restart'));
+  } finally { solo.cleanup(); radio.cleanup(); }
+});
+
+test('j5wxz: a lock-step (Radio) run has no Skip song on Up Next and no Next song on Pause; other controls keep their places', () => {
+  const where = f => Object.fromEntries([...f.items].filter(p => p.target && /^(between|pause)-(retry|skip|exit|resume|restart|next|recalibrate)$/.test(p.name)).map(p => [p.name, [Math.round(p.x), Math.round(p.y)]]));
+  for (const xr of [false, true]) {
+    const solo = fixture(renderBetweenV2, { xr, error: 'x' }), radio = fixture(renderBetweenV2, { xr, error: 'x', lockStep: true });
+    try {
+      assert.ok(solo.find('between-skip'));
+      assert.equal(radio.find('between-skip'), undefined);
+      assert.ok(!radio.draw().painted.includes('Skip song'));
+      radio.press('between-retry'); radio.press('between-exit');
+      assert.deepEqual(radio.calls, [['retry'], ['end']]);
+    } finally { solo.cleanup(); radio.cleanup(); }
+    const queued = fixture(renderBetweenV2, { xr, notConverted: true, queueState: 'queued', lockStep: true });
+    try { assert.equal(queued.find('between-skip'), undefined); assert.ok(queued.find('between-exit')); } finally { queued.cleanup(); }
+    const pausedSolo = fixture(renderPausedV2, { xr }), pausedRadio = fixture(renderPausedV2, { xr, lockStep: true });
+    try {
+      assert.ok(pausedSolo.find('pause-next'));
+      assert.equal(pausedRadio.find('pause-next'), undefined);
+      assert.ok(!pausedRadio.draw().painted.includes('Next song'));
+      const a = where(pausedSolo), b = where(pausedRadio), panel = pausedRadio.find('pause-panel');
+      // Recalibrate, alone in its row, is centred on the panel at its row height; the rest keep their places.
+      assert.equal(b['pause-recalibrate'][0], Math.round(panel.x)); assert.equal(b['pause-recalibrate'][1], a['pause-recalibrate'][1]);
+      delete a['pause-next']; delete a['pause-recalibrate']; delete b['pause-recalibrate'];
+      assert.deepEqual(b, a, 'Pause keeps every other control where it was');
+    } finally { pausedSolo.cleanup(); pausedRadio.cleanup(); }
   }
 });

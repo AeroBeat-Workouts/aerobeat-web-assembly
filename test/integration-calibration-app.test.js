@@ -3,10 +3,13 @@
 // never native pose accuracy, camera permission, browser pixels or XR hardware.
 import test from 'node:test';
 import { recentKey } from '../src/integration/device-recent.js';
+import { webcamDrawBudget } from '../src/integration/cv-render-budget.js';
+import { headsetPosePrompt } from '../src/integration/onboarding-v2.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
+import { createBrowserVideoMediaFacade, createLiveCameraSourceDescriptor } from '@aerobeat/web-video';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile } from '../src/integration/calibration-profile.js';
 import * as pc from 'playcanvas';
@@ -62,23 +65,28 @@ function host(rows = new Map()) {
   const vertical = { route: 'setup', input: null }, menu = { xr: { active: false,
     async enter(mode) { calls.push(['enter', mode]); this.active = true; menu.app.xr.session = {}; },
     async end() { calls.push('xr-end'); this.active = false; } }, app: { xr: { session: null } }, context: { camera: {} }, rig: {}, async setPlace() {} };
-  const context = vm.createContext({ URLSearchParams, location: { search: '' }, pendingReview: false, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
+  const context = vm.createContext({ premiumTip: null, URLSearchParams, location: { search: '' }, pendingReview: false, pendingMusic: null, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
     state: { mode: 'menu' }, starting: false, Date, JSON, Error, message: e => e.message,
     round5Host: { active: true, update() {} }, stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => 'flow',
     showRound5(route) { routes.push(route); vertical.route = route; }, say: text => notices.push(text),
     note: { textContent: '' },
+    checkOffline() {}, offlineOpening: { store() {}, pause() {} }, dailyFailed: () => false, setCvReadoutXr: null,
+    webcamDrawBudget, compareDraws: false, headsetPosePrompt,
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
-    background: { hurry() {} }, backgroundRead: async () => ({}),
-    clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {},
+    background: { hurry() {} }, backgroundRead: async () => ({}), readNow: (...args) => auth.api.request(...args),
+    syncGameWeight() {}, clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {}, restorePreviewChoices() {},
+    completion: { reset() {}, ensure() {} }, syncBookmarks() {}, historyRoutes: ['home', 'library', 'archive', 'for-you', 'preview', 'search'],
+    musicIdentity: () => auth.signedIn ? auth.athlete?.athleteId : null,
+    newMusicLibrary: () => ({ owner: auth.signedIn ? auth.athlete?.athleteId : null, refresh: async () => {}, dispose() {} }),
     accountChoices: () => null, currentProfileIcon: () => undefined,
     applyCaptureAccount: async () => {}, fetchPremiumPlaylists: async () => [], inbox: { load: async () => [] },
     settingsPlace: () => ({}), compactLibraryPlace: () => ({}), premiumPlaces: () => [], privacyPlace: () => ({}),
-    myMusic: { refresh: async () => {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
+    myMusic: { owner: null, refresh: async () => {}, dispose() {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
     friendsCtl: { state: { me: null }, refresh: async () => {} }, overlays: null, syncFriendsOverlays() {}, sms: { open: false }, setup: {},
-    checkRightsSetup: async () => {}, showAgePlace: async () => {}, showHandlePlace: async () => {},
+    showAgePlace: async () => {}, showHandlePlace: async () => {},
   });
-  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'calibrationDisplayFrame', 'onboardingView', 'webcamView',
-    'calibrationSource', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
+  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'onboardingView', 'trackingFailureReason', 'webcamView', 'vrSetupView',
+    'calibrationSource', 'chooseCalibrationHand', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
     'persistCurrentBodyCalibration', 'pollCalibrationSetup', 'chooseCalibrationInput', 'enterCalibrationVr', 'releaseCalibrationVrEntry',
     'finishCalibrationSetup', 'finishInputSetup', 'requestRecalibration', 'cancelCalibrationSetup', 'closeCalibrationForPlay', 'applyAthlete'];
   vm.runInContext(names.map(hook).join('\n'), context);
@@ -90,8 +98,67 @@ async function save(h) { await h.profile.saveMeasured(envelope(), { calibrationM
 async function measure(h, mode = 'webcam') {
   const source = mode === 'vr' ? 'xr' : 'webcam', measured = source === 'xr' ? xr : webcam;
   h.game.snapshot = { source, status: 'measured', fresh: true, tracking: true, calibrationId: `measured-${source}`, measuredProfile: measured };
+  const automatic = h.ui.autoReturn && ['setup-vr', 'setup-webcam'].includes(h.vertical.route);
+  const start = Date.now();
   h.game.measured = measured; h.poll(); await flush();
+  if (automatic && h.ui.savedCommit === measured) {
+    assert.ok(h.ui.completionHold?.until >= start + 1000);
+    const until = h.ui.completionHold.until;
+    h.context.Date = { now: () => until - 1 };
+    h.poll();
+    assert.equal(h.vertical.route, mode === 'vr' ? 'setup-vr' : 'setup-webcam');
+    assert.equal(h.ui.status, 'Calibration complete.');
+    h.context.Date = { now: () => until };
+    h.poll(); await flush();
+    h.context.Date = Date;
+  }
 }
+
+test('selecting Left as soon as webcam framing appears keeps the pending camera start', async () => {
+  const h = host(); let finish;
+  h.game.tracking.state = 'loading';
+  h.game.prepareBodyTracking = () => new Promise(resolve => { finish = resolve; });
+  h.run('chooseCalibrationInput("webcam")'); await flush();
+  assert.equal(h.run('webcamView().step'), 'framing');
+  h.run('chooseCalibrationHand("left")'); await flush();
+  assert.equal(h.profile.activeHand(), 'left');
+  assert.equal(h.setupRequests().length, 0);
+  h.game.tracking.state = 'ready'; finish(h.game.tracking); await flush();
+  assert.equal(h.setupRequests().length, 1);
+  assert.equal(h.setupRequests()[0].activeHand, 'left');
+  assert.equal(h.capture.at(-1), true);
+  await measure(h); assert.equal(h.vertical.route, 'home');
+});
+
+test('calibration selection restarts fresh native measurement without changing workout modifiers', async () => {
+  const h = host();
+  h.profile.setInputMode('webcam'); h.vertical.route = 'setup-webcam'; h.ui.trackingPassed = true;
+  h.run('chooseCalibrationHand("left")'); await flush();
+  assert.equal(h.profile.activeHand(), 'left');
+  assert.equal(h.setupRequests().at(-1).activeHand, 'left');
+  assert.equal(h.setupRequests().at(-1).profile, undefined);
+  assert.equal(h.game.getWorkoutModifiersSnapshot().oneHanded, null);
+  assert.equal(h.ui.complete, false);
+  h.run('chooseCalibrationHand("right")'); await flush();
+  assert.equal(h.setupRequests().at(-1).activeHand, 'right');
+  assert.equal(h.ui.savedCommit, null);
+});
+
+test('saved headset entry stays silent for the first second of a pending restore', async () => {
+  const h = host(); await save(h);
+  let resolve;
+  h.game.requestBodyCalibration = () => new Promise(done => { resolve = done; });
+  let now = 100;
+  h.context.Date = { now: () => now };
+  h.run('chooseCalibrationInput("vr")'); await flush();
+  now += 999;
+  assert.equal(h.run('vrSetupView().status'), '');
+  now++;
+  assert.equal(h.run('vrSetupView().status'), 'Waiting for headset and controller tracking…');
+  h.game.snapshot = { source: 'xr', status: 'restored', fresh: true, tracking: true };
+  resolve(h.game.snapshot); await flush();
+  assert.equal(h.vertical.route, 'home');
+});
 
 test('Pro AR requests immersive AR on the choice stack and shares VR calibration', async () => {
   const h = host();
@@ -105,89 +172,62 @@ test('Pro AR requests immersive AR on the choice stack and shares VR calibration
   assert.equal(h.setupRequests()[0].source, 'xr');
 });
 
-test('AR checks entitlement on both initial choice and headset retry', async () => {
+for (const mode of ['vr', 'ar']) test(`free ${mode} shows a plain entry error and retries the chosen mode`, async () => {
   const h = host();
   h.context.paidWorkoutAccess = () => false;
-  h.run('chooseCalibrationInput("ar")');
-  assert.deepEqual(h.calls, []);
-  assert.equal(h.vertical.route, 'setup');
-  h.context.paidWorkoutAccess = () => true;
   h.menu.xr.enter = async mode => { h.calls.push(['enter', mode]); throw new Error('refused'); };
-  h.run('chooseCalibrationInput("ar")'); await flush();
-  h.run('enterCalibrationVr()'); await flush();
-  h.context.paidWorkoutAccess = () => false;
+  const notices = [];
+  h.context.say = text => notices.push(text);
+  h.run(`chooseCalibrationInput("${mode}")`); await flush();
+  assert.equal(h.vertical.route, 'setup-vr');
+  assert.equal(h.ui.error, `Couldn't start ${mode.toUpperCase()}`);
   h.run('enterCalibrationVr()');
-  assert.deepEqual(h.calls.filter(Array.isArray), [['enter', 'ar'], ['enter', 'ar']]);
+  assert.equal(h.ui.error, '');
+  await flush();
+  assert.equal(h.ui.error, `Couldn't start ${mode.toUpperCase()}`);
+  assert.deepEqual(notices, []);
+  assert.deepEqual(h.calls.filter(Array.isArray), [['enter', mode], ['enter', mode]]);
 });
 
 function mouseSetup() {
   const h = host();
   Object.assign(h.auth, { signedIn: true, athlete: {}, tier: 'pro' });
-  h.run('chooseCalibrationInput("mouse")');
-  const branch = source.slice(source.indexOf('return renderOnboardingV2(kit, route, {}, {', source.indexOf('else if (route === "setup-mouse")')), source.indexOf('else if (route === "setup-webcam") return renderOnboardingV2'));
-  const actions = h.run(`(function (kit, route, renderOnboardingV2, pickerStorage) { ${branch} })(null, vertical.route, (_, __, ___, actions) => actions, () => null)`);
-  h.routes.length = 0;
-  return { h, actions };
+  h.context.arDevice = { kind: () => 'desktop' };
+  return h;
 }
 
-test('mouse Back allows immediate reselection and ignores the old lookup even on the same route', async () => {
-  const { h, actions } = mouseSetup();
-  const lookup = Promise.withResolvers();
-  h.auth.api.friends.me = () => lookup.promise;
-  h.context.showHandlePlace = () => h.routes.push('handle');
-  const pending = actions.continue();
-  await new Promise(resolve => setImmediate(resolve));
-  actions.back(); h.run('chooseCalibrationInput("mouse")');
-  lookup.resolve({}); await pending;
-  assert.deepEqual(h.routes, ['setup', 'setup-mouse']);
-  assert.equal(h.ui.busy, false);
-});
-
-for (const destination of ['birthday', 'handle', 'rights']) {
-  test(`mouse Continue checks prerequisites in order: ${destination}`, async () => {
-    const { h, actions } = mouseSetup();
-    h.auth.athlete.ageRequired = destination === 'birthday';
-    const calls = [];
-    h.auth.api.friends.me = async () => { calls.push('profile'); return destination === 'handle' ? {} : { handle: 'Guest#1234' }; };
-    h.context.showAgePlace = () => h.routes.push('birthday');
-    h.context.showHandlePlace = () => h.routes.push('handle');
-    h.context.checkRightsSetup = goHome => { calls.push('music'); assert.equal(goHome, true); h.routes.push('rights'); };
-    await actions.continue();
-    assert.deepEqual(h.routes, [destination]);
-    assert.deepEqual(calls, destination === 'birthday' ? [] : destination === 'handle' ? ['profile'] : ['profile', 'music']);
+for (const [device, mode] of [['desktop', 'mouse'], ['handheld', 'touch']]) {
+  test(`${mode} opens Home directly without camera setup or a warning`, async () => {
+    const h = mouseSetup();
+    h.auth.athlete = null;
+    h.context.arDevice.kind = () => device;
+    await h.run('chooseCalibrationInput("mouse")');
+    assert.deepEqual(h.routes, ['home']);
+    assert.equal(h.run('vertical.pointerMode'), mode);
+    assert.equal(h.calls.includes('prepare-camera'), false);
+    assert.deepEqual(h.notices, []);
   });
 }
 
-for (const outcome of ['rights', 'home', 'retry', 'signed out', 'back']) {
-  test(`signed-in VR Continue waits for the rights check: ${outcome}`, async () => {
-    const h = host();
-    h.run('chooseCalibrationInput("vr")'); await flush();
-    h.routes.length = 0;
-    Object.assign(h.auth, { signedIn: true, athlete: {}, tier: 'pro' });
-    Object.assign(h.context, { kitHost: null, myMusic: { refresh: async () => {}, close() {} } });
-    h.run([hook('checkRightsSetup'), hook('showRightsSetup')].join('\n'));
-    const lookup = Promise.withResolvers();
-    let requests = 0;
-    h.auth.api.request = async path => { assert.equal(path, '/v1/music'); requests++; return lookup.promise; };
-    // VR automatically finishes setup when the measurement is saved.
-    await measure(h, 'vr');
-    h.run('finishCalibrationSetup()'); await flush();
-    assert.equal(requests, 1, h.notices.join('; ')); assert.deepEqual(h.routes, []); assert.equal(h.ui.busy, true);
-    if (outcome === 'signed out') h.auth.athlete = null;
-    if (outcome === 'back') h.vertical.route = 'setup';
-    lookup.resolve({ status: outcome === 'retry' ? 503 : 200, body: { rightsAcceptedAt: outcome === 'home' ? 'accepted' : null } });
-    await flush();
-    assert.equal(h.ui.busy, false);
-    if (outcome === 'retry') {
-      assert.equal(h.ui.autoReturn, false);
-      assert.match(h.ui.status, /Try Continue again/);
-      h.run([hook('onboardingView'), hook('vrSetupView')].join('\n'));
-      assert.equal(h.run('vrSetupView().continueEnabled'), true);
-      assert.deepEqual(h.routes, []); assert.match(h.notices.at(-1), /Try Continue again/);
-      h.auth.api.request = async () => ({ status: 200, body: {} });
-      await h.run('finishCalibrationSetup()');
+for (const mode of ['mouse', 'vr', 'ar', 'webcam']) {
+  test(`signed-in ${mode} reaches Home without profile or music checks`, async () => {
+    const h = mouseSetup();
+    const checks = [];
+    h.auth.api.friends.me = h.auth.api.request = async () => { checks.push('network'); throw new Error('offline'); };
+    h.context.showAgePlace = () => checks.push('birthday');
+    h.context.showHandlePlace = () => checks.push('handle');
+    if (mode === 'mouse') h.auth.athlete.ageRequired = true;
+    h.run(`chooseCalibrationInput("${mode}")`);
+    if (mode !== 'mouse') {
+      await flush();
+      await measure(h, mode === 'ar' ? 'vr' : mode);
+      h.run('finishCalibrationSetup()');
     }
-    assert.deepEqual(h.routes, ['back', 'signed out'].includes(outcome) ? [] : [outcome === 'home' ? 'home' : 'rights']);
+    assert.equal(h.vertical.route, 'home');
+    await flush();
+    assert.deepEqual(checks, []);
+    assert.deepEqual(h.notices, []);
+    assert.equal(h.ui.busy, false);
   });
 }
 
@@ -214,16 +254,10 @@ test('native game VR button remains suppressed', () => {
   vm.runInNewContext(`${hook('hideGameControls')}; hideGameControls()`, { game: { shadowRoot: { appendChild: s => styles.push(s) } }, document: { createElement: () => ({ dataset: {} }) } });
   assert.match(styles[0].textContent, /\.vr-button\{display:none!important\}/); assert.doesNotMatch(source, /mountVrButton\(m\)/);
 });
-for (const mode of ['webcam', 'vr']) test(`valid saved ${mode} skips calibration only after actual mode entry`, async () => {
-  const h = host(); await save(h); h.profile.setInputMode(mode);
+test('valid saved vr skips calibration only after actual mode entry', async () => {
+  const h = host(); await save(h); h.profile.setInputMode('vr');
   assert.equal(h.ui.complete, false); assert.equal(h.vertical.route, 'setup', 'remembered choice is not entry');
-  if (mode === 'webcam') {
-    let finish;
-    h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => { h.calls.push('prepare-camera'); return new Promise(resolve => { finish = resolve; }); };
-    h.run('chooseCalibrationInput("webcam")'); await flush();
-    assert.ok(h.calls.includes('prepare-camera')); assert.notEqual(h.vertical.route, 'home'); assert.equal(h.ui.complete, false);
-    h.game.tracking.state = 'ready'; finish(h.game.tracking); await flush(); h.run('continueCameraSetup()'); await flush();
-  } else { h.run('chooseCalibrationInput("vr")'); await flush(); assert.deepEqual(h.calls.find(Array.isArray), ['enter', 'vr']); }
+  h.run('chooseCalibrationInput("vr")'); await flush(); assert.deepEqual(h.calls.find(Array.isArray), ['enter', 'vr']);
   assert.equal(h.vertical.route, 'home'); assert.equal(h.ui.complete, true);
   assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.game.snapshot.tracking, false, 'saved geometry never fabricates native tracking');
 });
@@ -305,6 +339,55 @@ test('auth transitions never fetch/save/reset local calibration, setup completio
   assert.doesNotMatch(source, /function (?:applyCalibrationAccount|stageSignInCalibrationDraft|takeSignInCalibrationDraft|adoptSignInCalibrationDraft)\(/);
   assert.doesNotMatch(source, /calibrationProfile\.setAccount\(|bodyMetrics\s*[,}]\s*\}|body:\s*\{\s*bodyMetrics/);
 });
+for (const [name, reason] of [['NotAllowedError', 'Camera is blocked'], ['NotFoundError', 'Camera unavailable'], ['NotReadableError', 'Camera unavailable'], ['Error', "Tracking couldn't load"]]) {
+  test(`webcam ${name} persists a plain reason until Retry`, async () => {
+    const h = host();
+    h.game.tracking.state = 'loading';
+    h.game.prepareBodyTracking = async ({ retry }) => {
+      if (!retry) throw Object.assign(new Error('internal device details'), { name });
+      return h.game.tracking;
+    };
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.equal(h.run('webcamView().step'), 'blocked');
+    assert.equal(h.run('webcamView().error'), reason);
+    h.run('beginCameraTracking({ retry: true })'); await flush();
+    assert.equal(h.run('webcamView().error'), null);
+  });
+}
+
+for (const [name, reason] of [['NotFoundError', 'Camera unavailable'], ['NotAllowedError', 'Camera is blocked']]) {
+  test(`Webcam reentry with a ready model classifies ${name} during camera reacquisition`, async () => {
+    const h = host();
+    h.game.tracking.state = 'ready';
+    h.game.requestBodyCalibration = async () => { throw new DOMException('internal device details', name); };
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.equal(h.run('webcamView().error'), reason);
+  });
+  test(`Webcam reentry classifies ${name} before the preparation rejection settles`, async () => {
+    const h = host();
+    const early = [];
+    const video = createBrowserVideoMediaFacade({ document: null, mediaDevices: {
+      async getUserMedia() { throw new DOMException('synthetic device failure', name); }
+    } });
+    h.game.graph = { video };
+    h.game.tracking.state = 'loading';
+    h.game.prepareBodyTracking = async () => {
+      const result = await video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: 'test', mirrored: true }));
+      Object.assign(h.game.tracking, { state: 'failed', error: 'AeroBeat operation failed' });
+      early.push(h.run('webcamView().error'));
+      throw new DOMException(result.message, result.errorName);
+    };
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.equal(h.run('webcamView().error'), reason);
+    h.run('beginCameraTracking({ retry: true })'); await flush();
+    assert.equal(h.run('webcamView().error'), reason);
+    await h.run('cancelCalibrationSetup()');
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.deepEqual(early, [reason, reason, reason]);
+    assert.equal(h.run('webcamView().error'), reason);
+  });
+}
+
 test('Back cancels model preparation and generation guards suppress late failure', async () => {
   const h = host(); let fail;
   h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => new Promise((_resolve, reject) => { fail = reject; });
@@ -313,14 +396,24 @@ test('Back cancels model preparation and generation guards suppress late failure
   assert.equal(h.ui.generation, generation); assert.equal(h.ui.tracking, false); assert.equal(h.ui.error, '');
   assert.equal(h.vertical.route, 'setup'); assert.equal(h.setupRequests().length, 0); assert.ok(h.calls.includes('cancel-camera'));
 });
-test('actual Tracking view requires model ready, not downloaded bytes or framing advice', async () => {
-  const h = host(); h.game.tracking.state = 'loading'; h.run('chooseCalibrationInput("webcam")'); await flush();
+test('only a download shows Tracking; warmup and automatic T-pose use native pose progress', async () => {
+  const h = host(); let finish;
+  h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => new Promise(resolve => { finish = resolve; });
+  h.run('chooseCalibrationInput("webcam")'); await flush();
+  assert.equal(h.run('webcamView().step'), 'framing');
+  h.game.tracking.downloading = true;
   h.game.tracking.progress = { verified: true, receivedBytes: 12, totalBytes: 12 };
+  assert.equal(h.run('webcamView().step'), 'tracking');
   assert.equal(h.run('webcamView().progress'), 1); assert.equal(h.run('webcamView().continueEnabled'), false);
-  h.run('continueCameraSetup()'); assert.equal(h.setupRequests().length, 0);
-  h.game.tracking.state = 'ready'; h.poll(); assert.equal(h.setupRequests().length, 0, 'late ready does not begin a T-pose');
-  h.game.tracking.framing = { inFrame: false }; assert.equal(h.run('webcamView().continueEnabled'), true);
-  h.run('continueCameraSetup()'); await flush(); assert.equal(h.setupRequests().length, 1);
+  h.game.tracking.downloading = false;
+  assert.equal(h.run('webcamView().step'), 'framing'); assert.equal(h.run('webcamView().progress'), null);
+  assert.equal(h.setupRequests().length, 0);
+  h.game.tracking.framing = { inFrame: false };
+  h.game.tracking.state = 'ready'; finish(h.game.tracking); await flush();
+  assert.equal(h.setupRequests().length, 1); assert.equal(h.run('webcamView().continueEnabled'), false);
+  assert.equal(h.run('webcamView().progress'), null);
+  h.game.snapshot.progress = 0.4; h.poll();
+  assert.equal(h.run('webcamView().progress'), 0.4);
 });
 test('Play releases native setup ownership without requesting another T-pose', async () => {
   const h = host(); h.profile.setInputMode('webcam'); h.ui.complete = true;
@@ -349,13 +442,16 @@ test('webcam capture enables only a new measurement, disables on completion and 
   h.run('requestRecalibration()'); await flush(); assert.equal(h.capture.at(-1), true);
   await h.run('cancelCalibrationSetup()'); assert.equal(h.capture.at(-1), false);
 });
-test('webcam preparation and saved restore never enable native calibration capture', async () => {
-  const h = host(); await save(h); let finish;
+test('saved webcam automatically captures a fresh T-pose when preparation resolves ready', async () => {
+  const h = host(); await save(h); h.profile.setInputMode('webcam'); let finish;
   h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => new Promise(resolve => { finish = resolve; });
   h.run('chooseCalibrationInput("webcam")'); await flush();
   assert.equal(h.capture.includes(true), false); assert.equal(h.setupRequests().length, 0);
   h.game.tracking.state = 'ready'; finish(h.game.tracking); await flush();
-  assert.equal(h.capture.at(-1), false); assert.equal(h.capture.includes(true), false); assert.equal(h.vertical.route, 'home');
+  assert.equal(h.setupRequests().length, 1); assert.equal(h.vertical.route, 'setup-webcam');
+  assert.equal(h.capture.at(-1), true); assert.equal(h.ui.complete, false);
+  assert.equal(Object.hasOwn(h.setupRequests().at(-1), 'profile'), false);
+  await measure(h); assert.equal(h.vertical.route, 'home');
 });
 test('VR entry, measurement and completion never enable webcam capture', async () => {
   const h = host(); h.run('chooseCalibrationInput("vr")'); await flush(); await measure(h, 'vr'); h.run('finishCalibrationSetup()');
@@ -365,6 +461,7 @@ function resultsHome(h) {
   const actions = {};
   Object.assign(h.context, { ONBOARDING_V2_ROUTES: ['setup', 'setup-webcam', 'setup-vr'], overlays: null, kitHost: null,
     primaryView: () => ({}), resultsView: () => ({}), vrSetupView: () => ({}), selectPlaylist() {}, preparePreviewSong() {}, signIn() {},
+    refreshHomeWeek: async () => {}, chooseGoal() {},
     renderResultsV2: (_kit, _view, callbacks) => { Object.assign(actions, callbacks); return {}; },
     renderHomeV2: () => ({}), renderOnboardingV2: () => ({}),
     round5Host: { active: true, route: null, update() {}, show(route, render) { this.route = route; h.routes.push(route); render({}); } } });
@@ -548,7 +645,8 @@ test('authenticated signup retains the tracker after reload, never for Guest, ed
     h.ui.complete = complete;
     for (const route of ['setup', 'setup-webcam', 'setup-vr'])
       assert.equal(h.run(`onboardingView('${route}', {firstRun:true,accountCreation:true}).accountCreation`), false);
-    for (const route of ['handle', 'birthday', 'rights']) {
+    assert.equal(h.run(`onboardingView('rights').accountCreation`), false);
+    for (const route of ['handle', 'birthday']) {
       assert.equal(h.run(`onboardingView('${route}').accountCreation`), signedIn, route);
       assert.equal(h.run(`onboardingView('${route}', {editing:true,accountCreation:true}).accountCreation`), false);
     }
@@ -558,6 +656,7 @@ for (const action of ['dispose', 'destroy']) test(`actual current Host ${action}
   const h = host(); let destroy, disposed = 0;
   const boundHost = { active: false, dispose() { disposed++; } };
   Object.assign(h.context, { createRound5Host: () => boundHost, pc: {}, createMenuKit() {}, ONBOARDING_V2_ROUTES: [],
+    bindHostedSurroundings: () => ({}), document: { getElementById: () => null },
     attachSharedMenuFraming: () => () => {}, bindNativeWebcamWrists: () => () => {},
     cameraMenuControls: { value: 'fixture' }, flatUi: { calibration: null } });
   h.menu.hands = { setWebcamControlMode() {} }; h.menu.app.on = () => {}; h.menu.app.off = () => {};
@@ -586,7 +685,7 @@ for (const disposeOwner of [false, true]) test(`delayed signed-in home theme ${d
     themeCatalog: JSON.parse(await readFile(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
     pickerStorage: () => ({ getItem: key => h.rows.get(key) ?? null }),
     applyCaptureAccount: () => account });
-  h.run(hook('applyHomeTheme'));
+  h.run([hook('resolveHomeTheme'), hook('applyHomeTheme')].join('\n'));
   const rethemeSource = /retheme: (async \(m, theme\) => \{[\s\S]*?\n  \}),\n  start:/.exec(source);
   assert.ok(rethemeSource, 'actual current app retheme callback');
   function nativeHost() {
@@ -648,25 +747,23 @@ for (const disposeOwner of [false, true]) test(`delayed signed-in home theme ${d
   await switcher.destroy();
 });
 
-// Retain Root's frame publication regression at the Canvas2D command boundary.
-// This observes source transforms/cache identity, not actual camera pixels.
-test('actual frame publication mirrors once and preserves native version/dimensions/cache', () => {
-  const h = host(), operations = [], canvas = { width: 0, height: 0 };
-  const ctx = { setTransform: (...v) => operations.push(['transform', ...v]), drawImage: (...v) => operations.push(['draw', ...v]), resetTransform: () => operations.push(['reset']) };
-  canvas.getContext = () => ctx; h.context.document = { createElement: () => canvas };
-  const feed = Object.freeze({ source: Object.freeze({ fixture: 'native source' }), width: 13, height: 7, frameVersion: 47 }); h.context.feed = feed;
-  const frame = h.run('calibrationDisplayFrame(feed)');
-  assert.ok(Object.isFrozen(frame)); assert.equal(frame.frameVersion, 47); assert.equal(frame.width, 13); assert.equal(frame.height, 7);
-  assert.deepEqual(operations, [['transform', -1, 0, 0, 1, 13, 0], ['draw', feed.source, 0, 0, 13, 7], ['reset']]);
-  assert.equal(h.run('calibrationDisplayFrame({...feed})'), frame); assert.equal(operations.length, 3);
-  h.context.feed = { ...feed, frameVersion: 48 }; assert.notEqual(h.run('calibrationDisplayFrame(feed)'), frame); assert.equal(operations.length, 6);
-  assert.equal(h.run('calibrationDisplayFrame(null)'), null); assert.equal(operations.length, 6);
+test('webcam view passes the raw native feed by identity for the UI to mirror', () => {
+  const h = host();
+  const feed = Object.freeze({ source: Object.freeze({ fixture: 'native source' }), width: 13, height: 7, frameVersion: 47 });
+  h.game.tracking.feed = feed;
+  assert.equal(h.run('webcamView().frame'), feed);
+  h.game.tracking.feed = Object.freeze({ ...feed, frameVersion: 48 });
+  assert.equal(h.run('webcamView().frame'), h.game.tracking.feed);
   assert.equal(h.ui.complete, false); assert.equal(h.profile.metrics(), null);
 });
-test('absent Canvas2D never manufactures frame or readiness', () => {
-  const h = host(); h.context.document = { createElement: () => ({ width: 0, height: 0, getContext: () => null }) };
-  assert.equal(h.run('calibrationDisplayFrame({source:{},width:13,height:7,frameVersion:0})'), null);
-  assert.equal(h.ui.displayFeed, undefined); assert.equal(h.ui.complete, false);
+test('webcam view never manufactures or retains a frame when the native feed is absent', () => {
+  const h = host();
+  assert.equal(h.run('webcamView().frame'), null);
+  h.game.tracking.feed = { source: {}, width: 13, height: 7, frameVersion: 0 };
+  assert.equal(h.run('webcamView().frame'), h.game.tracking.feed);
+  delete h.game.tracking.feed;
+  assert.equal(h.run('webcamView().frame'), null);
+  assert.equal(h.run('webcamView().continueEnabled'), false);
 });
 for (const route of ['home', 'setup-webcam']) test(`actual framing poll retains facts without a global step-back toast on ${route}`, async () => {
   const h = host(); await save(h); h.profile.setInputMode('webcam');

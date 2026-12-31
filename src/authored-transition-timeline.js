@@ -63,6 +63,21 @@ export function createAuthoredTransitionTimeline(annotations, selection = { mode
   return Object.freeze({ durationMs, cues: Object.freeze(cues), initialMode, initialHeading, modeTransitions: Object.freeze(modeTransitions), headingTransitions: Object.freeze(headingTransitions), stanceActions: Object.freeze(stanceActions) });
 }
 
+/** XR can draw one destination lane during its warning. Later turns and mode
+ * changes must stay hidden; the judge still changes only at the cut.
+ * @param {ReturnType<typeof createAuthoredTransitionTimeline>} timeline
+ * @param {number} songMs
+ * @param {boolean} [xr]
+ */
+export function nextRenderCutMs(timeline, songMs, xr = false) {
+  for (const cue of timeline.cues) {
+    if (cue.kind === 'stance' || cue.endMs <= songMs) continue;
+    if (xr && cue.startMs <= songMs && (cue.kind === 'left' || cue.kind === 'right')) continue;
+    return cue.endMs;
+  }
+  return Infinity;
+}
+
 /** Absolute song-clock query: no hidden clock, callbacks, accumulated rotation or loops.
  * Cuts apply at their timestamp. Cues use [start,end), matching the renderer.
  * A stance target becomes current when its one-way action completes.
@@ -142,7 +157,7 @@ export function authoredXrLaneState(baseCalibration, headingDegrees) {
 /** @param {number} value */
 function clean(value) { return Math.abs(value) < 1e-12 ? 0 : value; }
 
-/** Only the sign previews the destination. The track stays on the current heading until the cut.
+/** The sign and incoming targets can use the destination while the judge stays on the current heading.
  * @param {ReturnType<typeof createAuthoredTransitionTimeline>} timeline
  * @param {number} songMs
  * @param {Calibration} calibration

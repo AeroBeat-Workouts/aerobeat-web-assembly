@@ -1099,6 +1099,11 @@ test('mixed playlists retain provider identities and skip malformed songs', () =
   assert.deepEqual(playlist.maps.map(map => [map.id, map.provider, map.songName]), [['youtube:abc', 'youtube', 'YT']]);
 });
 
+test('se9i: a playlist song without a title shows Unknown song, not its map id', () => {
+  const playlist = toMenuPlaylist({ id: 'x', title: 'Bare', songs: [{ provider: 'youtube', mapId: 'abc' }, { provider: 'beatsaver', mapId: 'b9' }] });
+  assert.deepEqual(playlist.maps.map(map => [map.id, map.name, map.songName]), [['youtube:abc', 'Unknown song', 'Unknown song'], ['b9', 'Unknown song', 'Unknown song']]);
+});
+
 test('warm replay intercepts only one matching playlist start and complete finish, without writes', async () => {
   const { playlistActivityGuard } = await import('../scripts/playlist-activity-guard.mjs');
   const playlist = toMenuPlaylist(daily), guard = playlistActivityGuard(playlist.id), aborted = [];
@@ -1128,7 +1133,24 @@ test('activity bodies retain completed/partial score identity; guests send nothi
   assert.deepEqual(activityBody({ kind: 'playlist_play', playlist }), { kind: 'playlist_play', playlist: daily.id });
   assert.deepEqual(activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, completionId: 'run-42', points: 48200, durationSec: 1201.4 } }), { kind: 'playlist_play', playlist: daily.id, completed: true, partial: false, context: 'workout', completionId: 'run-42', score: { points: 48200 }, durationSec: 1201 });
   assert.equal(activityBody({ kind: 'playlist_play', playlist, finished: { partial: true, points: 9, durationSec: null } }).partial, true);
+  const run = { title: 'Daily', grade: 'A', songs: [{ song: 'beatsaver:fb', score: 10 }] };
+  assert.deepEqual(activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, completionId: 'run-42', points: 48200, durationSec: 1201.4, run } }).run, run);
+  // jc61: a run ended early or with skipped songs still carries its Results summary, but stays out of workouts and boards.
+  const leaderboard = { mode: 'flow', difficulty: '3', provider: 'aerobeat', songs: [{ id: 'fb', points: 9 }] };
+  for (const finished of [{ partial: true, completionId: 'run-42', points: 9, durationSec: null, run, leaderboard }, { partial: true, points: 9, durationSec: null, run },
+    { partial: false, points: 9, durationSec: null, run }, { partial: false, completionId: 'bad id', points: 9, durationSec: null, run, leaderboard }]) {
+    const body = activityBody({ kind: 'playlist_play', playlist, finished });
+    assert.deepEqual(body.run, run, 'every finished run names its summary');
+    assert.equal('completionId' in body || 'context' in body || 'leaderboard' in body, false, 'only a full workout is a workout');
+  }
+  assert.equal('run' in activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, completionId: 'run-42', points: 9, durationSec: null } }), false);
+  // enm7/jc61: a partial finish names its run so the server can grade that run's history row; a full finish and a bad id do not.
+  assert.equal(activityBody({ kind: 'playlist_play', playlist, finished: { partial: true, runId: 'run-42', points: 9, durationSec: null, run } }).runId, 'run-42');
+  for (const finished of [{ partial: false, completionId: 'run-42', runId: 'run-42', points: 9, durationSec: null }, { partial: true, runId: 'bad id', points: 9, durationSec: null }, { partial: true, runId: 42, points: 9, durationSec: null }])
+    assert.equal('runId' in activityBody({ kind: 'playlist_play', playlist, finished }), false);
   assert.deepEqual(activityBody({ kind: 'song_play', playlist, map: playlist.maps[3], end: 'completed', score: 4200, maxCombo: 31, durationSec: 270.6, xr: true }), { kind: 'song_play', song: 'beatsaver:fb', playlist: daily.id, completed: true, input: 'vr', durationSec: 271, score: { points: 4200, combo: 31 } });
+  // kp69: a song played in an AR session records input "ar".
+  assert.equal(activityBody({ kind: 'song_play', playlist, map: playlist.maps[3], end: 'completed', score: 1, maxCombo: 1, durationSec: 1, xr: true, xrMode: 'ar' }).input, 'ar');
   const guest = fakeFetch({}); recordActivity(createApiClient({ fetch: guest.impl }), { kind: 'playlist_play', playlist }); assert.equal(guest.calls.length, 0);
   const signed = fakeFetch({ '/v1/activity': () => { throw new TypeError('offline'); } });
   recordActivity(createApiClient({ fetch: signed.impl, getToken: () => 'tok' }), { kind: 'playlist_play', playlist }); await turn();
@@ -1288,6 +1310,21 @@ test('background variants are GET-only, never imported, and a miss or denial is 
   const before = h.calls.length;
   assert.equal(await h.content.cacheVariants(map, [list[0], list[3]], new AbortController().signal), 2);
   assert.equal(h.calls.slice(before).some(call => call.url.pathname.endsWith('/package')), false);
+});
+
+test('background variants are compressed by the page worker, or here when it has no answer (66iaw)', async t => {
+  const key = Symbol.for('aerobeat.web-assembly.package-gzip'), asked = [];
+  t.after(() => { delete globalThis[key]; });
+  for (const answers of [true, false]) {
+    const entries = variantCache(t), fixture = await sourceAudioFixture(), h = variantTransport(fixture);
+    globalThis[key] = async body => { asked.push(body); return answers ? new Response(body.stream().pipeThrough(new CompressionStream('gzip'))).blob() : undefined; };
+    assert.equal(await h.content.cacheVariants(map, [variant('boxing', 'off', true)], new AbortController().signal), 1);
+    const [stored] = entries.values();
+    assert.equal(stored.headers.get('x-aerobeat-encoding'), 'gzip');
+    assert.deepEqual(await new Response(stored.body.pipeThrough(new DecompressionStream('gzip'))).json(), fixture.bundle);
+  }
+  assert.equal(asked.length, 2);
+  assert.ok(asked.every(body => body instanceof Blob));
 });
 
 test('Guest gets no background variant GETs', async t => {
@@ -1490,5 +1527,20 @@ test('the run sends a deferred cached pick once, when the song is taken for play
     assert.equal(h.posts(), before + 1, 'the miss POSTs once');
     app.played(run, next); await turn();
     assert.equal(h.posts(), before + 1, 'no stale owed pick is sent at play');
+  }
+});
+
+test('a package read by the page worker still reaches the import as its whole original text', async t => {
+  const key = Symbol.for('aerobeat.web-assembly.song-package'), { bundleSummary } = await import('../src/integration/package-summary.js');
+  t.after(() => { delete globalThis[key]; });
+  const fixture = await sourceAudioFixture(), selection = { collectionId: 'c', packageId: fixture.bundle.packages[0].packageId };
+  for (const answers of [true, false]) {
+    let asked = 0, seen;
+    globalThis[key] = async text => { asked++; return answers ? bundleSummary(JSON.parse(text)) : undefined; };
+    const { api } = sourceTransport(fixture);
+    await prepareApiSong(api, map, { pick: async () => {}, importPackages: null, importConverted: async (bundle, _song, _source, options) => { seen = { bundle, options }; return selection; } }, () => {});
+    assert.equal(asked, 1);
+    assert.deepEqual(JSON.parse(seen.options.encodedFamilyJson), fixture.bundle);
+    assert.deepEqual(seen.bundle, answers ? bundleSummary(fixture.bundle) : fixture.bundle);
   }
 });

@@ -10,20 +10,20 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const approved = {
-  "@aerobeat/theme-frutiger-aero": "fd940b7", "@aerobeat/theme-frutiger-aqua": "ce461d0",
-  "@aerobeat/theme-new-years": "2335971", "@aerobeat/theme-winter-holidays": "1d8b5d3",
-  "@aerobeat/web-api": "3789129", "@aerobeat/web-audio": "07a8773", "@aerobeat/web-content": "c36e4d7",
-  "@aerobeat/web-content-authoring": "54e0e17", "@aerobeat/web-contracts": "5b6e536", "@aerobeat/web-cv": "c76057d",
-  "@aerobeat/web-gameplay": "44bcfcd", "@aerobeat/web-hash": "60de87b", "@aerobeat/web-input": "862f506",
-  "@aerobeat/web-renderer": "af66d00", "@aerobeat/web-style": "c6f11dc", "@aerobeat/web-ui": "2675e57",
-  "@aerobeat/web-vendor-beatsaver": "86f9883", "@aerobeat/web-vendor-cognito": "5730d85",
+  "@aerobeat/theme-frutiger-aero": "e53c25a", "@aerobeat/theme-frutiger-aqua": "40c6d28",
+  "@aerobeat/theme-new-years": "48b3e44", "@aerobeat/theme-winter-holidays": "f9e4b93",
+  "@aerobeat/web-api": "1c1b599", "@aerobeat/web-audio": "c1c9e9e", "@aerobeat/web-content": "46cd4a9",
+  "@aerobeat/web-content-authoring": "5beab77", "@aerobeat/web-contracts": "402b765", "@aerobeat/web-cv": "c76057d",
+  "@aerobeat/web-gameplay": "1171b28", "@aerobeat/web-hash": "60de87b", "@aerobeat/web-input": "862f506",
+  "@aerobeat/web-renderer": "84315c4", "@aerobeat/web-style": "c6f11dc", "@aerobeat/web-ui": "fa5e2a0",
+  "@aerobeat/web-vendor-beatsaver": "8aa9fe7", "@aerobeat/web-vendor-cognito": "5730d85",
   "@aerobeat/web-vendor-mediapipe": "8514747", "@aerobeat/web-video": "eb48431"
 };
 
 // The two seasonal themes are taken from their published commits/trees, never the owners' worktrees.
 const publishedThemes = {
-  "@aerobeat/theme-new-years": { id: "new-years", tree: "881bbe24eccc887213f29138bff02c8094f95e17", sky: ["assets/sky/midnight.webp", 2758036], fonts: ["fonts/aqua-sans-regular.otf", "fonts/aqua-sans-bold.otf"] },
-  "@aerobeat/theme-winter-holidays": { id: "winter-holidays", tree: "be9b09b8cee2bce1d8c39147ab852bfd8cfcd413", sky: ["assets/sky/blue-hour.webp", 2891034], fonts: ["fonts/selawk.woff2", "fonts/selawksb.woff2", "fonts/selawkb.woff2"] }
+  "@aerobeat/theme-new-years": { id: "new-years", tree: "183ab02708b1c798f049d540ceb12c6607f4090a", sky: ["assets/sky/midnight.webp", 2758036], fonts: ["fonts/aqua-sans-regular.otf", "fonts/aqua-sans-bold.otf"] },
+  "@aerobeat/theme-winter-holidays": { id: "winter-holidays", tree: "897075c08d2c65a853b97c2eda80a30b0420890a", sky: ["assets/sky/blue-hour.webp", 2891034], fonts: ["fonts/selawk.woff2", "fonts/selawksb.woff2", "fonts/selawkb.woff2"] }
 };
 
 test("seasonal themes: normal default import is a MenuTheme v2 whose real sky and fonts exist in the snapshot", async () => {

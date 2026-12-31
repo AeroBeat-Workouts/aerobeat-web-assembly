@@ -8,9 +8,11 @@ import { createAeroBodyGridService } from "@aerobeat/web-input";
 import { createAeroPlayCanvasRenderer } from "@aerobeat/web-renderer";
 import { createAeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
 import { createBrowserVideoMediaFacade } from "@aerobeat/web-video";
+import { cvExperiment } from './cv-edge.js';
 import { createLockedProductionCvService } from "./production-cv-service.js";
 import { createPrivateGameplayCvService } from "./private-gameplay-cv.js";
 import { tapGameplayCoordinator } from "./xr-capture.js";
+import { webcamFlowSaberGripSlide } from "./gameplay-equipment-records.js";
 import { createMuffledAudioContext } from "./hazard-muffle.js";
 import { createPrivateBeatSaverFetch } from "./private-beatsaver-access.js";
 import { lockedProductionCvProfile } from "./production-cv-profile.js";
@@ -65,7 +67,9 @@ export function createLockedProductionPoseAdapter() {
 export function createAeroGameServiceGraph(options = {}) {
   const instanceId = typeof options.instanceId === "string" ? options.instanceId : "aero-game";
   const authoring = createAeroWebContentAuthoringService({ useBrowserWorker: true, useIndexedDb: true });
-  const content = createAeroContentRuntime({ ...(typeof options.beforeContentWork === "function" ? { beforeContentWork: options.beforeContentWork } : {}), persistenceResolver: {
+  // Set by the integration page (preparation-worker.js); otherwise the package loads its own worker file.
+  const preparationWorkerFactory = /** @type {Record<symbol, unknown>} */ (/** @type {unknown} */ (globalThis))[Symbol.for("aerobeat.web-assembly.preparation-worker")];
+  const content = createAeroContentRuntime({ ...(typeof preparationWorkerFactory === "function" ? { preparationWorkerFactory } : {}), ...(typeof options.beforeContentWork === "function" ? { beforeContentWork: options.beforeContentWork } : {}), persistenceResolver: {
     loadPackage: (handle) => authoring.loadPackage(handle),
     readAsset: (handle, path) => authoring.readAsset(handle, path),
     exportPackage: (handle, exportOptions) => authoring.exportPackage(handle, exportOptions)
@@ -78,7 +82,9 @@ export function createAeroGameServiceGraph(options = {}) {
   let songMedia = null;
   // os91s/gkgix: Music and SFX buses meet in one hazard muffle (built once, here) before the speakers.
   const { context: muffledAudioContext, muffle: hazardMuffle } = createMuffledAudioContext();
-  const audio = createAeroWebAudioService({ initialLeaseActive: false, audioContextFactory: () => muffledAudioContext,
+  // Set by the integration page (audio-hash.js); otherwise the package hashes on this thread.
+  const hashBytes = /** @type {any} */ (globalThis)[Symbol.for("aerobeat.web-assembly.audio-hash")];
+  const audio = createAeroWebAudioService({ initialLeaseActive: false, ...(hashBytes && { hashBytes }), audioContextFactory: () => muffledAudioContext,
     mediaElementFactory: () => typeof Audio === "undefined" ? undefined : songMedia = new Audio() });
   // Only the separately built candidate diagnostic page can force a real fresh
   // CPU Worker for browser QA. The ordinary game page and phone run cannot.
@@ -88,7 +94,12 @@ export function createAeroGameServiceGraph(options = {}) {
     new URLSearchParams(globalThis.location.search).get("forceGpuInitFail") === "1";
   const cv = candidate
     ? createPrivateGameplayCvService({ qaGpuInitFailure })
-    : createLockedProductionCvService({ createPoseAdapter: () => createLockedProductionPoseAdapter(), submissionCadenceTargetFps: 15 });
+    : createLockedProductionCvService({
+        ...(cvExperiment.enabled ? { cvEdge: cvExperiment.edge } : {}),
+        ...(cvExperiment.dispatch ? { cvDispatch: cvExperiment.dispatch } : {}),
+        createPoseAdapter: () => createLockedProductionPoseAdapter(),
+        submissionCadenceTargetFps: 15
+      });
   return Object.freeze({
     instanceId,
     vendor: privateBeatSaverAccess || publicFriendGame
@@ -104,7 +115,7 @@ export function createAeroGameServiceGraph(options = {}) {
     hazardMuffle,
     profiles: createAeroPrototypeProfileRegistry(),
     // Tapped so Capture Data can record every judge call (src/xr-capture.js); no behaviour change.
-    gameplay: tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId, ...(typeof options.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) })),
+    gameplay: tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId, flowSaberGripSlide: webcamFlowSaberGripSlide, ...(typeof options.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) })),
     renderer: createAeroPlayCanvasRenderer()
   });
 }

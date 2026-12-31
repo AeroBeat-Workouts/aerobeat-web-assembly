@@ -4,6 +4,7 @@
 // Keep the historical key and envelope so existing valid measurements survive.
 export const GUEST_CALIBRATION_KEY = "aerobeat.calibration.guest.v1";
 export const DEVICE_INPUT_KEY = "aerobeat.inputMode.v1";
+export const CALIBRATION_HAND_KEY = "aerobeat.calibration.hand.v1";
 
 /** @typedef {{getItem:(key:string)=>string|null,setItem:(key:string,value:string)=>void,removeItem:(key:string)=>void}} CalibrationStorage */
 /** @typedef {{version:1,units:"projected_world",shoulderWidthWorldUnits:number,shoulderToWristWorldUnits:{left:number|null,right:number|null},padding:{left:number,right:number,top:number,bottom:number}}} WebcamMetrics */
@@ -47,7 +48,8 @@ function measuredPatch(before, patch) {
   const oldW = before?.profiles.webcam, newW = profiles.webcam;
   // Never replace a broader measured profile with its chosen-hand projection.
   // Do not combine spans from independent calibration geometries either.
-  if (oldW && newW && ["left", "right"].some((hand) => oldW.shoulderToWristWorldUnits[hand] !== null && newW.shoulderToWristWorldUnits[hand] === null)) delete profiles.webcam;
+  if (oldW && newW && Object.values(oldW.shoulderToWristWorldUnits).every(span => span !== null) &&
+      Object.values(newW.shoulderToWristWorldUnits).includes(null)) delete profiles.webcam;
   if (before?.profiles.xr?.spanMeasurement === "both" && profiles.xr && profiles.xr.spanMeasurement !== "both") delete profiles.xr;
   return profiles;
 }
@@ -66,6 +68,16 @@ export function createCalibrationProfile({ storage, native }) {
   };
   return {
     inputMode,
+    activeHand() {
+      const hand = readStored(storage, CALIBRATION_HAND_KEY);
+      return hand === "left" || hand === "right" ? hand : null;
+    },
+    /** @param {"left"|"right"|null} hand */
+    setActiveHand(hand) {
+      if (hand !== null && hand !== "left" && hand !== "right") throw new TypeError("calibration_hand_invalid");
+      if (!storage) throw new Error("calibration_storage_unavailable");
+      storage.setItem(CALIBRATION_HAND_KEY, JSON.stringify(hand));
+    },
     /** @param {"webcam"|"vr"} mode */
     setInputMode(mode) {
       if (mode !== "webcam" && mode !== "vr") throw new TypeError("calibration_input_mode_invalid");
@@ -113,7 +125,7 @@ export function createCalibrationProfile({ storage, native }) {
     exportLocal() { return Object.freeze({ bodyMetrics: currentMetrics() }); },
     deleteLocal() {
       if (!storage) throw new Error("calibration_storage_unavailable");
-      storage.removeItem(GUEST_CALIBRATION_KEY); storage.removeItem(DEVICE_INPUT_KEY);
+      storage.removeItem(GUEST_CALIBRATION_KEY); storage.removeItem(DEVICE_INPUT_KEY); storage.removeItem(CALIBRATION_HAND_KEY);
     }
   };
 }

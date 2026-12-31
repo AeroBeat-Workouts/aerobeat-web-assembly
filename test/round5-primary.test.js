@@ -165,9 +165,9 @@ test('Options cycles auto and 1..5 as requests; effective host response controls
   assert.deepEqual(requested, [1, 2, 3, 4, 5, 'auto']);
   s.update(view); f.select(part(s, 'opt-obstaclesOff'));
   assert.deepEqual(changed, [['obstaclesOff', true]]); assert.equal(s.view.obstaclesOff, false);
-  for (const key of ['opt-oneHanded', 'opt-seated']) {
-    assert.equal(part(s, key).disabled, true); f.select(part(s, key));
-  }
+  assert.equal(part(s, 'opt-oneHanded').disabled, true); f.select(part(s, 'opt-oneHanded'));
+  assert.equal(s.parts.some(p => p.key === 'opt-seated'), false, 'retired Seated has no Options target');
+  assert.equal(f.labels.some(l => /seated/i.test(l.text)), false, 'retired Seated has no label');
   assert.deepEqual(changed, [['obstaclesOff', true]]);
   assert.ok(f.labels.some((l) => l.text === 'Coming soon'));
   s.update({ ...view, paid: false });

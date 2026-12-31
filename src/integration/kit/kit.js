@@ -12,12 +12,13 @@
 // menu.addTarget so mouse, touch, webcam wrists and VR rays select them on the runtime's rules.
 //
 // Parts reuse the theme's own shaders (FS_GLASS, FS_TEX), meshes (sphere, torus, rounded box), palette
-// and type (Aqua Sans): clear glass around a white mat with an ink hairline, and the band of sunlight
+// and type (the active theme face): clear glass around a white mat with an ink hairline, and the band of sunlight
 // as hold progress. Coordinates are design px on the 1600x1000 frame; an item stands `depth` metres
 // from the eye and its local units are design px.
 import { FS_GLASS, FS_TEX, VS } from '@aerobeat/theme-frutiger-aqua/shaders';
 import { sphereMesh, torusMesh, roundedBox } from '@aerobeat/theme-frutiger-aqua/geometry';
-import { C, FONT } from '@aerobeat/theme-frutiger-aqua/palette';
+import { C } from '@aerobeat/theme-frutiger-aqua/palette';
+import { FONT } from '@aerobeat/web-ui/menu-kit';
 
 export { C, FONT };
 export const SOFT = '#4E7A93';
@@ -35,7 +36,7 @@ export function makeCanvas(w, h, draw, S = 2) {
   return c;
 }
 export const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); };
-/** Text in Aqua Sans; returns its width. Ellipsises past `max`. */
+/** Text in the active theme face; returns its width. Ellipsises past `max`. */
 export function T(g, s, x, y, { size = 20, weight = 700, color = C.ink, align = 'left', max = 9999, font = FONT } = {}) {
   g.save();
   g.font = `${weight} ${size}px ${font}`;

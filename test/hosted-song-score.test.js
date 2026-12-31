@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { workoutGrade } from '@aerobeat/web-ui/screens';
 import { completedWorkout, hostedSongStats, songAwards } from '../src/integration/workout-result.js';
 import { appliedScoreModifiers, hostedSongScore } from '../src/integration/hosted-song-score.js';
-import { songPlayEvent } from '../src/athlete-adaptive.js';
+import { songPlayEvent, xrInput } from '../src/athlete-adaptive.js';
 import { songActivity } from '../src/activity-calories.js';
 import { activeWorkoutHand } from '../src/workout-modifiers.js';
 
@@ -27,18 +27,21 @@ test('Auto counts both sides of committed seams, assigning simultaneous targets 
   const swapped = { ...gameplay, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] };
   assert.deepEqual(hostedSongScore(swapped, packages, 'xr'), { score: 133, songRankable: true });
   assert.deepEqual(appliedScoreModifiers(swapped, packages, 'xr', { speed: 1.25, ghostNotes: true }),
-    { speed: 1.25, ghostNotes: true, earlySpawn: false, removedObstacles: false, removedFlowBombs: false });
+    { speed: 1.25, ghostNotes: true, earlySpawn: 'off', removedObstacles: false, removedFlowBombs: false });
   assert.equal(appliedScoreModifiers(swapped, packages, 'camera'), null);
   assert.deepEqual(hostedSongScore(swapped, packages, 'camera'), { score: 100, songRankable: false });
 });
 
 test('Early Spawn scales normalized points but not the unrankable fallback', () => {
-  const modifiers = { earlySpawn: true };
-  assert.deepEqual(hostedSongScore(gameplay, packages, 'xr', modifiers), { score: 135, songRankable: true });
-  assert.deepEqual(hostedSongScore(gameplay, [], 'xr', modifiers), { score: 100, songRankable: false });
-  // Playlist Complete lists Early Spawn among the applied modifiers, but only for a ranked award.
-  assert.equal(appliedScoreModifiers(gameplay, packages, 'xr', modifiers).earlySpawn, true);
-  assert.equal(appliedScoreModifiers(gameplay, [], 'xr', modifiers), null);
+  for (const [earlySpawn, tier, score] of [
+    ['off', 'off', 150], ['half', 'half', 143], ['full', 'full', 135], [false, 'off', 150], [true, 'full', 135],
+  ]) {
+    const modifiers = { earlySpawn };
+    assert.deepEqual(hostedSongScore(gameplay, packages, 'xr', modifiers), { score, songRankable: true });
+    assert.deepEqual(hostedSongScore(gameplay, [], 'xr', modifiers), { score: 100, songRankable: false });
+    assert.equal(appliedScoreModifiers(gameplay, packages, 'xr', modifiers).earlySpawn, tier);
+    assert.equal(appliedScoreModifiers(gameplay, [], 'xr', modifiers), null);
+  }
 });
 
 test('only applied partition modifiers affect the active input and Mix sum', () => {
@@ -60,13 +63,13 @@ const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8')
 const methods = source.slice(source.indexOf('  finishAdaptiveSong(reason) {'), source.indexOf('  /** Host playlist option for the next Play'));
 const end = source.slice(source.indexOf('  endHostedPlay(reason ='), source.indexOf('  /** The PlayCanvas module'));
 const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, {
-  hostedSongScore, appliedScoreModifiers, activeWorkoutHand, crypto, songPlayEvent, console, CustomEvent,
-  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hostedSongStats, songAwards, workoutGrade,
+  hostedSongScore, appliedScoreModifiers, activeWorkoutHand, crypto, songPlayEvent, activityXrInput: xrInput, console, CustomEvent,
+  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hostedSongStats, songAwards, workoutGrade, songBoardFacts: (...args) => songBoardFacts(...args),
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions, run, reason = 'completed', xrMode } = {}) {
   const posts = [], game = new Native();
-  game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout', ...standalone } : null);
+  game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout', ...standalone, ...run } : null);
   Object.assign(game, {
     authoredTransitionSelection: mixed ? { mode: 'mixed' } : undefined,
     songFever,
@@ -74,12 +77,12 @@ function finish({ metadata = packages, signedIn = true, eligible = true, adaptiv
       getSnapshot: () => ({ resolvedEvents: [], lineage: { sourceId: '570' } }), getMusicalVariants: () => ({ kneePlans }),
     } },
     activeSessionSetup: { kneeStrikesEnabled: Boolean(kneePlans) },
-    activeMemorySongFamily: { bundle: { packages: metadata } }, sessionInputKind: 'xr', hostedVr: {},
+    activeMemorySongFamily: { bundle: { packages: metadata } }, sessionInputKind: 'xr', sessionXrMode: xrMode, hostedVr: {},
     adaptiveRun: adaptive ? { plan: {}, finish: () => ({ counted: true }) } : null, songLeaderboard: game.nextSongLeaderboard,
     athleteApi: signedIn ? { postPlay: async event => posts.push(event) } : null,
   });
-  game.finishAdaptiveSong('completed'); // adaptive frame
-  game.finishAdaptiveSong('completed'); // hosted retirement
+  game.finishAdaptiveSong(reason); // adaptive frame
+  game.finishAdaptiveSong(reason); // hosted retirement
   return { posts, game };
 }
 
@@ -133,6 +136,22 @@ test('one authenticated completed song, one pending post, unique per play, no mi
   assert.equal(fixed.posts.length, 1);
   assert.equal(fixed.posts[0].score.points, 150);
   assert.equal(fixed.posts[0].mode, undefined);
+});
+
+test('kp69: a song played in an AR session posts input ar; VR and unknown post vr', async () => {
+  for (const [xrMode, input] of [['ar', 'ar'], ['vr', 'vr'], [undefined, 'vr']]) {
+    const { posts, game } = finish({ xrMode });
+    await game.songPost.pending;
+    assert.equal(posts[0].input, input, String(xrMode));
+  }
+});
+
+test('6tcm: each new run resets the XR session mode to the session presenting now, or none', () => {
+  const start = source.slice(source.indexOf('this.sessionInputKind = xrInput ? "xr" : "camera";'));
+  assert.match(start.slice(0, 400), /this\.sessionXrMode = xrInput \? this\.xrPresentation\?\.xrMode \?\? null : null;/);
+  // The XR end handler keeps it, so a song interrupted by the session's end still posts as played in that session.
+  const onEnd = source.slice(source.indexOf('onEnd: () => {'), source.indexOf('onEnd: () => {') + 3000);
+  assert.doesNotMatch(onEnd, /sessionXrMode =/);
 });
 
 test('standalone workouts post one playlist-of-one completion with a bare leaderboard ID', () => {
@@ -251,6 +270,78 @@ test('Auto Mix retirement, next countdown and pending activity share one rounded
   assert.equal(summary.score, game.hostedContinuationFeedback.score);
   assert.equal(summary.songPost.pending, game.songPost.pending);
   assert.equal(summary.missingScore, false);
+});
+
+test('every song_play of a host run names its run and playlist; the song finish keeps its own completionId', () => {
+  const run = { runId: 'run-77', runPlaylist: 'daily-1' };
+  for (const adaptive of [true, false]) {
+    const [ranked] = finish({ adaptive, run }).posts;
+    assert.equal(ranked.runId, 'run-77');
+    assert.equal(ranked.playlist, 'daily-1');
+    assert.equal(ranked.leaderboard.id, '570');
+    assert.equal(typeof ranked.completionId, 'string');
+    assert.notEqual(ranked.completionId, 'run-77', 'song board dedupes per song finish, not per run');
+    assert.notEqual(ranked.completionId, finish({ adaptive, run }).posts[0].completionId);
+  }
+  const [stopped] = finish({ run, reason: 'stopped' }).posts;
+  assert.equal(stopped.completed, false);
+  assert.equal(stopped.runId, 'run-77');
+  assert.equal(stopped.playlist, 'daily-1');
+  assert.equal('completionId' in stopped, false);
+  // A standalone playlist-of-one keeps its own playlist and completionId.
+  const song = 'beatsaver:570';
+  const [single] = finish({ run, standalone: { song, playlist: song, completionId: 'one-570' } }).posts;
+  assert.deepEqual([single.playlist, single.completionId, single.runId], [song, 'one-570', 'run-77']);
+  // Without run fields nothing changes.
+  for (const reason of ['completed', 'stopped']) {
+    const [plain] = finish({ reason }).posts;
+    assert.equal('runId' in plain, false);
+    assert.equal('playlist' in plain, false);
+  }
+  assert.equal('runId' in finish({ run: { runId: '' } }).game.nextSongLeaderboard, false);
+});
+
+const boardFactsSource = source.slice(source.indexOf('function songBoardFacts('), source.indexOf('function libraryPackageTarget('));
+const levels = { Easy: 2, Normal: 3, Hard: 4, Expert: 5, ExpertPlus: 6 };
+const songBoardFacts = vm.runInNewContext(`${boardFactsSource}; songBoardFacts`, { difficultyLevels: levels, Object, Number,
+  libraryPackageTarget: (_collections, packageId) => ({ easy: { difficultyId: 'Easy' }, hard: { difficultyId: 'Hard' } })[packageId] ?? null });
+
+test('enm7: a catalog playlist song_play carries its played mode, served level and chart source', () => {
+  const run = { runId: 'run-77', runPlaylist: 'daily-1' };
+  for (const [adaptive, reason] of [[true, 'completed'], [false, 'completed'], [true, 'stopped']]) {
+    const [post] = finish({ adaptive, reason, run: { ...run, boardFacts: { mode: 'boxing', provider: 'aerobeat' } } }).posts;
+    assert.deepEqual({ ...post.board }, { mode: 'boxing', difficulty: 1, provider: 'aerobeat' }, `${adaptive} ${reason}`);
+  }
+  // Auto: the level actually served is the last chart switched to.
+  const [swapped] = finish({ run: { ...run, boardFacts: { mode: 'flow', provider: 'beatsaver' } }, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] }).posts;
+  assert.deepEqual({ ...swapped.board }, { mode: 'flow', difficulty: 3, provider: 'beatsaver' });
+  // Any unknown fact, or a run outside a catalog playlist, sends no board.
+  for (const boardFacts of [{ mode: 'mixed', provider: 'aerobeat' }, { mode: 'flow' }, { provider: 'aerobeat' }]) {
+    assert.equal('board' in finish({ run: { ...run, boardFacts } }).posts[0], false);
+  }
+  assert.equal('board' in finish({ run: { runId: 'run-77', boardFacts: { mode: 'flow', provider: 'aerobeat' } } }).posts[0], false);
+  assert.equal('board' in finish({ run }).posts[0], false);
+  assert.equal(songBoardFacts({ mode: 'flow', provider: 'aerobeat' }, { session: { packageId: 'unknown' } }, []), null);
+});
+
+test('enm7: Workout passes the played mode and chart source only for catalog playlist runs', async () => {
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('async function playLibrarySong(');
+  const boards = [];
+  const game = { setSongLeaderboard: board => boards.push(board), async playInHosted() {} };
+  const play = vm.runInNewContext(`${app.slice(start, app.indexOf('\n/** @param {{collectionId:', start))}\nplayLibrarySong`, {
+    game, songBoard: (_playlist, map) => ({ id: map.id }), applyRunAuthoredSelection: async () => {}, auth: { athlete: { athleteId: 'a' } },
+    isApiPlaylist: playlist => playlist.source === 'aerobeat-api', dataAccountId: () => 'a', vertical: {}, menu: { app: {}, context: { camera: {} }, rig: {}, theme: {} },
+  });
+  const map = { id: '570', provider: 'beatsaver' };
+  const run = (source, extra = {}) => ({ map, playlist: { id: 'daily-1', source, maps: [map] }, purpose: 'play', calorieOwner: 'a',
+    completionId: 'run-77', workoutOwner: 'a', xr: false, recipe: { musicalVariants: { mode: 'boxing' } }, ...extra });
+  const options = { onProgress() {} };
+  for (const [source, charts, expected] of [['aerobeat-api', 'aerobeat', { mode: 'boxing', provider: 'aerobeat' }], ['beatsaver-search', 'aerobeat', undefined]]) {
+    boards.length = 0;
+    await play(run(source), { collectionId: '570', packageId: 'easy' }, options, () => {}, undefined, charts);
+    assert.deepEqual(boards[0]?.boardFacts && { ...boards[0].boardFacts }, expected, source);
+  }
 });
 
 test('a completed fixed track without ranking metadata records private history once', () => {

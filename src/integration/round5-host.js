@@ -51,9 +51,12 @@ export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit 
       const previousParts = new Set(candidate.items);
       let next;
       try {
-        next = build(candidate);
+        // One draw-order sort per page instead of one per part.
+        next = candidate.batch ? candidate.batch(() => build(candidate)) : build(candidate);
         if (!next || typeof next.reveal !== 'function') throw new Error('This menu page could not render.');
-        next.reveal({ delay: 0.15 });
+        // Let the shared kit finish fading calibration before Home appears.
+        const fromCalibration = route === 'setup-webcam' || route === 'setup-vr';
+        next.reveal({ delay: id === 'home' && fromCalibration ? 0.32 : 0.15 });
       } catch (error) {
         next?.remove?.();
         if (candidate !== kit) candidate.dispose();

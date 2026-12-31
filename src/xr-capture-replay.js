@@ -7,6 +7,7 @@
  * so a change to the XR source or the judge shows up as a divergence.
  */
 /** Recorded JSON value read field by field (records, arrays, numbers). @typedef {ReturnType<typeof JSON.parse>} CaptureValue */
+import { webcamFlowSaberGripSlide } from "./gameplay-equipment-records.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { xrEquipmentFrame, xrIdentityEquipmentProjector } from "./xr-equipment-source.js";
 import { XR_ADVANCE_COLUMNS, XR_CAPTURE_FORMAT, XR_CAPTURE_MAGIC, XR_CAPTURE_VERSION, XR_FRAME_COLUMNS, XR_MODES, XR_READINESS, xrCaptureJsonReplacer, xrCaptureJsonReviver } from "./xr-capture.js";
@@ -91,7 +92,7 @@ const judgementKey = (/** @type {CaptureValue} */ j) => canon(j);
  */
 export function replayXrCapture(capture, { createCoordinator = createAeroGameplaySessionCoordinator } = {}) {
   const { header, advance } = capture;
-  const g = createCoordinator({ ...(header.coordinator?.sessionId ? { sessionId: header.coordinator.sessionId } : {}), ...(header.coordinator?.instanceId ? { instanceId: header.coordinator.instanceId } : {}), reprojectEquipmentPose: xrIdentityEquipmentProjector });
+  const g = createCoordinator({ ...(header.coordinator?.sessionId ? { sessionId: header.coordinator.sessionId } : {}), ...(header.coordinator?.instanceId ? { instanceId: header.coordinator.instanceId } : {}), reprojectEquipmentPose: xrIdentityEquipmentProjector, flowSaberGripSlide: webcamFlowSaberGripSlide });
   /** @type {string[]} */ const problems = [];
   const call = (/** @type {string} */ name, /** @type {unknown[]} */ args, /** @type {boolean} */ expectThrow, /** @type {string} */ where) => {
     let threw = false, message = "";

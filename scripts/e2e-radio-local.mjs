@@ -8,8 +8,19 @@
 //   node scripts/e2e-radio-local.mjs [--dist <dir>] [--port 5173] [--gpu] [--headed] [--chromium <path>]
 //   node scripts/e2e-radio-local.mjs --only quit      short run of the quit check below (same options)
 //   node scripts/e2e-radio-local.mjs --only regular   library song outside Radio: pause, resume, 3-2-1, then the warm-up checks
+//   node scripts/e2e-radio-local.mjs --only onehand --hand left|right [--flat --y4m <file>]
+//       native station Preview choice -> existing ordinary library run, silent authored Flow notes;
+//       without --flat, genuine stereo IWER (1440x720 viewport/layer, two views). Run each hand/input separately.
+//       Writes onehand.json and actual flat/stereo PNGs. Not Boxing/turn-final/physical-device/comfort proof.
+//   node scripts/e2e-radio-local.mjs --only calibration --hand left|right [--flat --y4m <file>] [--url <Game URL>]
+//       native input chooser, bottom-nav cycle, remembered choice/reload, selected-only fresh capture;
+//       writes calibration.json and prompt/completion PNGs. Physical input fixtures, not device/comfort proof.
 //   node scripts/e2e-radio-local.mjs --only songpreview [--phone]   station and playlist row song Preview buttons;
 //       set up with Mouse input, or Touch on the 390x844 --phone page (no camera, no XR, --flat ignored)
+//   node scripts/e2e-radio-local.mjs --only longpause [--pause-sec 200]   pause slot 0 while the station moves on several
+//       slots, then Resume: Up Next joins the slot playing now and it plays (yaseo)
+//   node scripts/e2e-radio-local.mjs --only lockstep [--vr]   Radio Pause has no Next song, and an Up Next load error has
+//       Retry and Exit but no Skip song (j5wxz); Retry joins the slot playing now (yaseo). Screenshots of both screens.
 //   node scripts/e2e-radio-local.mjs --self-check     schedule and assertion math only; no browser
 //   node scripts/e2e-radio-local.mjs --flat [--only regular] [--y4m <file>]   the same run on the flat page, no XR
 //
@@ -54,8 +65,19 @@ const flag = (/** @type {string} */ name) => {
 const API = 'https://api.aerobeat-workouts.com';
 const STATION = 'warm-up-wave', STATION_NAME = 'Warm-Up Wave';
 const only = flag('only');
+const ONEHAND = only === 'onehand';
+const CALIBRATION = only === 'calibration';
+const HAND = flag('hand');
+if ((ONEHAND || CALIBRATION) && !['left', 'right'].includes(String(HAND))) { console.log(`FAIL setup :: --only ${only} requires --hand left|right`); process.exit(1); }
+// Deliberately sparse authored notes: both source hands, every column, all eight directions.
+// First four Any notes are a wrong-hand negative control; later Any notes give each column a hit control.
+const ONEHAND_NOTES = Array.from({ length: 20 }, (_, i) => ({ _time: 12 + i * 4, _lineIndex: i % 4,
+  _lineLayer: 1, _type: Math.floor(i / 4) % 2, _cutDirection: i >= 4 && i < 12 ? i - 4 : 8 }));
+const FLOW_DIRECTIONS = ['up', 'down', 'left', 'right', 'up-left', 'up-right', 'down-left', 'down-right'];
 // --only regular: play the local song outside Radio, pause, resume, and run the same warm-up check after the 3-2-1.
-if (only !== undefined && !['quit', 'regular', 'songpreview'].includes(String(only))) { console.log(`FAIL setup :: unknown --only ${only}; "quit", "regular" and "songpreview" are supported`); process.exit(1); }
+if (only !== undefined && !['quit', 'regular', 'songpreview', 'longpause', 'lockstep', 'onehand', 'calibration'].includes(String(only))) { console.log(`FAIL setup :: unknown --only ${only}; "quit", "regular", "songpreview", "longpause", "lockstep", "onehand" and "calibration" are supported`); process.exit(1); }
+/** --only longpause: pause in slot 0 for this long (wall time, default 200 s) while the station moves on. */
+const LONG_PAUSE_SEC = Number(flag('pause-sec') ?? 200);
 const SONGPREVIEW = only === 'songpreview';
 const PHONE = Boolean(flag('phone'));
 /** --only songpreview --vr: the same check in the emulated headset (IWER). */
@@ -67,6 +89,8 @@ const BS_HASH = fixtureHash(255), BS_ID = 'e2ebs';
 const ROW_PREVIEW = 'preview-song-row-preview-';
 /** The self-check always uses the full run's song length. */
 const QUIT_ONLY = only === 'quit' && !flag('self-check');
+/** --only longpause uses the same 90 s songs, so slot 0 is still playing when it pauses. */
+const LONG_SONGS = QUIT_ONLY || (['longpause', 'lockstep'].includes(String(only)) && !flag('self-check'));
 const FLAT = Boolean(flag('flat')) && !SONGPREVIEW;
 const INPUT = FLAT ? 'webcam' : 'vr';
 /** Marks every flat step that depends on the replaced landmarks. */
@@ -74,7 +98,7 @@ const SIM = FLAT ? ' [pose simulated through the MediaPipe worker results]' : ''
 const MEDIAPIPE_TELEMETRY_HOST = 'odml.pa.googleapis.com';
 /** --only quit: one song long enough to quit after QUIT_ONLY_PLAYED_SEC. */
 const QUIT_ONLY_AUDIO_SEC = 90, QUIT_ONLY_PLAYED_SEC = 60;
-const AUDIO_SEC = QUIT_ONLY ? QUIT_ONLY_AUDIO_SEC : 44, SLOT_SEC = AUDIO_SEC + 1, GAP_SEC = 10, PITCH_SEC = SLOT_SEC + GAP_SEC, FIRST_SLOT_SEC = 3600;
+const AUDIO_SEC = LONG_SONGS ? QUIT_ONLY_AUDIO_SEC : 44, SLOT_SEC = AUDIO_SEC + 1, GAP_SEC = 10, PITCH_SEC = SLOT_SEC + GAP_SEC, FIRST_SLOT_SEC = 3600;
 /** Station position in slot 0 when Tune in is pressed. */
 const JOIN_AT_SEC = 10;
 /** A whole song's audio may be this far from the station clock (software rendering). */
@@ -190,7 +214,13 @@ function selfCheck() {
   assert.equal(checkQuitPost([], schedule.date, 62_500).length > 0, true, 'no post');
   assert.equal(checkQuitPost([{ ...quit, input: 'webcam' }], schedule.date, 62_500, 'webcam').length, 0);
   assert.equal(checkPosts(good.map(body => ({ ...body, input: 'webcam' })), { ...seen, input: 'webcam' }).length, 0);
-  console.log('self-check passed');
+  assert.equal(ONEHAND_NOTES.length, 20);
+  assert.deepEqual([...new Set(ONEHAND_NOTES.map(n => n._lineIndex))].sort(), [0, 1, 2, 3]);
+  assert.deepEqual([...new Set(ONEHAND_NOTES.map(n => n._cutDirection))].sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  for (const hand of [0, 1]) assert.equal(new Set(ONEHAND_NOTES.filter(n => n._type === hand).map(n => n._lineIndex)).size, 4);
+  assert.ok(ONEHAND_NOTES.every((n, i) => !i || (n._time - ONEHAND_NOTES[i - 1]._time) * BEAT_MS > 400));
+  assert.ok(ONEHAND_NOTES.at(-1)._time * BEAT_MS + 700 < 42000 && AUDIO_SEC * 1000 > 42000);
+  console.log('self-check passed (schedule/assertion math and sparse onehand fixture only; no product run)');
 }
 if (flag('self-check')) { selfCheck(); process.exit(0); }
 
@@ -221,12 +251,14 @@ function silentSongZip() {
     difficulty._notes = difficulty._notes.filter(note => clear.every(([from, to]) => note._time < from || note._time > to));
     for (const time of [BOMB_BEAT, SOLID_BOMB_BEAT]) difficulty._notes.push({ _time: time, _lineIndex: 1, _lineLayer: 1, _type: 3, _cutDirection: 0 });
     difficulty._notes.sort((a, b) => a._time - b._time);
+    if (ONEHAND) { difficulty._notes = ONEHAND_NOTES.map(note => ({ ...note })); difficulty._obstacles = []; }
   } }));
   entries['Audio/Song.egg'] = new Uint8Array(readFileSync(egg));
   entries['Cover.PNG'] = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
   return Buffer.from(zipSync(entries, { level: 0 }));
 }
-const zip = silentSongZip();
+// Calibration never starts or imports music; keep its journey media-free.
+const zip = CALIBRATION ? Buffer.alloc(0) : silentSongZip();
 /** --only songpreview: the silent audio served for every BeatSaver song preview. */
 let previewMp3 = Buffer.alloc(0);
 if (SONGPREVIEW) {
@@ -235,9 +267,11 @@ if (SONGPREVIEW) {
   previewMp3 = readFileSync(file);
 }
 
+const installedUrl = flag('url');
+const targetUrl = typeof installedUrl === 'string' ? new URL(installedUrl) : null;
 const distFlag = flag('dist');
 const root = path.resolve(repo, typeof distFlag === 'string' ? distFlag : 'dist-integration');
-if (!existsSync(path.join(root, 'integration.html'))) { console.log(`FAIL setup :: build first; no integration.html in ${root}`); process.exit(1); }
+if (!targetUrl && !existsSync(path.join(root, 'integration.html'))) { console.log(`FAIL setup :: build first; no integration.html in ${root}`); process.exit(1); }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.ttf': 'font/ttf', '.woff2': 'font/woff2' };
 const y4mFlag = flag('y4m');
 const y4m = path.resolve(typeof y4mFlag === 'string' ? y4mFlag : path.join(process.env.HOME ?? '', 'aerobeat-latest/held-tpose.y4m'));
@@ -245,7 +279,7 @@ if (FLAT) {
   if (!existsSync(y4m)) { console.log(`FAIL setup :: --flat needs a held T-pose video; no file ${y4m} (--y4m <file>)`); process.exit(1); }
   // The fixture is offline: the pose model must come from the dist itself.
   const missing = ['pose_landmarker_lite.task', 'vision_bundle.js', 'wasm'].filter(name => !existsSync(path.join(root, 'assets/mediapipe', name)));
-  if (missing.length) { console.log(`FAIL setup :: --flat needs assets/mediapipe/{${missing.join(',')}} in ${root}`); process.exit(1); }
+  if (!targetUrl && missing.length) { console.log(`FAIL setup :: --flat needs assets/mediapipe/{${missing.join(',')}} in ${root}`); process.exit(1); }
 }
 const server = http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://local');
@@ -257,8 +291,8 @@ const server = http.createServer(async (req, res) => {
   catch { res.writeHead(404); res.end(); }
 });
 const port = Number(flag('port') ?? 5173);
-await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, 'localhost', () => resolve(undefined)); });
-const origin = `http://localhost:${port}`;
+if (!targetUrl) await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, 'localhost', () => resolve(undefined)); });
+const origin = targetUrl?.origin ?? `http://localhost:${port}`;
 
 // Fixture API. dayStart puts the first slot an hour into the station day; skew moves the server clock.
 const schedule = makeSchedule(Date.now() - FIRST_SLOT_SEC * 1000 - 60_000);
@@ -305,12 +339,13 @@ const chromiumFlag = flag('chromium');
 const gl = flag('gpu') ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const browser = await chromium.launch({ headless: !flag('headed'), ...(typeof chromiumFlag === 'string' && { executablePath: chromiumFlag }),
   // The resolver rule backs up the request routing: no name but localhost resolves.
-  args: [...gl, ...(FLAT ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${y4m}`] : []), '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] });
-const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', ...(FLAT && { permissions: ['camera'] }),
+  args: [...gl, ...(FLAT ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${y4m}`] : []), '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost${targetUrl ? `, EXCLUDE ${targetUrl.hostname}` : ''}`] });
+const context = await browser.newContext({ viewport: { width: ONEHAND || CALIBRATION ? 1440 : 1280, height: 720 }, serviceWorkers: 'block', ...(FLAT && { permissions: ['camera'] }),
   ...(PHONE && { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }) });
 const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' };
 await context.route(/.*/, async route => {
   const request = route.request(), url = new URL(request.url());
+  if (url.origin === origin && url.pathname.endsWith('/__radio-e2e.zip')) return route.fulfill({ status: 200, contentType: 'application/zip', body: zip });
   if (url.origin === origin || url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
   if (SONGPREVIEW && url.origin === 'https://cfcdn.beatsaver.com' && url.pathname.endsWith('.mp3')) {
     mp3Requests.push(url.href);
@@ -331,14 +366,33 @@ await context.route(/.*/, async route => {
 if (SONGPREVIEW && !SP_VR) { /* mouse or touch page: no headset, no camera */ }
 else if (!FLAT) {
   const iwer = process.env.AEROBEAT_IWER ?? path.join(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
-  await context.addInitScript({ content: `${readFileSync(iwer, 'utf8')}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
+  await context.addInitScript({ content: `${readFileSync(iwer, 'utf8')}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3, ${ONEHAND || CALIBRATION ? '{ stereoEnabled: true }' : '{}'}); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
 }
 // Flat: move the athlete by rewriting the real MediaPipe results. __pose.on is set after body setup;
 // __pose.tpose lets the video's own T-pose through (the app's pause gesture). Lanes and rows are judge units.
-else await context.addInitScript(() => {
+else await context.addInitScript(calibration => {
   const w = /** @type {any} */ (window), Native = w.Worker;
-  const pose = w.__pose = { on: false, tpose: false, frames: 0, head: 1.5, left: [-1.9, -0.95], right: [4.9, -0.95] };
+  const pose = w.__pose = { on: false, tpose: false, frames: 0, head: 1.5, left: [-1.9, -0.95], right: [4.9, -0.95],
+    calibration: calibration ? { hold: true, hand: null, frames: 0, sample: null } : null };
   const rewrite = frame => {
+    // Calibration uses this same physical landmark seam BEFORE native calibration. No bounds,
+    // readiness, metrics or route are supplied. Hold the arms down until the real UI is selected;
+    // then pass the video's selected T-pose arm through with the opposite elbow/wrist absent.
+    const fixture = pose.calibration;
+    if (fixture) {
+      const by = new Map(frame.landmarks.map(l => [l.name, l]));
+      if (fixture.hold) for (const side of ['left', 'right']) {
+        const shoulder = by.get(`${side}_shoulder`);
+        if (shoulder) for (const joint of ['elbow', 'wrist']) {
+          const p = by.get(`${side}_${joint}`);
+          if (p) { p.x = shoulder.x; p.y = Math.min(.95, shoulder.y + .3); }
+        }
+      }
+      if (fixture.hand) frame.landmarks = frame.landmarks.filter(l => ![`${fixture.hand === 'left' ? 'right' : 'left'}_elbow`, `${fixture.hand === 'left' ? 'right' : 'left'}_wrist`].includes(l.name));
+      fixture.frames++;
+      fixture.sample = frame.landmarks.map(l => ({ name: l.name, x: l.x, y: l.y }));
+      return;
+    }
     const input = w.__integration?.game.graph?.input.getSnapshot(), bounds = input?.calibration.bounds;
     // While the app asks for a new T-pose, the video's own pose passes through.
     if (!pose.on || pose.tpose || !bounds || input.tracking.freshCalibrationRequired) return;
@@ -364,7 +418,7 @@ else await context.addInitScript(() => {
       if (options?.name === 'aerobeat-mediapipe') this.addEventListener('message', e => { if (e.data?.type === 'result' && e.data.frame) rewrite(e.data.frame); });
     }
   };
-});
+}, CALIBRATION);
 // In-page sampler: the station position beside the audio clock, and the run's song ends.
 await context.addInitScript(() => {
   const w = /** @type {any} */ (window); w.__radio = { samples: [], ends: [] };
@@ -429,13 +483,18 @@ async function pressVr(key) {
   await trigger(1); await sleep(800); await trigger(0); await sleep(900);
 }
 /** In the emulated headset the page shows only the backdrop: also save the left eye of the XR layer. */
-const eyeShot = name => page.evaluate(() => new Promise((resolve, reject) => {
+const eyeShot = name => page.evaluate(stereo => new Promise((resolve, reject) => {
   const app = /** @type {any} */ (window).__integration.menu.app;
   const done = () => { app.off('postrender', done); clearTimeout(timer);
     try {
-      const gl = app.graphicsDevice.gl, layer = app.xr.session?.renderState.baseLayer, v = app.xr.views.list.find(e => e.eye === 'left')?.viewport;
+      const gl = app.graphicsDevice.gl, layer = app.xr.session?.renderState.baseLayer;
+      let v = app.xr.views.list.find(e => e.eye === 'left')?.viewport;
       if (!gl || !layer || !v) throw new Error('no XR layer');
       const w = layer.framebufferWidth, h = layer.framebufferHeight, px = new Uint8Array(w * h * 4);
+      if (stereo) {
+        if (w !== 1440 || h !== 720 || app.xr.views.list.length !== 2) throw new Error('expected genuine two-view 1440x720 stereo');
+        v = { x: 0, y: 0, z: w, w: h };
+      }
       const prev = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
       const c = document.createElement('canvas'); c.width = v.z; c.height = v.w;
@@ -445,15 +504,179 @@ const eyeShot = name => page.evaluate(() => new Promise((resolve, reject) => {
     } catch (e) { reject(e); } };
   const timer = setTimeout(() => { app.off('postrender', done); reject(new Error('no XR frame')); }, 10_000);
   app.on('postrender', done);
-})).then(url => writeFileSync(path.join(outDir, `${name}-left-eye.png`), Buffer.from(url.split(',')[1], 'base64'))).catch(e => log('eye shot', name, e.message));
-const shot = name => page.screenshot({ path: path.join(outDir, `${name}.png`), timeout: 60_000 }).catch(e => log('screenshot', name, e.message))
+}), ONEHAND || CALIBRATION).then(url => writeFileSync(path.join(outDir, `${name}-${ONEHAND || CALIBRATION ? 'stereo' : 'left-eye'}.png`), Buffer.from(url.split(',')[1], 'base64'))).catch(e => { if (ONEHAND || CALIBRATION) step(`stereo capture ${name}`, false, e.message); else log('eye shot', name, e.message); });
+const shot = name => page.screenshot({ path: path.join(outDir, `${name}.png`), timeout: 60_000 }).catch(e => { if (ONEHAND || CALIBRATION) step(`page capture ${name}`, false, e.message); else log('screenshot', name, e.message); })
   .then(() => inXr ? eyeShot(name) : undefined);
 
 async function open() {
-  await page.goto(`${origin}/review/integration/`, { waitUntil: 'load', timeout: 120_000 });
+  await page.goto(targetUrl?.href ?? `${origin}/review/integration/`, { waitUntil: 'load', timeout: 120_000 });
   if (!await until(() => /** @type {any} */ (window).__integration?.menu && /** @type {any} */ (window).__integration.round5.route && /** @type {any} */ (window).__integration.game.graph, null, 180_000)) throw new Error('page did not boot');
   const tier = await page.evaluate(() => /** @type {any} */ (window).__integration.setApiToken('e2e-radio-dummy-token'));
   assert.equal(tier, 'paid', 'fixture athlete tier');
+}
+/** Calibration-only uses the native chooser and direct hand targets; only physical inputs are fixtures. */
+async function calibrationRun() {
+  const evidence = { hand: HAND, input: INPUT, states: [] };
+  const save = () => writeFileSync(path.join(outDir, 'calibration.json'), JSON.stringify(evidence, null, 1));
+  const inspect = () => page.evaluate(() => {
+    const w = /** @type {any} */ (window), x = w.__integration, game = x.game;
+    const choices = ['two', 'left', 'right'].map(value => {
+      const p = [...x.round5.kit.items].find(p => (p.key ?? p.name) === `ob-hand-${value}` && p.alive && !p.removing);
+      return p ? { key: p.key ?? p.name, label: p.obLabel, selected: p.obSelected, hoverText: p.hoverText, disabled: Boolean(p.disabled || p.target?.disabled), x: p.x, y: p.y, w: p.w, h: p.h } : null;
+    });
+    const hand = choices.find(p => p?.selected);
+    const host = game.bodyCalibration?.host;
+    const position = p => p ? { x: p.x, y: p.y, z: p.z } : null;
+    const xrPose = host?.app.xr.active ? {
+      head: position(host.camera.getLocalPosition()),
+      grips: Object.fromEntries(host.app.xr.input.inputSources.filter(s => s.grip && !s.hand).map(s => [s.handedness, position(s.getLocalPosition())]))
+    } : null;
+    return { route: x.round5.route, label: hand?.label ?? null, choices, activeHand: game.bodyCalibration?.activeHand, xrPose,
+      native: game.getBodyCalibrationSnapshot(), grid: game.graph.input.getCalibrationModel(),
+      xrBody: game.hostedVrCalibration?.body ?? null, fixture: w.__pose?.calibration ?? null,
+      xrInputs: x.menu.app.xr.session ? [...x.menu.app.xr.session.inputSources].map(s => s.handedness) : [],
+      workout: game.getWorkoutModifiersSnapshot(), build: x.build };
+  });
+  const record = async name => { const state = await inspect(); evidence.states.push({ name, ...state }); save(); await shot(`calibration-${INPUT}-${HAND}-${name}`); return state; };
+  // Do not use press()'s direct onSelect shortcut in XR: exercise the controller ray and trigger.
+  const click = async key => {
+    if (!await until(k => { const x = /** @type {any} */ (window).__integration; return [...x.round5.kit.items].some(p => p.key === k && p.alive && !p.removing && !p.hidden && !p.disabled && !p.target?.disabled && p.show >= .99); }, key, 60_000)) throw new Error(`calibration target ${key} is not enabled`);
+    return inXr ? pressVr(key) : press(key, false);
+  };
+  const enter = async () => {
+    if (FLAT) {
+      await press('setup-webcam', false);
+      if (!await until(() => /** @type {any} */ (window).__integration.game.getBodyTrackingSnapshot().state === 'ready', null, 240_000)) throw new Error('camera/model did not become ready');
+      assert.equal(await ready('camera-continue', 250), false, 'no framing step');
+    } else {
+      if (!await until(() => /** @type {any} */ (window).__integration.menu.xr.available, null, 30_000)) throw new Error('XR unavailable');
+      await press('setup-vr', false);
+      if (!await until(() => /** @type {any} */ (window).__integration.menu.xr.active, null, 60_000)) throw new Error('XR did not start');
+      inXr = true;
+      await page.evaluate(() => {
+        const d = /** @type {any} */ (window).__xrDevice;
+        d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1);
+        for (const side of ['left', 'right']) { const c = d.controllers[side]; c.position.set(side === 'left' ? -.25 : .25, 1.0, -.4); c.updateButtonValue('squeeze', 0); c.updateButtonValue('trigger', 0); }
+      });
+    }
+    if (!await until(() => { const x = /** @type {any} */ (window).__integration; return ['two', 'left', 'right'].every(value => [...x.round5.kit.items].some(p => (p.key ?? p.name) === `ob-hand-${value}` && p.alive && !p.removing && !p.hidden && !p.disabled && !p.target?.disabled && p.show >= .99)); }, null, 60_000)) throw new Error(`no enabled three-option calibration toggle on ${await route()}`);
+  };
+  const assertChoices = (state, hand, enabled = true) => {
+    assert.deepEqual(state.choices.map(p => p?.label), ['Two Handed', 'Left', 'Right'], 'all three direct choices are visible');
+    assert.deepEqual(state.choices.map(p => p.hoverText), ['Calibrate with both arms out', 'Calibrate with only your left arm', 'Calibrate with only your right arm'], 'friendly per-option hover descriptions');
+    assert.deepEqual(state.choices.filter(p => p.selected).map(p => p.key), [`ob-hand-${hand ?? 'two'}`], 'exactly the acknowledged hand is selected');
+    if (enabled) assert.ok(state.choices.every(p => !p.disabled), 'waiting keeps all three choices enabled');
+    for (let i = 1; i < state.choices.length; i++) {
+      const a = state.choices[i - 1], b = state.choices[i];
+      assert.ok(a.x + a.w / 2 <= b.x - b.w / 2, 'direct hand choices do not overlap');
+    }
+  };
+  await enter();
+  let state = await record('default-two-handed');
+  assertChoices(state, null);
+  assert.equal(state.activeHand, null);
+  step('new browser defaults to Two Handed calibration', true);
+  if (FLAT) {
+    // A one-arm athlete may need longer than the stalled-pose hint to choose a hand.
+    await sleep(22000);
+    state = await record('waiting-choice');
+    assertChoices(state, null);
+  }
+  const workout = state.workout.oneHanded;
+  // Deliberately choose out of the old cycle order to prove direct selection.
+  for (const hand of ['right', 'left', null]) {
+    await click(`ob-hand-${hand ?? 'two'}`);
+    if (!await until(expected => { const g = /** @type {any} */ (window).__integration.game; return g.bodyCalibration?.activeHand === expected && g.getBodyCalibrationSnapshot().status === 'pending'; }, hand, 30_000)) throw new Error(`hand choice did not restart pending ${hand} capture`);
+    state = await record(`select-${hand ?? 'two'}`);
+    assertChoices(state, hand);
+    assert.equal(state.workout.oneHanded, workout, 'calibration must not change workout hand');
+  }
+  step('bottom navigation directly selects Right, Left and Two Handed', true);
+  await click(`ob-hand-${HAND}`);
+  if (!await until(hand => { const g = /** @type {any} */ (window).__integration.game; return g.bodyCalibration?.activeHand === hand && g.getBodyCalibrationSnapshot().status === 'pending'; }, HAND, 30_000)) throw new Error('selected hand did not start pending capture');
+  state = await record('selected-before-reload');
+  assertChoices(state, HAND);
+  assert.equal(state.activeHand, HAND);
+  assert.notEqual(state.native.status, 'measured', 'no completion while fixture arms are down');
+  // Same context/storage, real page reload through the normal chooser. No local-store writes.
+  inXr = false;
+  await open();
+  await enter();
+  state = await record('remembered-before-capture');
+  assert.equal(state.activeHand, HAND, 'selected arm survives reload');
+  assertChoices(state, HAND);
+  assert.equal(state.native.status, 'pending', 'a new measurement is required before capture');
+  assert.equal(state.native.measuredProfile, null);
+  step('selected calibration arm survives reload without a fabricated measurement', true);
+  if (FLAT) {
+    await page.evaluate(hand => { const f = /** @type {any} */ (window).__pose.calibration; f.hand = hand; f.hold = false; }, HAND);
+  } else {
+    await page.evaluate(hand => {
+      const d = /** @type {any} */ (window).__xrDevice, other = hand === 'left' ? 'right' : 'left';
+      d.controllers[other].connected = false;
+      const c = d.controllers[hand]; c.connected = true; c.position.set(hand === 'left' ? -.8 : .8, 1.4, 0); c.quaternion.set(0, 0, 0, 1);
+    }, HAND);
+    await sleep(1500);
+    state = await record('selected-pose-before-squeeze');
+    assert.equal(state.native.status, 'pending', 'pose alone cannot capture VR calibration');
+    assert.deepEqual(state.xrInputs, [HAND], 'opposite controller is absent from XR input sources');
+    await page.evaluate(hand => /** @type {any} */ (window).__xrDevice.controllers[hand].updateButtonValue('squeeze', 1), HAND);
+  }
+  if (!await until(() => /** @type {any} */ (window).__integration.game.getBodyCalibrationSnapshot().status === 'measured', null, 120_000)) throw new Error(`selected-only capture failed: ${JSON.stringify(await inspect())}`);
+  state = await record('measured');
+  assert.equal(state.workout.oneHanded, workout);
+  if (FLAT) {
+    const f = state.fixture, points = new Map(f.sample.map(p => [p.name, p]));
+    const other = HAND === 'left' ? 'right' : 'left';
+    assert.ok(f.frames > 0 && !points.has(`${other}_elbow`) && !points.has(`${other}_wrist`), 'worker frames omit opposite arm');
+    assert.equal(state.native.measuredProfile.shoulderToWristWorldUnits[other], null, 'native metrics do not invent an opposite wrist');
+    assert.ok(state.native.measuredProfile.shoulderToWristWorldUnits[HAND] > 0);
+    const center = 1 - (points.get('left_shoulder').x + points.get('right_shoulder').x) / 2;
+    const reach = Math.abs(1 - points.get(`${HAND}_wrist`).x - center), b = state.grid.bounds;
+    assert.ok(b && reach > .05);
+    // Allow inference jitter between the averaged commit and the most recent camera frame.
+    assert.ok(Math.abs((b.left + b.right) / 2 - center) < .05, 'full grid remains centered on shoulders');
+    assert.ok(b.right - b.left >= reach * 1.8, 'selected half-span produces a full, not collapsed grid');
+    step('fresh webcam half T-pose measures with opposite elbow/wrist absent', true);
+  } else {
+    assert.equal(state.native.measuredProfile.spanMeasurement, `${HAND}-derived`);
+    // IWER's controller device origin differs from its native grip-space pose.
+    // Compare against observed grip/viewer geometry, not the fixture's device origin.
+    const before = evidence.states.find(s => s.name === 'selected-pose-before-squeeze').xrPose;
+    const grip = before.grips[HAND], head = before.head;
+    const expectedSpan = 2 * Math.hypot(grip.x - head.x, grip.z - head.z);
+    assert.ok(expectedSpan > 1.5 && expectedSpan < 1.8, 'fixture exposes a full-width extended arm');
+    assert.ok(Math.abs(state.xrBody.armSpanM - expectedSpan) < .001, 'selected native half-span doubles into full span');
+    assert.ok(Math.abs(state.xrBody.cellMetres - expectedSpan / 4) < .001, 'four full-width cells');
+    await page.evaluate(hand => /** @type {any} */ (window).__xrDevice.controllers[hand].updateButtonValue('squeeze', 0), HAND);
+    step('selected controller alone measures the full symmetric four-column grid', true);
+  }
+  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'home', null, 5000)) {
+    assert.ok(!FLAT || !await ready('camera-continue', 250), 'no manual Continue');
+  }
+  assert.ok(await until(() => /** @type {any} */ (window).__integration.round5.route === 'home', null, 60_000), 'native calibration returns Home');
+  await record('home');
+  step('native calibration returns Home', true);
+  if (FLAT) {
+    // This reload has real saved metrics, unlike the earlier selection-only reload.
+    // The native camera flow must still demand and commit a fresh half T-pose.
+    await open();
+    await enter();
+    state = await record('saved-metrics-still-needs-fresh-pose');
+    assert.equal(state.activeHand, HAND);
+    assert.equal(state.native.status, 'pending');
+    assert.equal(state.native.measuredProfile, null, 'saved webcam metrics cannot substitute for fresh capture');
+    await page.evaluate(hand => { const f = /** @type {any} */ (window).__pose.calibration; f.hand = hand; f.hold = false; }, HAND);
+    assert.ok(await until(() => /** @type {any} */ (window).__integration.game.getBodyCalibrationSnapshot().status === 'measured', null, 120_000), 'fresh capture after saved-metrics reload');
+    await record('fresh-measured-after-reload');
+    assert.ok(!await ready('camera-continue', 250), 'no manual Continue on reload');
+    assert.ok(await until(() => /** @type {any} */ (window).__integration.round5.route === 'home', null, 60_000));
+    await record('fresh-home');
+    step('saved webcam metrics still require fresh selected-arm capture after reload', true);
+  }
+  step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
+  const others = [...blocked].filter(host => !(FLAT && host === MEDIAPIPE_TELEMETRY_HOST));
+  step('calibration sends no workout activity or unexpected-host requests', others.length === 0 && posts.length === 0, others.join(', '));
 }
 /** Body setup in the emulated headset (arms out, squeeze), ending on Home. */
 async function setup() {
@@ -691,12 +914,187 @@ async function warmupCheck(resume) {
   step(('control: after the first hit the wall collides, muffles and shows the vignette') + SIM, solid.some(r => r.inside) && solid.some(r => r.muffled === true) && solid.some(r => r.glow === true) && after.at(-1)?.wallContacts >= 1, JSON.stringify({ samples: solid.length, inside: solid.some(r => r.inside), muffled: solid.some(r => r.muffled), glow: solid.some(r => r.glow), wallContacts: after.at(-1)?.wallContacts }));
   step(('control: after the first hit the bomb is a contact') + SIM, after.at(-1)?.bombContacts >= 1, `bombContacts ${after.at(-1)?.bombContacts}, last song ${after.at(-1)?.song}`);
 }
-/** --only regular: a library song, paused early and resumed. */
-async function regularRun(song) {
+/** --only longpause (yaseo): tune in to slot 0, pause, let the station move on, Resume. The run joins the slot
+ * playing now and plays it; a Retry from an error must load the slot playing at that moment. */
+async function longPauseRun() {
+  skewMs = skewInto(schedule, 0, JOIN_AT_SEC, Date.now());
+  await press('preview-workout-cta');
+  if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
+  if (!step('slot 0 plays', await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing'), null, 90_000), JSON.stringify(await sessionState()))) throw new Error('no song to pause');
+  await sleep(3000);
+  // The athlete's pause (T-pose / stick) is covered by the other runs; here the HUD Pause is pressed.
+  if (FLAT) await page.evaluate(() => { /** @type {any} */ (window).__pose.tpose = true; });
+  if (!await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000)) {
+    await page.evaluate(() => /** @type {any} */ (window).__integration.game.pause('round5_pause'));
+  }
+  if (FLAT) await page.evaluate(() => { /** @type {any} */ (window).__pose.tpose = false; });
+  if (!step('slot 0 is paused', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()))) throw new Error('could not pause');
+  log(`paused; waiting ${LONG_PAUSE_SEC} s`);
+  await sleep(LONG_PAUSE_SEC * 1000);
+  await shot('long-pause-before-resume');
+  const expected = () => page.evaluate(() => { const x = /** @type {any} */ (window).__integration, st = x.state.run?.playlist?.station; return st ? x.stations.next({ id: st.id, startMs: st.startMs }, { ahead: true })?.station.slot ?? null : null; });
+  const nowSlot = await expected();
+  log('station slot expected after resume', nowSlot);
+  if (FLAT) await press('pause-resume'); else await pressVr('pause-resume');
+  const t0 = Date.now();
+  const playing = await until(min => { const x = /** @type {any} */ (window).__integration, st = x.state.run?.playlist?.station, g = x.game.graph.gameplay.getSnapshot();
+    return Boolean(st && st.slot >= min && !x.state.run.preparation && g.session.state === 'playing'); }, Math.max(1, (nowSlot ?? 1) - 1), 120_000);
+  const at = await sessionState();
+  await shot(playing ? 'long-pause-joined' : 'long-pause-stuck');
+  const prep = await page.evaluate(() => { const p = /** @type {any} */ (window).__integration.state.run?.preparation; return p ? { status: p.status, phase: p.phase } : null; });
+  step('after a long pause, Resume joins the station slot playing now and plays it', playing, JSON.stringify({ ...at, prep, expectedSlot: nowSlot, waitedSec: Math.round((Date.now() - t0) / 1000) }));
+  step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
+}
+/** --only lockstep (j5wxz, yaseo): Pause and a failed Up Next on a station never offer to leave its lock step. */
+async function lockStepRun() {
+  const visible = () => keys();
+  skewMs = skewInto(schedule, 0, JOIN_AT_SEC, Date.now());
+  await press('preview-workout-cta');
+  if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
+  if (!step('slot 0 plays', await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing'), null, 90_000), JSON.stringify(await sessionState()))) throw new Error('no song');
+  await sleep(2000);
+  await page.evaluate(() => /** @type {any} */ (window).__integration.game.pause('round5_pause'));
+  await until(() => /** @type {any} */ (window).__integration.round5.route === 'paused', null, 15_000);
+  await ready('pause-resume', 15_000); await sleep(1500);
+  await shot('lockstep-pause');
+  const pausedKeys = await visible();
+  step('Radio Pause has no Next song', !pausedKeys.includes('pause-next') && pausedKeys.includes('pause-resume') && pausedKeys.includes('pause-exit'), pausedKeys.filter(k => /^pause-/.test(k ?? '')).join(','));
+  if (FLAT) {
+    // The same paused Pause reframed as a portrait phone: the shown actions stack with no empty row.
+    await page.setViewportSize({ width: 390, height: 844 }); await sleep(3000);
+    await shot('lockstep-pause-phone');
+    const rows = await page.evaluate(() => [.../** @type {any} */ (window).__integration.round5.kit.items].filter(i => i.alive && !i.removing && /^pause-(resume|restart|next|recalibrate)$/.test(i.key ?? i.name)).map(i => [i.key ?? i.name, Math.round(i.y), Math.round(i.h)]).sort((a, b) => a[1] - b[1]));
+    const pitch = rows.slice(1).map((r, i) => r[1] - rows[i][1]);
+    step('phone Pause stacks its three actions evenly, with no empty row', rows.length === 3 && pitch.every(d => Math.abs(d - pitch[0]) <= 1), JSON.stringify(rows));
+    await page.setViewportSize({ width: 1280, height: 720 }); await sleep(3000);
+  }
+  // The next slot's song is not on this fixture server: its load fails.
+  await page.evaluate(() => { const x = /** @type {any} */ (window).__integration; x.stations.useLibrarySong(null); if (x.state.run) x.state.run.stationNext = null; });
+  skewMs = skewInto(schedule, 1, 30, Date.now());
+  if (FLAT) await press('pause-resume'); else await pressVr('pause-resume');
+  const failed = await until(() => { const p = /** @type {any} */ (window).__integration.state.run?.preparation; return p?.status === 'error'; }, null, 150_000);
+  if (!step('the next slot fails to load and Up Next shows the error', failed, JSON.stringify(await sessionState()))) throw new Error('no load error');
+  await ready('between-retry', 30_000); await sleep(1500);
+  await shot('lockstep-upnext-error');
+  const errorKeys = await visible();
+  step('a failed Up Next on Radio has Retry and Exit but no Skip song', !errorKeys.includes('between-skip') && errorKeys.includes('between-retry') && errorKeys.includes('between-exit'), errorKeys.filter(k => /^between-/.test(k ?? '')).join(','));
+  const before = await page.evaluate(() => /** @type {any} */ (window).__integration.state.run.playlist.station.slot);
+  skewMs = skewInto(schedule, 3, 10, Date.now());
+  await page.evaluate(() => /** @type {any} */ (window).__integration.stations.useLibrarySong(/** @type {any} */ (window).__radioSong));
+  await press('between-retry');
+  const joined = await until(() => { const x = /** @type {any} */ (window).__integration, r = x.state.run; return r?.playlist?.station?.slot === 3 && !r.preparation && x.game.graph.gameplay.getSnapshot().session.state === 'playing'; }, null, 120_000);
+  step('Retry joins the slot playing now and plays it', joined, JSON.stringify({ failedSlot: before, ...(await sessionState()) }));
+  await shot('lockstep-retry-joined');
+}
+/** --only onehand: native Preview intent, then the existing ordinary library-run seam.
+ * No chart/store/judgement injection: only camera landmarks or native XR controller poses move.
+ * This is Flow coverage; turn-final exceptions, Boxing and physical reach/comfort are not proved. */
+async function oneHandRun(song) {
+  await openLibrary(STATIONS_FILTER);
+  await page.evaluate(selection => /** @type {any} */ (window).__integration.stations.useLibrarySong(selection), song);
+  await press('search-result-0');
+  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error('no native Preview');
+  await press('preview-mode-flow');
+  // Accessibility is near the top of Settings; scroll the actual panel if needed, never move its parts.
+  for (let i = 0; i < 12; i++) {
+    const visible = await page.evaluate(() => {
+      const x = /** @type {any} */ (window).__integration;
+      const p = [...x.round5.kit.items].find(p => p.key === 'preview-mod-oneHanded' && p.alive && !p.removing && !p.hidden && !p.disabled && p.show >= .99);
+      return Boolean(p && p.want === 1 && p.target && !p.target.disabled);
+    });
+    if (visible) break;
+    await page.mouse.move(1080, 450); await page.mouse.wheel(0, 150); await sleep(600);
+  }
+  for (let i = 0; i < 3; i++) {
+    const current = await page.evaluate(() => JSON.parse(localStorage.getItem('aerobeat.previewChoices.v1') ?? '{}').modifiers?.oneHanded);
+    if (current === HAND) break;
+    await press('preview-mod-oneHanded');
+  }
+  const modifiers = await page.evaluate(() => JSON.parse(localStorage.getItem('aerobeat.previewChoices.v1') ?? '{}').modifiers ?? {});
+  if (!step('native Preview selects only the chosen hand, without Mirror', modifiers.oneHanded === HAND && !modifiers.mirror, JSON.stringify(modifiers))) throw new Error('native One-handed choice failed');
+  await shot(`onehand-${HAND}-preview`);
+  await page.evaluate(({ hand, flat }) => {
+    const w = /** @type {any} */ (window), game = w.__integration.game, r = game.graph.renderer;
+    const S = w.__onehand = { targets: {}, icons: {}, judgements: {}, rows: [], stereo: null };
+    // Observe the real projection and the actual renderer's output, retaining no synthesized targets.
+    const draw = r.renderGameplayScene.bind(r);
+    r.renderGameplayScene = (frame, ...rest) => {
+      const result = draw(frame, ...rest);
+      for (const t of frame.targets ?? []) if (t.kind === 'flow') S.targets[t.id] = { ...t };
+      for (const o of r.lastModel?.objects ?? []) if (o.kind === 'icon' && o.targetId && o.alpha > .5 && o.state !== 'hit' && o.state !== 'miss') S.icons[o.targetId] = { ...o };
+      return result;
+    };
+    const move = (h, x, y) => {
+      if (flat) { w.__pose[h] = [x, y]; return; }
+      const c = game.xrPresentation.calibration, d = w.__xrDevice;
+      if (!c) return;
+      const co = Math.cos(c.facingYawRad), sn = Math.sin(c.facingYawRad), rr = (x - 1.5) * c.cellMetres;
+      const f = c.hitPlaneDistanceM + (1 / (1 - (0.18 / 0.75) / 2)) * (0.18 / 0.75) / 2;
+      d.controllers[h].position.set(c.bodyCentreM.x + rr * co - f * sn, c.shoulderHeightM + (y - 1) * c.cellMetres, c.bodyCentreM.z - rr * sn - f * co);
+      d.controllers[h].quaternion.set(0, Math.sin(c.facingYawRad / 2), 0, Math.cos(c.facingYawRad / 2));
+    };
+    const vectors = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0], 'up-left': [-.707, .707], 'up-right': [.707, .707], 'down-left': [-.707, -.707], 'down-right': [.707, -.707] };
+    S.timer = setInterval(() => {
+      const g = game.graph.gameplay.getSnapshot(), time = g.session.timelinePositionMs;
+      for (const j of g.judgements) S.judgements[j.eventId] = { ...j };
+      if (g.session.state !== 'playing') return;
+      move('left', -1.9, -.95); move('right', 4.9, -.95);
+      const target = Object.values(S.targets).filter(t => t.beatCenterMs >= time - 300 && t.beatCenterMs <= time + 450).sort((a, b) => a.beatCenterMs - b.beatCenterMs)[0];
+      if (target) {
+        // The first four notes deliberately receive only the unchosen hand.
+        const wrong = target.beatCenterMs < 26 * (60000 / 128);
+        const actor = wrong ? (hand === 'left' ? 'right' : 'left') : hand;
+        const v = vectors[target.direction] ?? [0, 0], offset = Math.max(-.7, Math.min(.7, (time - target.beatCenterMs) / 220));
+        move(actor, target.cell % 4 + v[0] * offset, 2 - Math.floor(target.cell / 4) + v[1] * offset);
+      }
+      const app = w.__integration.menu.app, layer = app.xr.session?.renderState.baseLayer;
+      if (layer) S.stereo = { width: layer.framebufferWidth, height: layer.framebufferHeight, eyes: app.xr.views.list.map(v => v.eye) };
+      S.rows.push({ time, state: g.session.state, purpose: g.session.purpose, poseFrames: w.__pose?.frames ?? null });
+    }, 20);
+  }, { hand: HAND, flat: FLAT });
+  // Same ordinary library entry as regularRun; Root acquires and transforms the imported package.
+  await startRegularSong(song);
+  for (const time of [8000, 20000, 34000, 42000]) {
+    if (!await until(ms => (/** @type {any} */ (window).__onehand.rows.at(-1)?.time ?? 0) >= ms, time, 180_000)) throw new Error(`onehand did not reach ${time} ms: ${JSON.stringify(await sessionState())}`);
+    await shot(`onehand-${HAND}-${time}`);
+  }
+  const evidence = await page.evaluate(() => { const s = /** @type {any} */ (window).__onehand; clearInterval(s.timer); return { targets: Object.values(s.targets), icons: s.icons, judgements: s.judgements, rows: s.rows, stereo: s.stereo, modifiers: /** @type {any} */ (window).__integration.game.getWorkoutModifiersSnapshot(), build: /** @type {any} */ (window).__integration.build }; });
+  writeFileSync(path.join(outDir, 'onehand.json'), JSON.stringify({ hand: HAND, input: INPUT, authored: ONEHAND_NOTES, ...evidence }, null, 1));
+  step('Game applies the native Preview hand without Mirror', evidence.modifiers.oneHanded === HAND && !evidence.modifiers.mirror, JSON.stringify(evidence.modifiers));
+  const targets = evidence.targets.sort((a, b) => a.beatCenterMs - b.beatCenterMs);
+  const matches = targets.length === ONEHAND_NOTES.length && targets.every((t, i) => {
+    const n = ONEHAND_NOTES[i];
+    return Math.abs(t.beatCenterMs - n._time * BEAT_MS) < 2 && t.cell === 4 + n._lineIndex && t.hand === HAND && (t.direction ?? null) === (FLOW_DIRECTIONS[n._cutDirection] ?? null);
+  });
+  step('production transform retains every sparse authored position/direction and assigns chosen hand', matches, `${targets.length}/${ONEHAND_NOTES.length} notes; columns ${[...new Set(targets.map(t => t.cell % 4))]}`);
+  const rotations = { up: 0, down: Math.PI, left: Math.PI / 2, right: -Math.PI / 2, 'up-left': Math.PI / 4, 'up-right': -Math.PI / 4, 'down-left': Math.PI * 3 / 4, 'down-right': -Math.PI * 3 / 4 };
+  step('actual renderer paints chosen-hand notes at authored columns and arrow rotations', matches && targets.every(t => {
+    const o = evidence.icons[t.id];
+    return o && o.role === HAND && Math.abs(o.position.x - (t.cell % 4 - 1.5)) < .001 && Math.abs(o.rotationZRad - (rotations[t.direction] ?? 0)) < .001;
+  }));
+  step('wrong-hand actor attempts produce no hits on the first four notes (not a contact witness)', targets.length >= 4 && targets.slice(0, 4).every(t => evidence.judgements[t.id]?.result === 'miss'));
+  step('all retained notes reach native judging', matches && targets.every(t => ['hit', 'miss'].includes(evidence.judgements[t.id]?.result)));
+  const directional = targets.filter(t => t.direction != null);
+  step('chosen hand earns native hits on all eight authored directions' + SIM, matches && directional.length === 8 && directional.every(t => evidence.judgements[t.id]?.result === 'hit'), JSON.stringify(directional.map(t => ({ direction: t.direction, result: evidence.judgements[t.id]?.result ?? null }))));
+  const hits = targets.filter(t => evidence.judgements[t.id]?.result === 'hit');
+  step('chosen hand earns native hits in all four authored columns' + SIM, new Set(hits.map(t => t.cell % 4)).size === 4, `${hits.length} hits; columns ${[...new Set(hits.map(t => t.cell % 4))]}`);
+  step('ordinary Game judging advances, not visual_test', evidence.rows.length > 0 && evidence.rows.every(r => r.purpose === 'play'));
+  if (FLAT) step('actual MediaPipe worker-result actor advances', evidence.rows.at(-1)?.poseFrames > evidence.rows[0]?.poseFrames);
+  else step('genuine IWER stereo has two views in a 1440x720 layer', evidence.stereo?.width === 1440 && evidence.stereo?.height === 720 && evidence.stereo?.eyes.join() === 'left,right', JSON.stringify(evidence.stereo));
+  step('no page error or failed HTTP response', errors.length === 0 && bad.length === 0, [...errors, ...bad].join('; '));
+  const others = [...blocked].filter(host => !(FLAT && host === MEDIAPIPE_TELEMETRY_HOST));
+  step('no nonlocal media/network attempted (blocked MediaPipe telemetry excepted)', others.length === 0, others.join(', '));
+}
+
+async function startRegularSong(song) {
   await page.evaluate(({ selection, xr }) => {
     const map = { id: 'e2e-regular', name: selection.title, songName: selection.title, artist: '', mapper: '', cover: null, library: selection };
     void /** @type {any} */ (window).__integration.startRun('play', { id: 'library', name: 'Library', owner: '', source: 'library', cover: null, maps: [map] }, [map], xr);
   }, { selection: song, xr: !FLAT });
+}
+/** --only regular: a library song, paused early and resumed. */
+async function regularRun(song) {
+  await startRegularSong(song);
   if (!step('the library song plays', await until(() => { const g = /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot(); return g.session.state === 'playing' && g.session.timelinePositionMs >= 12_000; }, null, 180_000), JSON.stringify(await sessionState()))) throw new Error('no song to pause');
   step('a first start has no warm-up', await page.evaluate(() => { const g = /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot(); return g.warmup === undefined && g.judgements.length > 0; }));
   await pauseSong();
@@ -840,6 +1238,8 @@ async function songPreview() {
 
 try {
   await open();
+  if (CALIBRATION) await calibrationRun();
+  else {
   await setup();
   const song = await page.evaluate(async () => {
     const w = /** @type {any} */ (window), game = w.__integration.game;
@@ -851,7 +1251,8 @@ try {
     return { collectionId: collection.collectionId, packageId, title: collection.songName };
   });
   if (!step('silent ZIP imports locally', Boolean(song), JSON.stringify(song))) throw new Error('no imported song');
-  if (only === 'regular') await regularRun(song);
+  if (ONEHAND) await oneHandRun(song);
+  else if (only === 'regular') await regularRun(song);
   else {
     await openLibrary(STATIONS_FILTER);
     await page.evaluate(selection => /** @type {any} */ (window).__integration.stations.useLibrarySong(selection), song);
@@ -859,7 +1260,9 @@ try {
     if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
     await sleep(2000); await shot('station-preview');
 
-    await (SONGPREVIEW ? songPreview() : QUIT_ONLY ? quitOnly() : fullRun());
+    await page.evaluate(selection => { /** @type {any} */ (window).__radioSong = selection; }, song);
+    await (SONGPREVIEW ? songPreview() : QUIT_ONLY ? quitOnly() : only === 'longpause' ? longPauseRun() : only === 'lockstep' ? lockStepRun() : fullRun());
+  }
   }
 } catch (error) {
   step('run completed', false, error instanceof Error ? error.message : String(error));
@@ -871,6 +1274,6 @@ try {
   console.log('blocked hosts:', [...blocked].join(', ') || 'none');
   console.log('evidence:', outDir);
   await browser.close().catch(() => {});
-  server.close();
+  if (!targetUrl) server.close();
 }
 process.exit(results.length && results.every(r => r.pass) ? 0 : 1);

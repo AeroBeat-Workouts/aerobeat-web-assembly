@@ -10,6 +10,7 @@ import { extname } from "node:path";
 import { environmentAssetFiles } from "./src/environment-asset-catalog.js";
 import { collectRendererBuildAssets } from "./scripts/renderer-build-assets.js";
 import { execFileSync } from "node:child_process";
+import { writeOfflineFiles } from "./scripts/offline-files.js";
 import { prepareIntegrationSuppliers } from "./scripts/integration-suppliers.js";
 
 const root = new URL("./", import.meta.url);
@@ -106,6 +107,10 @@ export default {
   plugins: [{
     name: "integration-owned-assets", apply: "build",
     buildStart() { for (const [fileName, source] of assets) this.emitFile({ type: "asset", fileName, source }); }
+  }, {
+    // After every file has its final bytes.
+    name: "integration-offline-files", apply: "build", enforce: "post",
+    async writeBundle(options) { await writeOfflineFiles(options.dir, aliases); }
   }, {
     name: "integration-owned-favicon", apply: "serve",
     configureServer(server) {

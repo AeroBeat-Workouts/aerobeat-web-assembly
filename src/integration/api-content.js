@@ -1,5 +1,6 @@
 // @ts-check
 import { artwork } from './cover-variants.js';
+import { xrInput } from '../athlete-adaptive.js';
 // API-backed playlists for the integration build (AeroBeat API, contract: aerobeat-docs
 // docs/architecture/generated-chart-service-api.md at 6c6bd1f).
 //
@@ -105,7 +106,7 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
       signal?.throwIfAborted();
       return { status: response.status, body, ...(jsonText === undefined ? {} : { jsonText }) };
     },
-    /** The unread native response, for a caller that streams its body into storage.
+    /** The unread native response, for a caller that stores its body unread.
      * @param {string} path @param {{auth?: boolean, signal?: AbortSignal}} [o] @returns {Promise<Response>} */
     async getResponse(path, { auth = true, signal } = {}) {
       signal?.throwIfAborted();
@@ -147,7 +148,7 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
 /** @param {string} provider @param {string} mapId */
 const songKey = (provider, mapId) => `${provider}:${provider === "beatsaver" ? mapId.toLowerCase() : mapId}`;
 
-/** @typedef {{partial: boolean, points: number, durationSec: number | null, awards?: {grade: string, accuracy: number, feverKept?: boolean}, completionId?: string, leaderboard?: ReturnType<typeof import('./leaderboard-run.js').leaderboardRun>}} PlaylistFinish */
+/** @typedef {{partial: boolean, points: number, durationSec: number | null, awards?: {grade: string, accuracy: number, feverKept?: boolean}, completionId?: string, runId?: string, leaderboard?: ReturnType<typeof import('./leaderboard-run.js').leaderboardRun>, run?: ReturnType<typeof import('./workout-history.js').runSummary>}} PlaylistFinish */
 
 /**
  * An API playlist ({id, title, songs: [{provider, mapId, title, bpm, seconds}]}) as a menu playlist.
@@ -163,7 +164,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
     const provider = String(s.provider ?? ""), mapId = String(s.mapId ?? "");
     if (!provider || !mapId) continue;
     const bs = provider === "beatsaver" ? beatsaverMaps.get(mapId.toLowerCase()) : undefined;
-    const title = String(s.title ?? bs?.songName ?? mapId);
+    const title = String(s.title ?? bs?.songName ?? "Unknown song");
     const description = (typeof s.description === 'string' && s.description.trim()) || bs?.description;
     const video = typeof s.video === 'string' && /^https:\/\/[^/\s]+\/\S+$/iu.test(s.video) && URL.canParse(s.video) ? s.video : null;
     maps.push({
@@ -438,13 +439,15 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
   }
 }
 
-/** Yield before the remaining main-thread metadata pass on both network and cache hits.
+/** Read a song package's metadata, in the page's worker when it has one.
  * @param {string} jsonText @param {AbortSignal} [signal] */
 async function parseSongPackage(jsonText, signal) {
   const scheduler = /** @type {{scheduler?: {yield?: () => Promise<void>}}} */ (/** @type {unknown} */ (globalThis)).scheduler;
   if (typeof scheduler?.yield === 'function') await songPreparationWait(scheduler.yield(), signal);
   const parsed = performance.now();
-  const body = obj(JSON.parse(jsonText));
+  // Set by the integration page (song-package.js). No answer, also for bad JSON, reads it here.
+  const read = /** @type {any} */ (globalThis)[Symbol.for('aerobeat.web-assembly.song-package')];
+  const body = obj((read && await songPreparationWait(read(jsonText), signal)) ?? JSON.parse(jsonText));
   songPrepMeasure('parse', parsed);
   return body;
 }
@@ -456,13 +459,14 @@ const selectedPrefix = 'https://aerobeat.invalid/selected/';
 export const SELECTED_PACKAGE_CACHE_LIMIT = 64;
 /** @param {string} digest @param {string} path */
 const selectedPackageKey = (digest, path) => `${selectedPrefix}${encodeURIComponent(digest)}${path}`;
-/** Stored gzip-compressed (about 0.5 MB instead of 7 MB); readers inflate it.
- * @param {string | ReadableStream<Uint8Array>} body */
-function storedPackage(body) {
-  const stream = /** @type {ReadableStream<Uint8Array>} */ (new Response(body).body);
-  return typeof CompressionStream === 'function'
-    ? new Response(stream.pipeThrough(new CompressionStream('gzip')), { headers: { 'x-aerobeat-encoding': 'gzip' } })
-    : new Response(stream);
+/** Stored gzip-compressed (about 0.5 MB instead of 7 MB); readers inflate it. The page's worker compresses
+ * when it has one (package-gzip.js); no answer compresses here.
+ * @param {Blob} body @returns {Promise<Response>} */
+async function storedPackage(body) {
+  if (typeof CompressionStream !== 'function') return new Response(body);
+  const gzip = /** @type {any} */ (globalThis)[Symbol.for('aerobeat.web-assembly.package-gzip')];
+  const packed = gzip && await gzip(body);
+  return new Response(packed ?? body.stream().pipeThrough(new CompressionStream('gzip')), { headers: { 'x-aerobeat-encoding': 'gzip' } });
 }
 /** @param {Response} hit */
 const storedPackageText = (hit) => hit.headers.get('x-aerobeat-encoding') === 'gzip' && hit.body
@@ -526,9 +530,10 @@ async function cacheSelectedVariant(api, song, selector, signal) {
   if (known) { void known.body?.cancel().catch(() => {}); return true; }
   const response = await api.getResponse(path, { signal });
   if (response.status !== 200 || !response.body) { void response.body?.cancel().catch(() => {}); return false; }
-  // Stream the body straight into compressed storage; never hold or parse the text.
+  // A blob keeps the bytes off this thread; the text is never read or parsed here.
+  const stored = await songPreparationWait(storedPackage(await songPreparationWait(response.blob(), signal)), signal);
   // The trim is chained to the write itself, so a cancel after the put commits still trims.
-  const write = cache.put(key, storedPackage(response.body)).then(() => evictSelectedPackages(cache, key, path));
+  const write = cache.put(key, stored).then(() => evictSelectedPackages(cache, key, path));
   write.catch(() => {});
   await songPreparationWait(write, signal);
   return true;
@@ -558,7 +563,7 @@ async function selectedBeatSaverPackage(api, path, digest, metadata, signal, raw
     await metadata;
     // Store only after authorization, off the song-start path: compressing must not delay Play.
     const jsonText = response.jsonText;
-    void Promise.resolve().then(() => cache.put(key, storedPackage(jsonText))).then(() => evictSelectedPackages(cache, key, path)).catch(() => {});
+    void Promise.resolve().then(() => storedPackage(new Blob([jsonText]))).then(stored => cache.put(key, stored)).then(() => evictSelectedPackages(cache, key, path)).catch(() => {});
   }
   return response;
 }
@@ -913,7 +918,7 @@ export const isApiPlaylist = (playlist) => playlist?.source === "aerobeat-api";
  * completed, input, score {points, combo}).
  * Activity v3: a finished playlist sends a second playlist_play with completed, partial (a song
  * stopped or skipped) and the run's total points; only that sets a friends' playlist best.
- * @param {{kind: "playlist_play", playlist: CatalogPlaylist, finished?: PlaylistFinish} | {kind: "song_play", playlist: CatalogPlaylist, map: CatalogMap & {provider?: string, mapId?: string}, end: string, score: number, maxCombo: number, durationSec: number | null, xr: boolean}} event
+ * @param {{kind: "playlist_play", playlist: CatalogPlaylist, finished?: PlaylistFinish} | {kind: "song_play", playlist: CatalogPlaylist, map: CatalogMap & {provider?: string, mapId?: string}, end: string, score: number, maxCombo: number, durationSec: number | null, xr: boolean, xrMode?: string | null}} event
  * @returns {Record<string, unknown> | null}
  */
 export function activityBody(event) {
@@ -928,6 +933,9 @@ export function activityBody(event) {
       ...start, completed: true, partial: f.partial, score: { points: f.points, ...(f.partial === false && !event.playlist.singleSong && f.awards) },
       ...(f.durationSec !== null ? { durationSec: Math.max(0, Math.round(f.durationSec)) } : {}),
       ...(workout ? { completionId: f.completionId, context: 'workout' } : {}),
+      ...(f.partial === true && typeof f.runId === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(f.runId) ? { runId: f.runId } : {}),
+      // Workout history row (bfbg.50): any finished run carries its Results summary, partial ones too (jc61).
+      ...(f.run ? { run: f.run } : {}),
       ...(ranked ? { leaderboard: f.leaderboard } : {})
     };
   }
@@ -936,7 +944,7 @@ export function activityBody(event) {
   if (!provider || !mapId) return null;
   return {
     kind: "song_play", song: songKey(provider, mapId), ...(isApiPlaylist(event.playlist) ? { playlist: event.playlist.id } : {}),
-    completed: event.end === "completed", input: event.xr ? "vr" : "webcam",
+    completed: event.end === "completed", input: event.xr ? xrInput(event.xrMode) : "webcam",
     ...(event.durationSec !== null ? { durationSec: Math.max(0, Math.round(event.durationSec)) } : {}),
     score: { points: event.score, combo: event.maxCombo }
   };
@@ -980,10 +988,10 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
      * @param {object} map @param {boolean} paid @param {AbortSignal} signal */
     previewAudioSource: (map, paid, signal) => resolveSongAudioPreview(map, { paid, api, signal }),
     reviewId,
-    /** @returns {Promise<MenuContent>} */
-    async load() {
+    /** @param {{quiet?: boolean}} [options] quiet: Home already shows the failure. @returns {Promise<MenuContent>} */
+    async load({ quiet = false } = {}) {
       if (reviewId && params.get("review") === "1") await waitForToken(tokenReady, reviewWaitMs);
-      return loadMenuContentFromApi({ api, fetch: fetchImpl, reviewId, onNote: (text) => say(text, 8000) });
+      return loadMenuContentFromApi({ api, fetch: fetchImpl, reviewId, onNote: (text) => { if (!quiet) say(text, 8000); } });
     },
     /** @param {CatalogMap} map @returns {map is ApiMap} */
     isApiSong: (map) => typeof /** @type {Partial<ApiMap>} */ (map).provider === "string",
@@ -1063,7 +1071,7 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),
     /** @param {CatalogPlaylist} playlist @param {PlaylistFinish} finished */
     playlistFinished: (playlist, finished) => recordActivity(api, { kind: "playlist_play", playlist, finished }),
-    /** @param {{playlist: CatalogPlaylist, map: CatalogMap, end: string, score: number, maxCombo: number, startedAt: number | null, xr: boolean}} e */
-    songEnded: (e) => recordActivity(api, { kind: "song_play", playlist: e.playlist, map: e.map, end: e.end, score: e.score, maxCombo: e.maxCombo, durationSec: e.startedAt ? (Date.now() - e.startedAt) / 1000 : null, xr: e.xr })
+    /** @param {{playlist: CatalogPlaylist, map: CatalogMap, end: string, score: number, maxCombo: number, startedAt: number | null, xr: boolean, xrMode?: string | null}} e */
+    songEnded: (e) => recordActivity(api, { kind: "song_play", playlist: e.playlist, map: e.map, end: e.end, score: e.score, maxCombo: e.maxCombo, durationSec: e.startedAt ? (Date.now() - e.startedAt) / 1000 : null, xr: e.xr, xrMode: e.xrMode })
   };
 }

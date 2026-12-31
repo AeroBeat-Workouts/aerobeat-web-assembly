@@ -1,6 +1,6 @@
 // @ts-check
 // Root owns identity, navigation, policy and persistence. Public screens own bodies.
-import { avatarIconCategories, buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
+import { avatarIconCategories, buildHomeV2Bars, disableTarget, createTextEntry } from '@aerobeat/web-ui/menu-kit';
 import * as screens from '@aerobeat/web-ui/screens';
 import { menuSurroundings } from './surroundings-v2.js';
 
@@ -32,7 +32,8 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
       ...ar.utilities(),
       ar.mode(() => request(actions.fullscreen)),
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
-      ...(selected === 'settings' && actions.audio ? [{ id: 'sound', icon: 'volume', onSelect: () => request(actions.audio) }] : []),
+      // bfbg.33: every page keeps Home's standard top bar, Volume included.
+      ...(actions.audio ? [{ id: 'sound', icon: 'volume', onSelect: () => request(actions.audio) }] : []),
     ], onSelect: key => request(actions[key]) });
   const barFrame = () => JSON.stringify([kit.metrics, kit.layout, menu.xr.active]);
   let bars = createBars(), frame = barFrame(), body;
@@ -139,12 +140,20 @@ export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view,
   parts => { for (const p of parts) if (p.settingId) p.name = 'settings-' + p.settingId; });
 
 const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v.handle ?? null, initial: v.initial ?? null,
-  icon: v.profileIcon, tierLabel: v.profileIcon ? (v.paid ? 'Premium' : 'Free') : v.tierLabel ?? null, friendCode: v.friendCode ?? null, scoreLabel: v.scoreLabel ?? null, avatar: v.avatar ?? null },
-  progress: { dayStreak: v.progress?.dayStreak ?? null, weekStreak: v.progress?.weekStreak ?? null,
-    totalHours: v.progress?.totalHours ?? null, totalCalories: v.progress?.totalCalories ?? null,
-    weekMinutes: v.progress?.weekMinutes ?? null,
-    trendPoints: v.progress?.trendPoints ?? null, trendsLocked: v.progress?.trendsLocked === true, disabled: true },
-  rows: (v.rows ?? []).map(r => ({ ...entry(r, Boolean(v.saving || v.loading)), sub: r.sub ?? null, value: r.value ?? null })),
+  icon: v.profileIcon, tierLabel: v.profileIcon ? (v.paid ? 'Pro' : 'Free') : v.tierLabel ?? null, friendCode: v.friendCode ?? null,
+    // bfbg.47: the card's 'Recommended difficulty' line shows the same label as the tile.
+    scoreLabel: v.scoreLabel ?? v.progress?.recommendedDifficulty ?? null, avatar: v.avatar ?? null },
+  // bfbg.36: host-read facts only (account-progress.js); unknown stays null.
+  progress: { lifetimeWorkoutMinutes: v.progress?.lifetimeWorkoutMinutes ?? null, completedWorkouts: v.progress?.completedWorkouts ?? null,
+    estimatedCalories: v.progress?.estimatedCalories ?? null,
+    recommendedDifficulty: v.progress?.recommendedDifficulty ?? null, favoriteMode: v.progress?.favoriteMode ?? null,
+    // Streak tiles only when the host read them (GET /v1/me/stats); absent hides the two tiles.
+    ...(v.progress && ('currentStreakDays' in v.progress || 'bestStreakDays' in v.progress)
+      ? { currentStreakDays: v.progress.currentStreakDays ?? null, bestStreakDays: v.progress.bestStreakDays ?? null } : {}),
+    weeklyMinutes: v.progress?.weeklyMinutes ?? null, trendsLocked: v.progress?.trendsLocked === true,
+    trendsUnavailable: v.progress?.trendsUnavailable === true, disabled: true },
+  categories: Array.isArray(v.categories) ? v.categories : null, category: v.category ?? null,
+  rows: (v.rows ?? []).map(r => ({ ...entry(r, Boolean(v.saving || v.loading)), sub: r.sub ?? null, value: r.value ?? null, category: r.category ?? null })),
   signInDisabled: Boolean(v.saving || v.loading), showBack: false });
 
 export function renderAccountV2(kit, view, actions) {
@@ -152,8 +161,8 @@ export function renderAccountV2(kit, view, actions) {
     const context = { kit, menu: kit.menu }, forward = actions.select && ((id, p, input) => request(actions.select, id, p, input));
     let body, page, removed = false, revealed = false, revealOptions;
     const aliases = () => { if (page === 'rights') for (const p of body.parts) if (p.controlId) p.name = 'account-' + p.controlId; };
-    const pageFor = v => v.sms ? 'sms' : v.dataRights ? 'rights' : 'account';
-    const model = v => v.sms ?? (v.dataRights == null ? accountModel(v)
+    const pageFor = v => v.sms ? 'sms' : v.weightEdit ? 'weight' : v.dataRights ? 'rights' : 'account';
+    const model = v => v.sms ?? v.weightEdit ?? (v.dataRights == null ? accountModel(v)
       : { ...v.dataRights, disabled: Boolean(v.dataRights.disabled || v.saving || v.loading) });
     function install(next) {
       // Root explicitly chooses the data-rights view and owns every warning,
@@ -161,9 +170,11 @@ export function renderAccountV2(kit, view, actions) {
       const nextPage = pageFor(next);
       const candidate = nextPage === 'sms'
         ? screens.createSmsScreen(context, { model: model(next), actions: actions.sms })
+        : nextPage === 'weight'
+        ? createWeightEditor(kit, model(next), actions.weight ?? {})
         : nextPage === 'rights'
         ? screens.createDataScreen(context, { model: model(next), actions: { openDownload: forward, reviewDeletion: forward, confirmDeletion: forward, done: forward } })
-        : screens.createAccountScreen(context, { model: model(next), actions: { selectAccountItem: forward,
+        : screens.createAccountScreen(context, { model: model(next), actions: { selectAccountItem: forward, selectCategory: actions.selectCategory,
           signIn: actions.signIn && ((p, input) => request(actions.signIn, p, input)) } });
       try { if (revealed) candidate.reveal(revealOptions); }
       catch (error) { candidate.remove(); throw error; }
@@ -176,6 +187,88 @@ export function renderAccountV2(kit, view, actions) {
       remove() { if (!removed) { removed = true; body.remove(); } },
     };
   });
+}
+
+// bfbg.50 Account > Profile > Workout history. The controller (workout-history-v2.js) owns query,
+// filters, pages and DELETE; typing uses the shared text entry exactly as Search does.
+export function renderHistoryV2(kit, view, actions, controller) {
+  return utilityScreen(kit, view, actions, 'account', request => {
+    let entry;
+    const c = controller.actions;
+    const body = screens.createWorkoutHistoryScreen({ kit, menu: kit.menu }, { model: controller.model(), actions: {
+      requestQuery(value, part) {
+        entry ??= createTextEntry(kit, kit.menu);
+        c.type(value, true);
+        return entry.requestQuery({ value, part, label: 'Search', maxLength: 64,
+          onChange: next => c.type(next, true), onSubmit: next => c.search(next), onCancel: () => c.cancelTyping() });
+      },
+      selectFilter: (key, id) => c.selectFilter(key, id), loadMore: c.loadMore, retry: () => c.retry(),
+      openPlaylist: id => request(c.openPlaylist, id), deleteRun: id => c.deleteRun(id),
+      ...(actions.back && { back: () => request(actions.back) }),
+    } });
+    return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
+      update: () => body.update(controller.model()), remove() { body.remove(); entry?.dispose(); } };
+  });
+}
+
+// bfbg.31 Weight editor: the shared Settings page rows and buttons (as Themes uses) plus the
+// shared text entry (native input flat, Quest keyboard in XR). Root owns the draft, policy and saves.
+function createWeightEditor(kit, initial, actions) {
+  let view = initial, parts = [], removed = false, revealed = false, revealOptions, shape, entry, stopEntry = null;
+  const nav = { current: 'account', params: {}, go(_route, params) { nav.params = params; build(); } };
+  const ctx = { kit, menu: kit.menu, nav };
+  const busy = () => Boolean(view.saving);
+  const call = (fn, ...args) => { if (!removed && !busy()) fn?.(...args); };
+  function type(part) {
+    if (removed || busy()) return;
+    entry ??= createTextEntry(kit, kit.menu);
+    const done = value => { stopEntry = null; actions.change?.(value, false); };
+    stopEntry = entry.requestQuery({ value: view.draft ?? '', part, label: 'Weight', maxLength: 6,
+      onChange: value => actions.change?.(value, true), onSubmit: done, onCancel: done });
+    // Like Search, the field reads as focused (highlight outline and caret) as soon as typing opens.
+    field()?.redraw();
+  }
+  const field = () => parts.find(p => p.name === 'account-weight-type');
+  const rows = () => [
+    // Derrick Dec 28: the weight reads as a text field (the shared Search field look with a caret), not a button.
+    { key: 'account-weight-value', title: 'Weight', detail: ['Private. Improves calorie estimates.'], stack: true,
+      choices: [{ name: 'account-weight-type', label: 'Type weight', w: 'full', disabled: busy(), onSelect: part => type(part),
+        field: () => ({ value: view.draft ?? '', placeholder: 'Enter your weight', focused: Boolean(stopEntry), suffix: view.unit }) }] },
+    { key: 'account-weight-unit', title: 'Unit', choices: ['kg', 'lb'].map(unit => ({ name: `account-weight-${unit}`, label: unit,
+      accent: view.unit === unit, disabled: busy(), onSelect: () => call(actions.unit, unit) })) },
+    { key: 'account-weight-consent', title: view.consentText, choices: [{ name: 'account-weight-consent-check',
+      label: 'I agree', icon: view.checked ? 'check' : undefined, accent: Boolean(view.checked), disabled: busy(), onSelect: () => call(actions.toggle) }] },
+    ...(view.error ? [{ key: 'account-weight-status', detail: [{ text: view.error, color: 'error' }] }] : []),
+    { plain: true, choices: [
+      { name: 'account-weight-cancel', label: 'Cancel', disabled: busy(), onSelect: () => call(actions.cancel) },
+      ...(view.saved ? [{ name: 'account-weight-clear', label: 'Clear weight', disabled: busy(), onSelect: () => call(actions.clear) }] : []),
+      { name: 'account-weight-save', label: view.saving ? 'Saving…' : 'Save', accent: true, disabled: busy() || !view.canSave, onSelect: () => call(actions.save) },
+    ] },
+  ];
+  // Typing only repaints the live field and re-gates Save; any other change rebuilds the page.
+  const shapeOf = v => JSON.stringify([v.unit, v.checked, v.saving, v.error, Boolean(v.saved), v.consentText, kit.metrics?.id, kit.layout?.width, kit.layout?.height, kit.menu?.xr?.active]);
+  function build() {
+    for (const p of parts) kit.remove(p);
+    parts = screens.buildSettingsPage(ctx, { prefix: 'account-weight', title: 'Weight', rows: rows() }).parts;
+    shape = shapeOf(view);
+    if (revealed) kit.reveal(parts, { delay: 0 });
+  }
+  build();
+  return { get parts() { return parts; },
+    update(next) {
+      if (removed) return;
+      view = next;
+      if (shapeOf(view) !== shape) build();
+      else {
+        // Typing repaints the field in place (the native input keeps focus) and only re-gates Save.
+        parts.find(p => p.name === 'account-weight-type')?.redraw();
+        const save = parts.find(p => p.name === 'account-weight-save');
+        if (save && disableTarget(kit.menu, save, busy() || !view.canSave)) save.redraw();
+      }
+    },
+    reveal(options) { if (!removed) { revealed = true; revealOptions = options; kit.reveal(parts, revealOptions); } },
+    remove() { if (removed) return; removed = true; stopEntry?.(); stopEntry = null; entry?.dispose(); for (const p of parts) kit.remove(p); parts = []; },
+  };
 }
 
 export function renderIconV2(kit, view, actions) {
@@ -191,7 +284,8 @@ export function renderIconV2(kit, view, actions) {
   ];
   const allowed = id => categories.some(category => category.free.some(icon => icon.id === id && !icon.disabled));
   const paid = id => categories.some(category => category.premium.some(icon => icon.id === id));
-  return publicUtility(kit, view, actions, 'settings', screens.createIconSelectorScreen,
+  // bfbg.47: signed-in athletes reach the pickers from Account, so the bar highlights Account; guests from Settings.
+  return publicUtility(kit, view, actions, view.signedIn ? 'account' : 'settings', screens.createIconSelectorScreen,
     v => ({ categories, selected: allowed(v.selected) || (v.premium && paid(v.selected)) ? v.selected : categories[0].free[0].id, premium: v.premium,
       profile: { name: v.signedIn || v.accountUnknown ? v.handle || 'Your account' : 'Guest', sessions: v.sessions ?? '—', streak: v.streak ?? '—' } }),
     request => ({ openAvatar: () => request(actions.avatar), chooseIcon(id) {
@@ -200,7 +294,7 @@ export function renderIconV2(kit, view, actions) {
     } }));
 }
 
-export const renderAvatarV2 = (kit, view, actions) => utilityScreen(kit, view, actions, 'settings', request => {
+export const renderAvatarV2 = (kit, view, actions) => utilityScreen(kit, view, actions, view.signedIn ? 'account' : 'settings', request => {
   // Avatar owns its live controls and actor; identity refreshes only update the bars.
   const body = screens.createAvatarScreen({ kit, menu: kit.menu }, { model: view.avatar, actions: {
     createPreview: actions.createPreview, change: (value, mode) => request(actions.change, value, mode),
@@ -239,7 +333,6 @@ export function renderOptionsV2(kit, view, actions) {
     return { title: 'Options', message: message(v) || (known ? undefined : 'Current difficulty: —'), entries: [
       ...choices, { id: 'obstaclesOff', label: 'Obstacles off: ' + state('obstaclesOff'), disabled, locked: false },
       { id: 'oneHanded', label: 'One-handed: ' + state('oneHanded') + ' · Unavailable', disabled: true, locked: false },
-      { id: 'seated', label: 'Seated: ' + state('seated') + ' · Unavailable', disabled: true, locked: false },
       { id: 'done', label: 'Done', disabled: intents.get('done').disabled, locked: false },
     ] };
   };

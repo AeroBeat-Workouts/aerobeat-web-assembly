@@ -27,11 +27,29 @@ export function prewarmMenuXrParticipants({ pc, app, camera, roots, beam }) {
     app.drawLine(camera.entity.getPosition(), roots[0].getPosition(), new pc.Color(1, 1, 1), false);
     app.render();
     if (beam) warmGameplayBeam({ pc, app, camera, beam });
+    linkGameplayGamma({ pc, app, camera });
   } finally {
     for (const [entity, state] of enabled) entity.enabled = state;
     camera.renderTarget = cameraTarget; camera.frustumCulling = culling;
     device.setRenderTarget(deviceTarget);
     target?.destroy(); texture?.destroy();
+  }
+}
+
+/**
+ * The menu world stays on screen during play, where sRGB gamma needs a second program for each of its materials.
+ * Start those links here without drawing, so they finish in the background instead of inside the press on Start.
+ * @param {{pc: typeof import("playcanvas"), app: import("playcanvas").AppBase, camera: import("playcanvas").CameraComponent}} options
+ */
+function linkGameplayGamma({ pc, app, camera }) {
+  const device = app.graphicsDevice, draw = device.draw, gamma = camera.gammaCorrection;
+  const selection = ["shader", "shaderValid", "shaderAsyncCompile"].map((key) => [key, Reflect.get(device, key)]);
+  device.draw = () => {};
+  try { camera.gammaCorrection = pc.GAMMA_SRGB; app.render(); }
+  finally {
+    device.draw = draw; camera.gammaCorrection = gamma;
+    device.clearVertexBuffer?.(); // The skipped draws would have consumed theirs.
+    for (const [key, value] of selection) Reflect.set(device, key, value);
   }
 }
 

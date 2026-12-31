@@ -15,7 +15,7 @@ import { createRound5Host } from '../src/integration/round5-host.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
 import { REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT } from '../src/integration/dmca-ui.js';
 import { isApiPlaylist, priorDailies, toMenuPlaylist } from '../src/integration/api-content.js';
-import { readView, toMusicPlaylist } from '../src/integration/my-music.js';
+import { readView, songsPlaylist, toMusicPlaylist } from '../src/integration/my-music.js';
 import { guestProgress } from '../src/integration/playlist-scores.js';
 import { boardChoices } from '../src/integration/song-boards.js';
 import { previewQueue } from '../src/integration/preview-order.js';
@@ -87,7 +87,7 @@ function fixture(t) {
   const playlist = { id: 'existing', name: 'Existing playlist', maps: [{ id: 'song', songName: 'Existing song' }] };
   const vertical = { route: 'preview', playlist, busy: false }, notes = [], starts = [];
   const modifiers = { speed: 1, locked: false };
-  const context = vm.createContext({ round5Host: host, menu, vertical,
+  const context = vm.createContext({ premiumTip: null, round5Host: host, menu, vertical,
     state: { mode: 'menu', athleteTier: 'admin', premium: { archive: [], forYou: [] }, inbox: null },
     calibrationUi: { complete: true, enteredInput: 'vr' },
     setSongAudioPreview() {}, clearPreviewPreparation() {}, background: { hurry() {} },
@@ -114,6 +114,7 @@ function fixture(t) {
     getStations: () => ({ list: () => [], load: async () => {} }), openStation() {},
     selectPlaylist() {}, selectMode() {}, selectPreviewLane() {}, selectPreviewKnees() {}, selectPreviewModifier() {},
     renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2, renderDestinationV2,
+    checkOffline: async () => {}, offlineOpening: { store() {}, pause() {} }, dailyFailed: () => false, networkLost: false, retryDaily() {}, stationCover: () => null,
     getSearchController: () => ({}), createTextEntry: () => ({ dispose() {} }), imageFor: () => null,
     renderLibraryV2(kit, view, actions) {
       const screen = renderLibraryV2(kit, view, actions);
@@ -127,14 +128,16 @@ function fixture(t) {
     say: text => notes.push(text), message: error => error.message,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); },
     tierLabel: tier => tier, currentProfileIcon: () => undefined, isRemovedSong: () => false,
+    // 8yh0: covers for song bookmarks saved without one; no BeatSaver in this fixture.
+    bookmarkCovers: undefined, beatsaverDetails: async () => new Map(), fetch: () => assert.fail('no network in this fixture'),
   });
   const identity = source.match(/^const musicIdentity = .*;$/m);
   assert.ok(identity, 'musicIdentity');
   vm.runInContext(identity[0], context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
-  vm.runInContext(['accountHandle', 'menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'playlistSaved', 'savedSearchSongs', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
+  vm.runInContext(['accountHandle', 'menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'songBookmarkValue', 'playlistSaved', 'savedSearchSongs', 'lookUpBookmarkCovers', 'savedPlaylists', 'retryStoredPlaylists', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
     'openRemovedPlaylist', 'playSimilar', 'menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
-    'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'previewReadinessView', 'leaveRound5', 'legacyPlace', 'showRound5'].map(hook).join('\n'), context);
+    'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'previewReadinessView', 'leaveRound5', 'legacyPlace', 'chooseCalibrationHand', 'showRound5'].map(hook).join('\n'), context);
   t.after(() => { host.dispose(); for (const [key, value] of globals) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
   return { host, vertical, modifiers, notes, starts, targets, context, ink,
     run: code => vm.runInContext(code, context), fail: value => { failure = value; },
@@ -233,6 +236,39 @@ test('Recent resolves signed plays in activity order, deduplicates and opens the
   assert.equal(h.host.route, 'preview', h.notes.join('\n'));
   assert.equal(h.vertical.playlist.maps.length, 1);
   assert.equal(h.vertical.playlist.maps[0].mapId, '63ea');
+});
+
+test('jc61: Workout history Open on a song row opens the song alone; a playlist row opens the playlist', async t => {
+  const h = fixture(t), requests = [], lookups = [];
+  h.context.songsPlaylist = songsPlaylist;
+  h.context.content.playlistOfTheDay = { id: 'known', name: 'Known', source: 'aerobeat-api', maps: [
+    { provider: 'beatsaver', mapId: '63EA', songName: 'Played song' }, { provider: 'beatsaver', mapId: 'bb', songName: 'Other' },
+  ] };
+  Object.assign(h.context.auth, { signedIn: true, athlete: { athleteId: 'alice' }, api: { request: async path => { requests.push(path); return { status: 404, body: null }; } } });
+  h.context.myMusic = { owner: 'alice', state: { view: readView({ songs: [
+    { provider: 'upload', mapId: 'pkg-one', songId: 'upload-one', title: 'My upload', state: 'ready', sha: 'hash' },
+  ] }) } };
+  h.context.beatsaverDetails = async playlists => { lookups.push([...playlists[0].songs].map(s => s.mapId).join());
+    return new Map([['af9', { id: 'af9', songName: 'Looked up', mapper: 'Mapper', cover: 'https://cdn.example/af9.jpg' }]]); };
+  h.run(['historyCatalog', 'historyKnown', 'openHistoryPlaylist', 'openHistorySong', 'selectPlaylist'].map(hook).join('\n'));
+  const open = async id => { h.vertical.route = 'history'; h.vertical.playlist = null; await h.run(`openHistoryPlaylist(${JSON.stringify(id)})`); h.settle(); return h.vertical.playlist && JSON.parse(JSON.stringify(h.vertical.playlist)); };
+  // A song the page knows opens alone, with no lookup.
+  let opened = await open('beatsaver:63ea');
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  assert.deepEqual([opened.id, opened.source, opened.maps.map(m => m.mapId)], ['beatsaver:63ea', 'beatsaver-search', ['63EA']]);
+  // An unknown BeatSaver song is read from BeatSaver, never fetched as a playlist.
+  opened = await open('beatsaver:af9');
+  assert.deepEqual([opened.name, opened.maps.length, opened.maps[0].provider, opened.maps[0].mapId, opened.cover], ['Looked up', 1, 'beatsaver', 'af9', 'https://cdn.example/af9.jpg']);
+  assert.deepEqual(lookups, ['af9']);
+  // An upload My Music has opens alone; one it no longer has does not open.
+  opened = await open('upload:upload-one');
+  assert.deepEqual([opened.id, opened.source, opened.maps.map(m => m.songId)], ['upload:upload-one', 'my-music', ['upload-one']]);
+  opened = await open('upload:upload-gone');
+  assert.equal(opened, null); assert.match(h.notes.at(-1), /not available/);
+  // A playlist row still opens the whole playlist.
+  opened = await open('known');
+  assert.deepEqual([opened.id, opened.maps.length], ['known', 2]);
+  assert.deepEqual(requests.filter(path => path.startsWith('/v1/playlists/')), [], 'no playlist fetch for a song key');
 });
 
 test('Recent ignores late history after sign-out and never requests history for Guest', async t => {
@@ -385,4 +421,90 @@ test('actual Home guard still requires completed calibration', t => {
   h.run('calibrationUi.complete = false; showRound5("home")');
   assert.equal(h.host.route, 'setup-vr', h.notes.join('\n'));
   assert.equal(h.vertical.route, 'setup-vr', 'no navigation recovery bypasses first-run calibration');
+});
+
+// 8ok2: Library Bookmarks shows every stored bookmark for this athlete, not only catalog matches.
+function bookmarkStorage(entries) {
+  const values = new Map(entries.map(([athlete, id, value]) => [`aerobeat.bookmark.v1:${JSON.stringify([athlete, id])}`, value]));
+  return { values, get length() { return values.size; }, key: i => [...values.keys()][i] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+}
+function bookmarkLibrary(t, entries, respond) {
+  const h = fixture(t), requests = [], storage = bookmarkStorage(entries);
+  h.context.pickerStorage = () => storage;
+  h.context.content = { playlistOfTheDay: { id: 'daily-now', name: 'Today', source: 'aerobeat-api', maps: [{ provider: 'beatsaver', mapId: '63ea', songName: 'Today song' }] }, recommended: [] };
+  Object.assign(h.context.auth, { signedIn: true, athlete: { athleteId: 'alice' }, api: { request: async path => {
+    requests.push(path);
+    if (path === '/v1/library/recent?partial=1') return { status: 200, body: { plays: [] } };
+    return respond(path);
+  } } });
+  const bookmarks = () => Array.from(h.run('libraryView("library")').libraryFeeds.bookmarks, p => p.id);
+  return { ...h, requests, storage, bookmarks };
+}
+const old = { id: 'daily-old', title: 'Rotated out', songs: [{ provider: 'beatsaver', mapId: 'aaa', title: 'Old song' }] };
+
+test('8ok2: a bookmarked playlist that rotated out of the catalog is fetched once, listed after catalog bookmarks and opens', async t => {
+  const answer = Promise.withResolvers();
+  const h = bookmarkLibrary(t, [['alice', 'daily-old', '1'], ['alice', 'daily-now', '1'], ['bob', 'bob-only', '1']],
+    path => path === '/v1/playlists/daily-old' ? answer.promise : assert.fail(path));
+  h.run(hook('selectPlaylist'));
+  h.run('showRound5("library")'); h.settle();
+  h.select('search-radio-1'); h.settle();
+  await new Promise(resolve => setImmediate(resolve)); h.settle();
+  assert.deepEqual(h.results(), ['Today'], 'the fetch has not answered yet');
+  // The open Library screen refreshes itself when the playlist arrives.
+  answer.resolve({ status: 200, body: old });
+  await new Promise(resolve => setImmediate(resolve)); h.settle();
+  assert.deepEqual(h.results(), ['Today', 'Rotated out']);
+  h.run('refreshRound5()'); h.run('showRound5("library")');
+  await new Promise(resolve => setImmediate(resolve)); h.settle();
+  assert.deepEqual(h.bookmarks(), ['daily-now', 'daily-old']);
+  assert.deepEqual(h.requests.filter(p => p.startsWith('/v1/playlists/')), ['/v1/playlists/daily-old'], 'cached, never refetched; never another athlete\'s');
+  h.select('search-radio-1'); h.settle();
+  h.select('search-result-1'); h.settle();
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  assert.equal(h.vertical.playlist.id, 'daily-old');
+  assert.equal(h.run('playlistSaved(vertical.playlist)'), true);
+});
+
+test('8ok2: a 404 bookmark stays stored but hidden; a network failure retries on the next Library visit', async t => {
+  let down = true;
+  const h = bookmarkLibrary(t, [['alice', 'gone', '1'], ['alice', 'daily-old', '1']], path => {
+    if (path === '/v1/playlists/gone') return { status: 404, body: null };
+    if (down) throw new Error('network down');
+    return { status: 200, body: old };
+  });
+  h.run('showRound5("library")');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.bookmarks(), []);
+  down = false;
+  h.bookmarks(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.requests.filter(p => p === '/v1/playlists/daily-old').length, 1, 'a render alone does not retry');
+  h.run('showRound5("home")'); h.run('showRound5("library")');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.bookmarks(), ['daily-old']);
+  assert.equal(h.requests.filter(p => p === '/v1/playlists/gone').length, 1, 'a 404 is not refetched');
+  assert.ok(h.storage.values.has(`aerobeat.bookmark.v1:${JSON.stringify(['alice', 'gone'])}`), 'the bookmark is kept');
+});
+
+test('8ok2: a song bookmark without a version hash is listed, opens, and keeps its bookmark key', async t => {
+  const song = { id: '29be2', provider: 'beatsaver', mapId: '29be2', name: 'Im Here', songName: 'Im Here', mapper: 'Flower_Power' };
+  const h = bookmarkLibrary(t, [['alice', 'beatsaver:29be2', JSON.stringify(song)], ['bob', 'beatsaver:bbb',
+    JSON.stringify({ provider: 'beatsaver', mapId: 'bbb', songName: 'Bob song' })]], path => assert.fail(path));
+  h.run(hook('selectPlaylist'));
+  assert.deepEqual(h.bookmarks(), ['beatsaver:29be2']);
+  const key = `aerobeat.bookmark.v1:${JSON.stringify(['alice', 'beatsaver:29be2'])}`;
+  h.run('showRound5("library")'); h.settle();
+  h.select('search-radio-1'); h.settle();
+  assert.deepEqual(h.results(), ['Im Here']);
+  h.select('search-result-0'); h.settle();
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  assert.equal(h.vertical.playlist.maps[0].mapId, '29be2');
+  assert.equal(h.run('bookmarkKey(vertical.playlist)'), key);
+  assert.equal(h.run('playlistSaved(vertical.playlist)'), true);
+  // Toggle off and on writes the same key.
+  h.storage.removeItem(key);
+  assert.deepEqual(h.bookmarks(), []);
+  h.storage.setItem(h.run('bookmarkKey(vertical.playlist)'), h.run('bookmarkValue(vertical.playlist)'));
+  assert.deepEqual(h.bookmarks(), ['beatsaver:29be2']);
 });

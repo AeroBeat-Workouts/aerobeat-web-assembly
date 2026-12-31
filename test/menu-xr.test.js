@@ -451,3 +451,24 @@ test("the PlayCanvas hook the AR feature filter wraps still exists (fails loudly
   assert.equal(typeof pc.XrManager.prototype._onStartOptionsReady, "function");
   assert.match(String(pc.XrManager.prototype.start), /_onStartOptionsReady/);
 });
+
+test("page layout is not measured while presenting, and is measured again on exit or destroy", async () => {
+  for (const leave of ["exit", "destroy"]) {
+    const { xr, api, device } = fakeXr();
+    let reads = 0;
+    device.canvas.getBoundingClientRect = () => { reads++; return { width: 320, height: 200 }; };
+    device.updateClientRect();
+    assert.equal(reads, 1);
+    xr.fire("start");
+    device.updateClientRect();
+    assert.equal(reads, 1, "no layout read while presenting");
+    // A real session ends after destroy() has removed the end listener.
+    if (leave === "destroy") xr.end = () => {};
+    if (leave === "exit") await api.exit(); else api.destroy();
+    assert.ok(reads > 1, `${leave} refreshes the size`);
+    const before = reads;
+    device.updateClientRect();
+    assert.equal(reads, before + 1, `${leave} restores the engine's own method`);
+    assert.equal(device.clientRect.width, 320);
+  }
+});

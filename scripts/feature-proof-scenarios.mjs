@@ -323,11 +323,15 @@ export function installModifierFeatureObservation() {
       const notes = c.resolvedEvents.filter(e => e.authoredBeat?.type === 'note').map(e => {
         const b = e.authoredBeat;
         return { eventId: e.eventId, centerTimestampMs: e.centerTimestampMs, hand: b.hand, placement: b.placement,
-          direction: b.direction, ...(b.angleOffset === undefined ? {} : { angleOffset: b.angleOffset }) };
+          direction: b.direction, ...(b.requiresDirection === undefined ? {} : { requiresDirection: b.requiresDirection }),
+          ...(b.angleOffset === undefined ? {} : { angleOffset: b.angleOffset }) };
       });
       const eventTypes = c.resolvedEvents.map(e => e.authoredBeat?.type).filter(t => typeof t === 'string');
-      const identity = JSON.stringify({ configuration, notes, eventTypes });
-      if (fixed === null) { fixed = identity; summary.configuration = copy(configuration); summary.notes = copy(notes); summary.eventTypes = copy(eventTypes); }
+      const laneTurns = (g.authoredTransitionsForContent?.()?.timeline?.cues ?? [])
+        .filter(cue => cue.kind === 'left' || cue.kind === 'right')
+        .map(cue => ({ kind: cue.kind, startMs: cue.startMs, endMs: cue.endMs }));
+      const identity = JSON.stringify({ configuration, notes, eventTypes, laneTurns });
+      if (fixed === null) { fixed = identity; summary.configuration = copy(configuration); summary.notes = copy(notes); summary.eventTypes = copy(eventTypes); summary.laneTurns = copy(laneTurns); }
       else if (fixed !== identity) error('Fixed chart/configuration changed during observation');
       const model = g.graph.renderer.lastModel;
       if (!model?.grid) error('Native submitted Flow grid missing');
@@ -418,9 +422,9 @@ export function assessMirroredFeature(baseline, mirrored) {
   return { pass: errors.length === 0, errors, comparedNotes, comparedRendered, changes };
 }
 
-// The native accessibility transform RETARGETS notes, not a filter of the old
-// hand's IDs: chosen inner column + hand, or seated middle-row inner columns.
-// Match canonical times/rows to the actual baseline and submitted icon geometry.
+// One-handed reassigns the hand, retaining authored cells and cuts after safety
+// culling. Legacy Seated still remaps to middle-row inner cells. Compare native
+// source records and submitted icons, not chart IDs alone.
 export function assessAccessibilityFeature(baseline, observed, options = {}) {
   const { oneHanded = null, seated = false } = options ?? {};
   const errors = [], fail = message => { if (errors.length < 20) errors.push(message); };
@@ -455,6 +459,24 @@ export function assessAccessibilityFeature(baseline, observed, options = {}) {
     || !(grid.columnX[0] < grid.columnX[1] && grid.columnX[1] < 0 && grid.columnX[2] > 0 && grid.columnX[2] < grid.columnX[3])
     || !(grid.rowY[0] > grid.rowY[1] && grid.rowY[1] > grid.rowY[2])
     || JSON.stringify(grid) !== JSON.stringify(originalGrid)) fail('Missing, changed or invalid actual Flow grid');
+  // Only the last retained note before an actual turn cut may become Any, and
+  // only if its authored cut points away from that turn. Use the same 6s/prior
+  // cut bounds as lane-change-final-notes, keeping this copied CLI self-contained.
+  // This observer is Flow-only; the Boxing hook-to-jab design is unchanged.
+  const turns = Array.isArray(observed?.laneTurns) ? observed.laneTurns : [];
+  const validTurns = turns.every(cue => cue && ['left', 'right'].includes(cue.kind)
+    && finite(cue.startMs) && finite(cue.endMs) && cue.endMs >= cue.startMs);
+  const finals = new Map();
+  let previousCutMs = -Infinity;
+  if (!validTurns) fail('Invalid actual lane-turn boundary');
+  else for (const cue of turns) {
+    const fromMs = Math.max(previousCutMs, cue.startMs - 6000);
+    previousCutMs = cue.endMs;
+    let last = -Infinity;
+    for (const n of notes) if (finite(n?.centerTimestampMs) && n.centerTimestampMs >= fromMs && n.centerTimestampMs < cue.endMs)
+      last = Math.max(last, n.centerTimestampMs);
+    for (const n of notes) if (n && n.centerTimestampMs === last) finals.set(n.eventId, cue.kind);
+  }
   const byId = new Map();
   for (const [i, note] of notes.entries()) {
     if (!note || typeof note !== 'object') { fail(`Malformed canonical note ${i}`); continue; }
@@ -463,12 +485,19 @@ export function assessAccessibilityFeature(baseline, observed, options = {}) {
     if (!finite(note.centerTimestampMs) || !validHand(note.hand) || !Number.isInteger(note.placement)
       || note.placement < 0 || note.placement >= 12) { fail(`Canonical note ${i} fields invalid`); continue; }
     const column = note.placement % 4, row = Math.floor(note.placement / 4);
-    if (oneHanded && (note.hand !== oneHanded || column !== (oneHanded === 'left' ? 1 : 2))) fail(`Canonical note ${i} is wrong hand/side`);
+    if (oneHanded && note.hand !== oneHanded) fail(`Canonical note ${i} is wrong hand`);
     if (seated && (row !== 1 || ![1, 2].includes(column))) fail(`Canonical note ${i} is outside seated middle/inner cells`);
-    const source = base.some(n => n.centerTimestampMs === note.centerTimestampMs && Number.isInteger(n.placement)
-      && (oneHanded ? Math.floor(n.placement / 4) === row
-        : n.hand === note.hand && (n.placement % 4 < 2 ? 1 : 2) === column && n.direction === note.direction));
-    if (!source) fail(`Canonical note ${i} has no matching actual source time/row/hand`);
+    const source = base.some(n => {
+      if (n.centerTimestampMs !== note.centerTimestampMs || !Number.isInteger(n.placement)) return false;
+      if (seated) return n.hand === note.hand && (n.placement % 4 < 2 ? 1 : 2) === column && n.direction === note.direction;
+      const side = ({ 2: 'left', 3: 'right', 4: 'left', 5: 'right', 6: 'left', 7: 'right' })[n.direction];
+      const anyFinal = n.requiresDirection === true && note.requiresDirection === false && note.direction === undefined
+        && side && finals.has(note.eventId) && finals.get(note.eventId) !== side
+        && JSON.stringify(baseline?.laneTurns) === JSON.stringify(turns);
+      return n.placement === note.placement && n.angleOffset === note.angleOffset
+        && ((n.direction === note.direction && n.requiresDirection === note.requiresDirection) || anyFinal);
+    });
+    if (!source) fail(`Canonical note ${i} has no matching actual source time/cell/direction`);
   }
   const renderedIds = new Set(), contactIds = new Set();
   for (const icon of Array.isArray(observed?.rendered) ? observed.rendered : []) {
@@ -481,7 +510,6 @@ export function assessAccessibilityFeature(baseline, observed, options = {}) {
       || !['pending', 'active', 'spent', 'hit', 'miss'].includes(icon.state)
       || !['x', 'y', 'z'].every(axis => finite(icon.scale?.[axis]) && icon.scale[axis] > 0)
       || !finite(grid?.columnX?.[column]) || Math.abs(icon.x - grid.columnX[column]) > .01
-      || (oneHanded && (oneHanded === 'left' ? icon.x >= 0 : icon.x <= 0))
       || !finite(icon.rotationZRad) || typeof icon.assetId !== 'string' || !icon.assetId) fail(`Submitted icon ${icon.eventId} has wrong native role/side/geometry`);
     // Incoming sky/bounce legitimately travels above contact height. Only native
     // hit/miss states have settled Y; keep every frame's role/X/geometry checks.

@@ -4,13 +4,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNextSongPreparation} from '../src/integration/next-song.js';
 import {readFileSync} from 'node:fs';
+import { workoutPlaylist } from '../src/integration/playlist-scores.js';
 import { previewQueue } from '../src/integration/preview-order.js';
 import vm from 'node:vm';
 import {createRunRecipe, selectedApiRecipe} from '../src/integration/run-recipe.js';
 import {createApiClient, prepareApiSong} from '../src/integration/api-content.js';
 import {createSongPreparation, preparationFailureDetails} from '../src/integration/song-preparation.js';
 import {defaultAeroGameSetupSnapshot} from '../src/game-setup-coordinator.js';
-import {previewScreenModel} from '../src/integration/preview-screen-model.js';
+import {boardChoices, createSongBoards, songBoard} from '../src/integration/song-boards.js';
+import {previewScreenModel, songChartChoice} from '../src/integration/preview-screen-model.js';
 test('native setup owner defaults knee strikes Off',()=>assert.equal(defaultAeroGameSetupSnapshot.kneeStrikesEnabled,false));
 
 const appSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -38,17 +40,22 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     requests.push({url:String(input), body:JSON.parse(options.body), signal:options.signal});
     return Response.json({message:'selected service unavailable'}, {status:403});
   }});
-  const game = {setWebcamCalibrationCaptureEnabled(enabled){assert.equal(enabled,false,'Preview/workout admission never enables body measurement');},setAthleteDifficulty(){},getWorkoutModifiersSnapshot:()=>({locked, speed:1,noObstacles:false,noBombs:false,mirror:false,ghostNotes:false}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
+  const game = {setWebcamCalibrationCaptureEnabled(enabled){assert.equal(enabled,false,'Preview/workout admission never enables body measurement');},setAthleteDifficulty(){},setWorkoutModifiers(){},getWorkoutModifiersSnapshot:()=>({locked, speed:1,noObstacles:false,noBombs:false,mirror:false,ghostNotes:false}), refreshLibrary:async()=>assert.fail('denied content cannot publish'),
     selectGameplayAxes:async ruleset=>{
       assert.notEqual(mode,'mixed','Mixed must not be renamed to a single-mode ruleset');
       assert.ok(['flow_colliders_v1','boxing_collider_v1'].includes(ruleset));
     }};
-  const context = vm.createContext({background:{hurry(){}}, menuArtwork:()=>null, largeMenuArtwork:()=>null, state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, homeCardView:()=>null,
+  const context = vm.createContext({premiumTip:null, offlineOpening:{store(){},pause(){}}, background:{hurry(){}}, menuArtwork:()=>null, largeMenuArtwork:()=>null, state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, homePlaylistView:p=>p, weekView:()=>({}),
     menu:{xr:{active:xr}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
     createNextSongPreparation, createSongPreparation, preparationFailureDetails, createRunRecipe, selectedApiRecipe,
+    workoutPlaylist, bookmarkKey:()=>null, AbortController, pendingMusic:null, refreshHomeWeek(){}, chooseGoal(){},
+    historyRoutes:['preview','home'], completion:{ensure(){}}, musicIdentity:()=>null, completionState:()=>null,
+    songChartChoice, boardChoices, songBoard, songBoards:createSongBoards(async()=>[],()=>{}), songPosts:new Map(),
+    checkBoardAccess(){}, accountHandle:()=>'', playlistSaved:()=>false, songSaved:()=>undefined, previewModeScoreLines:()=>[],
+    syncPreviewReadiness(){}, previewReadinessView:()=>({limited:new Set()}),
     previewQueue, leaderboardBoard:()=>null, publicBoard:{select:()=>null,reset(){}}, readPlaylistThemeToggle:()=>true, pickerStorage:()=>null, sessionBoards:new Map(), videoEnabled:()=>false, boardKey:p=>p?.id ?? null, dataAccountId:()=>null, crypto:globalThis.crypto, setTimeout, clearTimeout,
     console:{error:(...args)=>diagnostics.push(args)},
-    priorDailies:()=>[],
+    priorDailies:()=>[], networkLost:false, checkOffline(){}, dailyFailed:()=>false, offlineHome:()=>null,
     apiContent:{isApiSong:()=>true, playlistStarted(){}, prepare(song,via,options) {
       prepared.push([song.id, options.difficulty]);
       return prepareApiSong(api,song,{
@@ -69,7 +76,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     selectPreviewLane(){}, selectPreviewKnees(){}, selectPreviewModifier(){}, selectMode(){},
   });
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(['setSongAudioPreview','previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','clearPreviewPreparation','cachePreviewVariants','workoutPreparationSnapshot','matchingPreviewPreparation','speculativeFirstSong','previewPreparationKey','preparePreviewSong','syncPreviewPreparation','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
+  vm.runInContext(['setSongAudioPreview','previewChoices','resetIncompatibleSongCharts','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','clearPreviewPreparation','cachePreviewVariants','workoutPreparationSnapshot','matchingPreviewPreparation','speculativeFirstSong','previewPreparationKey','preparePreviewSong','syncPreviewPreparation','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
   assert.ok(actions, `Preview did not render: ${notices.join('; ')}`);
   return {state,vertical,setup,requests,notices,routes,diagnostics,game,prepared,actions:actions.previewActions,
@@ -88,7 +95,7 @@ test('Preview song choices control preparation and Workout without changing the 
   assert.equal(h.model().start.enabled,false);
   h.play(); assert.equal(h.state.run,null);
   actions.setSongSkipped(second.id,false);
-  actions.setSongDifficulty(second.id,3);
+  actions.setSongChoice(second.id,3,'aerobeat');
   h.prepare();
   assert.equal(vertical.previewPreparation.map,second);
   assert.equal(h.model().playlist.songs[1].settings.difficulty,3);
@@ -96,7 +103,7 @@ test('Preview song choices control preparation and Workout without changing the 
   actions.usePlaylistSettings(second.id);
   assert.equal(h.model().playlist.songs[1].overridden,false);
   assert.equal(h.model().playlist.songs[1].settings.difficulty,'auto');
-  actions.setSongDifficulty(second.id,2);
+  actions.setSongChoice(second.id,2,'aerobeat');
   h.prepare();
   const applied = [];
   h.game.setAthleteDifficulty = value => applied.push(value);
@@ -223,7 +230,7 @@ function appPreparation(apiResult) {
   const requests = [], warm = [], consumed = [], selection = {collectionId:'unit-imported',packageId:'unit-package'};
   let ready; const entered = new Promise(resolve => {ready=resolve;});
   const next = vm.runInNewContext(`${binding}\nnextSong`, {
-    createNextSongPreparation, selectedApiRecipe, menu: null,
+    createNextSongPreparation, selectedApiRecipe, songChartChoice, menu: null,
     vertical: {previewAuthGeneration:1}, state: {athleteTier:'admin'}, calibrationUi: {accountId:'unit-actor',generation:1},
     apiContent: {isApiSong:map=>typeof map.provider === 'string', prepare:async(map,via,options)=>{requests.push({map,via,options}); ready(); return apiResult;}},
     game: {prepareBeatSaverById:async(id,options)=>{warm.push({id,options});ready();return selection;},

@@ -3,6 +3,7 @@
 // Root owns run identity, native capabilities, preparation and all action outcomes.
 import { createPlayingScreen, createPauseScreen, createBetweenScreen, createResultsScreen } from '@aerobeat/web-ui/screens';
 import { lockWebcamHud } from './webcam-hud.js';
+import { portraitHudScale } from '../portrait-hud.js';
 
 const known = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const copy = value => typeof value === 'string' && value ? value : null;
@@ -43,7 +44,7 @@ function present(factory, kit, initial, actions, model, intents, playing = false
   const shared = factory({ kit, menu: kit.menu }, { model: snapshot(), actions: intents(getView, actions) });
   const syncHudLock = () => {
     if (!playing) return;
-    // Keep every left HUD/scroll part screen-stable regardless of hudPlate.
+    // Keep every left HUD/scroll part screen-stable regardless of reuseTexture.
     // Intentional world-anchored feedback retains its separate native policy.
     const parts = shared.parts.filter(part => part.name !== 'hud-feedback' && part.name !== 'hud-feedback-right');
     if (lockedXr === view.xr && parts.length === lockedParts.length && parts.every((part, i) => part === lockedParts[i])) return;
@@ -70,25 +71,38 @@ const named = (actions, publicName, hostName = publicName) => has(actions, hostN
 function pauseModel(view, actions) {
   const song = current(view), identity = identities(view);
   const enabled = (name, capability) => identity && available(view, actions, name, capability);
-  return {
+  const interruption = view.interruption?.kind;
+  const base = {
     playlist: { id: id(view.playlist?.id), name: copy(view.playlist?.name) },
     song: { id: id(song?.id), title: copy(song?.title), artist: copy(song?.artist), artwork: song?.coverImage ?? null,
       time: songTime(view), position: songPosition(view), progress: progress(view) },
     pausedLabel: 'Paused', score: score(view.score),
     resumeCountdown: view.resumeCountdown && { label: view.resumeCountdown.label, progress: view.resumeCountdown.progress },
-    controls: {
-      resume: control('Resume', enabled('resume', view.canResume)),
-      restartSong: control('Restart song', enabled('restart', view.canRestart)),
-      nextSong: control('Next song', enabled('nextSong', view.canNextSong)),
-      recalibrate: control('Recalibrate', enabled('recalibrate', view.canRecalibrate)),
-      exitWorkout: control('Exit workout', enabled('end', view.canEnd)),
-    },
     channels: ['music', 'sfx'].map(key => {
       const value = volume(view, key), enabled = available(view, actions, 'volume', value !== null);
       return { id: key, label: key === 'music' ? 'Music' : 'SFX', value: number(value), enabled, disabled: !enabled,
         canDecrease: value !== null && value > 0, canIncrease: value !== null && value < 10 };
     }),
     busy: view.busy, disabled: view.disabled,
+  };
+  // icydw Workout Interrupted (Derrick): the VR/AR session ended, or the webcam connection was lost.
+  // One main action (Re-enter, or a waiting note that resumes by itself) and End workout.
+  if (interruption) return { ...base, title: 'Workout Interrupted', pausedLabel: null, resumeCountdown: undefined, controls: {
+    resume: interruption === 'webcam' ? control('Waiting for camera…', false)
+      : control(interruption === 'ar' ? 'Re-enter AR' : 'Re-enter VR', enabled('resume', view.canRejoin)),
+    restartSong: null, nextSong: null, recalibrate: null,
+    exitWorkout: control('End workout', enabled('end', view.canEnd)),
+  } };
+  return {
+    ...base,
+    controls: {
+      resume: control('Resume', enabled('resume', view.canResume)),
+      restartSong: control('Restart song', enabled('restart', view.canRestart)),
+      // j5wxz: a lock-step run (Radio; later a lobby) has no Next song: it would leave the station.
+      nextSong: view.lockStep === true ? null : control('Next song', enabled('nextSong', view.canNextSong)),
+      recalibrate: control('Recalibrate', enabled('recalibrate', view.canRecalibrate)),
+      exitWorkout: control('Exit workout', enabled('end', view.canEnd)),
+    },
   };
 }
 
@@ -178,7 +192,7 @@ function betweenModel(view, actions) {
       ] } : null,
     controls: {
       retry: queued ? null : control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
-      skipSong: control('Skip song', enabled('skip', view.canSkip)),
+      skipSong: view.lockStep === true ? null : control('Skip song', enabled('skip', view.canSkip)),
       exitWorkout: control(queued ? 'Return home' : loading ? 'Cancel' : 'Exit workout', enabled('end', loading ? view.canCancel : view.canEnd)),
     },
     // Root distinguishes a cancellable in-flight preparation from an exclusive
@@ -278,17 +292,20 @@ function songVideo() {
   return { frame, release };
 }
 
+// Reused between frames; frozen, so no screen can change a shared one.
+const LEVELS = Array.from({ length: 6 }, (_, level) => Object.freeze({ label: 'Level',
+  dots: Object.freeze(Array.from({ length: 5 }, (_, i) => i < level)) }));
 function playingModel(view, actions, video) {
   const song = current(view), at = index(view), next = at === null ? null : songs(view)[at + 1];
   const level = Number.isInteger(view.level) && view.level >= 0 && view.level <= 5 ? view.level : null;
   const enabled = identities(view) && available(view, actions, 'pause', view.canPause);
   const hold = known(view.pauseHoldProgress) && view.pauseHoldProgress <= 1 ? view.pauseHoldProgress : null;
-  const pauseLabel = view.xr === false ? `Hold T-pose to pause${hold === null ? '' : ` · ${Math.round(hold * 100)}%`}` : 'Click stick to pause';
+  const pauseLabel = view.pointerMode ? 'Pause' : view.xr === false ? `Hold T-pose to pause${hold === null ? '' : ` · ${Math.round(hold * 100)}%`}` : 'Click stick to pause';
   return { playlistId: id(view.playlist?.id), songId: id(song?.id), playlist: copy(view.playlist?.name), title: copy(song?.title), artist: copy(song?.artist),
     position: songPosition(view), time: songTime(view), next: at === null ? null : next ? (copy(next.title) ? `Next: ${next.title}` : null) : 'Last song',
     artwork: song?.largeArtwork?.() ?? song?.coverImage ?? null, progress: progress(view),
     videoFrame: video?.frame(song?.video, at, view.positionSec, view.playing === true) ?? null,
-    difficulty: level === null ? null : { label: 'Level', dots: Array.from({ length: 5 }, (_, i) => i < level) },
+    difficulty: level === null ? null : LEVELS[level],
     scoreLabel: 'SCORE', score: score(view.score), comboLabel: 'Combo',
     combo: view.combo === 0 ? '0' : known(view.combo) ? `×${view.combo}` : null,
     multiplier: view.combo === 0 && view.multiplier === 'x1' ? '1x' : copy(view.multiplier),
@@ -297,6 +314,8 @@ function playingModel(view, actions, video) {
     feedback: feedback(view),
     // Retain the prior host HUD's actual glance appearance, not supplier policy.
     glance: view.glance ?? { panelOpacity: .55, pauseOpacity: .6 },
+    // Phone portrait only (the presenter ignores it elsewhere): URL variant or camTune slider.
+    hudScale: view.xr ? null : portraitHudScale(),
     pause: { ...control(pauseLabel, enabled), holdProgress: hold ?? 0 }, busy: view.busy, disabled: view.disabled };
 }
 

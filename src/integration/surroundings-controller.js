@@ -1,15 +1,15 @@
 // @ts-check
 // Host XR mode intent only. The browser/renderer remain authoritative for the
 // actual session. Request the next mode as soon as the old session ends.
-export function createSurroundingsController({ available, entitled, mode, enter, end,
+export function createSurroundingsController({ available, mode, enter, end,
   prepareSwitch = () => {}, completeSwitch = async () => {}, changed = () => {} }) {
   let busy = false, pendingMode = null, status = "", disposed = false;
   const notify = () => { if (!disposed) changed(); };
   const view = () => ({ available: available(), active: mode() === "ar",
-    locked: !entitled(), busy, status, pendingMode });
+    busy, status, pendingMode });
   async function request(wanted) {
     if (disposed || busy) return;
-    if (wanted === "ar" && (!entitled() || !available())) return;
+    if (wanted === "ar" && !available()) return;
     if (mode() === wanted) return;
     const switching = wanted !== null && mode() !== null;
     busy = true; status = ""; notify();
@@ -24,12 +24,6 @@ export function createSurroundingsController({ available, entitled, mode, enter,
         pendingMode = wanted;
         await end();
         if (disposed) return;
-        // Revocation also ends AR, but must never initiate a new session.
-        if (!entitled()) {
-          pendingMode = "vr";
-          status = "Choose Enter VR to continue.";
-          return;
-        }
       }
       await enter(wanted);
       if (disposed) return;
@@ -39,7 +33,7 @@ export function createSurroundingsController({ available, entitled, mode, enter,
     } catch (error) {
       if (disposed) return;
       // A rejected automatic entry needs a fresh gesture, not an error toast.
-      if (switching && mode() === null && entitled()) {
+      if (switching && mode() === null) {
         pendingMode = wanted;
         return;
       }

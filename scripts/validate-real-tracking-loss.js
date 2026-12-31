@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createAeroBodyGridService } from "@aerobeat/web-input";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
-import { gameplayEquipmentRecords } from "../src/gameplay-equipment-records.js";
+import { gameplayEquipmentRecords, webcamFlowSaberGripSlide } from "../src/gameplay-equipment-records.js";
 import { equipmentConfigDefaults } from "../src/equipment-config-defaults.js";
 
 const names = ["nose", "left_shoulder", "right_shoulder", "left_elbow", "right_elbow", "left_wrist", "right_wrist"];
@@ -21,7 +21,7 @@ function clock(songMs, playing) { return { contextTimeSeconds: songMs / 1000, po
 
 for (const [mode, rulesetId] of [["flow", "flow_colliders_v1"], ["boxing", "boxing_collider_v1"]]) {
   const input = createAeroBodyGridService({ calibrationIdPrefix: `t1-${mode}` });
-  const coordinator = createAeroGameplaySessionCoordinator({ sessionId: `t1-${mode}`, countdownStepMs: 1 });
+  const coordinator = createAeroGameplaySessionCoordinator({ flowSaberGripSlide: webcamFlowSaberGripSlide, sessionId: `t1-${mode}`, countdownStepMs: 1 });
   const selectedVariant = { variantId: "variant", chartId: "chart", mode, rulesetId, recipeId: mode === "flow" ? null : "row_family_balanced_height_v1", modifierIds: [], ranked: false, mapHash: hash, scoreIdentityHash: hash, provenance: { baseVariantId: "variant" } };
   coordinator.configureContent({ packageId: "song", selectedVariant, resolvedEvents: [], profileIdentity });
   for (let at = 0; at <= 2250; at += 250) input.processPoseSample(pose(at, 1, tPose));

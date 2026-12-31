@@ -1,4 +1,6 @@
 import { createAuthoredBeatToTimelineMs } from '@aerobeat/web-contracts/authored-timing';
+import { boxingWalls } from './package-summary.js';
+import { normalizeEarlySpawn } from '../workout-modifiers.js';
 import { songScore } from './song-score.js';
 
 // Only base bundles carry a separate Boxing schedule. Selected Mix may end in Boxing.
@@ -29,7 +31,7 @@ function countRemovals(removed, pkg, partitions, inSpan, mix) {
     const chart = pkg.charts.find(c => flow ? c.mode === 'flow' : c.prototype?.rulesetId === part.rulesetId);
     for (const beat of chart?.beats ?? []) {
       const bomb = beat.type === 'bomb';
-      if (bomb ? !bombs : !walls || !(flow ? beat.type === 'obstacle' : ['squat', 'weave_left', 'weave_right'].includes(beat.type))) continue;
+      if (bomb ? !bombs : !walls || !(flow ? beat.type === 'obstacle' : boxingWalls.includes(beat.type))) continue;
       timeline ??= createAuthoredBeatToTimelineMs(pkg.song.timing);
       const ms = timeline(beat.start);
       if (!inSpan(ms)) continue;
@@ -81,7 +83,7 @@ function servedCounts(gameplay, packages, input, { mode, singletonKneeMs, annota
 export function appliedScoreModifiers(gameplay, packages, input, modifiers, schedule) {
   const counts = servedCounts(gameplay, packages, input, schedule);
   return counts && songScore({ ...counts, scorePartitions: gameplay.scorePartitions }) != null ? {
-    speed: modifiers?.speed ?? 1, ghostNotes: modifiers?.ghostNotes === true, earlySpawn: modifiers?.earlySpawn === true,
+    speed: modifiers?.speed ?? 1, ghostNotes: modifiers?.ghostNotes === true, earlySpawn: normalizeEarlySpawn(modifiers?.earlySpawn),
     removedObstacles: counts.removedObstacles === true, removedFlowBombs: counts.removedFlowBombs === true } : null;
 }
 

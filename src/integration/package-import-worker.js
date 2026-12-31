@@ -4,6 +4,9 @@
 import { canonicalJson, createIndexedDbPersistenceAdapter, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateMusicalVariantAnnotations, prepareGeneratedSong, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { validateMusicalVariantPackageBinding } from "@aerobeat/web-content-authoring/musical-variant-annotations";
 import { persistPackages } from "./library-import.js";
+import { packageSummary } from "./package-summary.js";
+
+export { packageSummary };
 
 /** Finalize verified rendered audio without exporting or touching persistence.
  * The original bundle/song remain available for the ordinary deferred cache worker.
@@ -73,23 +76,6 @@ export async function prepareConvertedSongInMemory(bundle, song, source, { signa
     sourceProvider: `aerobeat-api-${source.sourceProvider}`, sourceId: source.sourceId,
     difficulties: entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) };
   return { collectionId, packageId: entries[0].packageId, source, song, bundle, entries, collection };
-}
-
-/** Host-side summary of one rebound package: identity, song record and the
- * converter provenance Root reads on selection (packageCarriesConverterProfile).
- * Chart beats and trace payloads stay in the worker.
- * @param {Record<string, any>} pkg */
-export function packageSummary(pkg) {
-  /** @param {unknown} value @param {string[]} keys */
-  const pick = (value, keys) => value && typeof value === "object"
-    ? Object.fromEntries(keys.filter(key => Object.hasOwn(value, key)).map(key => [key, /** @type {Record<string, unknown>} */ (value)[key]])) : value;
-  const trace = pkg.conversionTrace;
-  return { packageId: pkg.packageId, songName: pkg.songName, song: pkg.song, source: pkg.source,
-    ...(trace && typeof trace === "object" ? { conversionTrace: { ...pick(trace, ["converterProfile"]),
-      ...(Array.isArray(trace.boxing) ? { boxing: trace.boxing.map(entry => pick(entry, ["converterProfile", "chartId"])) } : {}),
-      ...(Array.isArray(trace.flow) ? { flow: trace.flow.map(entry => pick(entry, ["converterProfile"])) } : {}) } } : {}),
-    ...(Array.isArray(pkg.charts) ? { charts: pkg.charts.map(chart => chart && typeof chart === "object"
-      ? { ...pick(chart, ["mode", "chartId"]), ...(chart.prototype && typeof chart.prototype === "object" ? { prototype: pick(chart.prototype, ["converterProfile", "rulesetId"]) } : {}) } : chart) } : {}) };
 }
 
 /** 51lp1: parse the original response text here and return the rebound family

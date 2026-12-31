@@ -9,7 +9,7 @@ import { bindMenuTheme, setPalette, menuMetrics, menuLayout } from '@aerobeat/we
 import { Vec3 } from 'playcanvas';
 import { createCameraMenuControls } from '../src/integration/camera-menu-controls.js';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
-import { renderMoreV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { renderMoreV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2, renderFriendsV2, renderDestinationV2 } from '../src/integration/settings-v2.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 bindMenuTheme(aqua);
@@ -72,16 +72,21 @@ function openPhoneMenu(f) {
   assert.ok(f.kit.focus.includes(f.find('v2-nav-home')));
 }
 
-test('Settings and More keep the Audio shortcut after calibration without Back', () => {
-  for (const render of [renderSettingsV2, renderMoreV2]) for (const narrow of [false, true]) {
+// bfbg.33: every page with the shared top bar keeps the standard Volume shortcut.
+const lobby = (kit, view, actions) => renderDestinationV2(kit, view, actions, 'lobby');
+const recordings = (kit, view, actions) => renderDestinationV2(kit, view, actions, 'recordings');
+test('Every shared top bar keeps the Audio shortcut after calibration without Back', () => {
+  for (const render of [renderSettingsV2, renderMoreV2, renderAccountV2, renderFriendsV2, renderOptionsV2, lobby, recordings]) for (const narrow of [false, true]) {
     let opens = 0;
     const f = fixture(render, { signedIn: false }, { narrow, callbacks: { audio: () => opens++ } });
-    if (narrow) openPhoneMenu(f);
-    const utilities = (narrow ? f.kit.focus : f.screen.parts).filter(p => p.name.startsWith('v2-utility-')).map(p => p.name);
-    assert.deepEqual(utilities, ['v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound']);
+    // Narrow pages put tools either in the header menu sheet or in the header itself.
+    const sheet = narrow && Boolean(f.find('v2-hamburger'));
+    if (sheet) openPhoneMenu(f);
+    const utilities = (sheet ? f.kit.focus : f.screen.parts).filter(p => p.name.startsWith('v2-utility-')).map(p => p.name);
+    assert.deepEqual(utilities, ['v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound'], render.name);
     f.select('v2-utility-sound'); assert.equal(opens, 1);
     f.screen.update({ signedIn: false, saving: true });
-    if (narrow) openPhoneMenu(f);
+    if (sheet) openPhoneMenu(f);
     f.select('v2-utility-sound'); assert.equal(opens, 1);
     f.cleanup();
   }
@@ -185,33 +190,69 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
   f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', friendCode: 'SYNTHETIC', tierLabel: 'Free' });
   assert.equal(f.find('account-signin'), undefined); const drawn = f.draw();
   assert.ok(drawn.includes('Actual athlete#1234')); assert.ok(drawn.includes('Friend code SYNTHETIC'));
-  assert.ok(drawn.includes('Athlete score —'));
+  assert.ok(drawn.includes('Recommended difficulty —'), 'bfbg.47 card line; unknown is an em dash');
   let painted = false;
   f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', paid: false,
     profileIcon: { id: 'tide-daybreak', draw: () => { painted = true; } } });
   const card = f.draw();
   assert.ok(painted && card.includes('Actual athlete#1234') && card.includes('Free'));
-  const scrollTo = part => {
-    for (let step = 0; part.hidden && step <= rows.length; step++) {
+  const scrollTo = (part, actionable = false) => {
+    // A clipped row can be visible before it accepts a selection.
+    const ready = () => !part.hidden && (!actionable || (!part.disabled && !part.target.disabled));
+    for (let step = 0; !ready() && step <= rows.length; step++) {
       f.select('account-list-down');
       for (let frame = 0; frame < 60; frame++) {
         now += 1000 / 60;
         for (const tick of f.listeners) tick(1 / 60);
       }
     }
-    assert.ok(!part.hidden, part.name);
+    assert.ok(ready(), part.name);
   };
   for (const id of ['download-data', 'delete-account']) {
-    const p = f.find('account-' + id); scrollTo(p); f.select(p.name);
+    const p = f.find('account-' + id); scrollTo(p, true); f.select(p.name);
     assert.deepEqual(f.calls.at(-1), ['select', id, p, 'native-test']);
   }
   assert.equal(f.find('account-delete-confirm'), undefined, 'no locally invented confirmation');
   scrollTo(f.find('account-progress'));
   const progress = f.draw();
-  assert.ok(progress.includes('— total hours'));
-  assert.ok(progress.includes('—-day streak · —-week streak'));
-  assert.ok(!progress.some(text => /\b0 total hours|\b0-day|Premium trends/.test(text)));
+  const hasLabel = label => progress.includes(label) || progress.some((v, i) => `${v} ${progress[i + 1]}` === label);
+  for (const label of ['TIME', 'WORKOUTS', 'EST. CALORIES', 'RECOMMENDED DIFFICULTY', 'FAVORITE MODE', 'Weekly workout time']) assert.ok(hasLabel(label), label);
+  assert.ok(!progress.includes('ATHLETE SCORE'), 'bfbg.47 replaces the athlete score tile');
+  assert.ok(progress.filter(text => text === '—').length >= 6, 'unknown progress facts are em dashes');
+  assert.ok(!progress.some(text => /streak|total hours|min this week|\b0h:00m|Premium trends|Pro trends/.test(text)));
+  f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', progress: { lifetimeWorkoutMinutes: 125, completedWorkouts: 9,
+    estimatedCalories: 812.4, recommendedDifficulty: 'Expert+', favoriteMode: 'Boxing', weeklyMinutes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 35], trendsLocked: false } });
+  const known = f.draw();
+  for (const value of ['2h:05m', '9', '812', 'Expert+', 'Boxing', 'Best week 0h:35m', 'This week']) assert.ok(known.includes(value), value);
+  f.screen.update({ signedIn: true, rows, progress: { trendsLocked: true } });
+  assert.ok(f.draw().includes('Pro trends'), 'free athletes keep the locked Pro trends');
+  assert.ok(!f.draw().includes('CURRENT STREAK'), 'no streak tiles without /v1/me/stats');
+  f.screen.update({ signedIn: true, rows, progress: { lifetimeWorkoutMinutes: 125, completedWorkouts: 9, currentStreakDays: 4, bestStreakDays: null, weeklyMinutes: Array(12).fill(0) } });
+  const streaks = f.draw();
+  assert.ok(streaks.includes('CURRENT STREAK') && streaks.includes('BEST STREAK') && streaks.includes('4 days'), 'stats streak tiles reach the screen');
+  assert.ok(streaks.includes('No workout time in these weeks yet'), 'all-zero weeks are an honest empty state');
   f.cleanup();
+});
+
+test('bfbg.34: Account passes host categories to the two-panel body and labels paid athletes Pro', () => {
+  const categories = [{ id: 'profile', label: 'Profile' }, { id: 'personal', label: 'Personal details' }, { id: 'account', label: 'Account & data' }];
+  const tagged = [{ id: 'birthday', category: 'personal', label: 'Birthday', value: 'Edit ›' }, { id: 'weight', category: 'personal', label: 'Weight', value: 'Not set ›' },
+    { id: 'sign-out', category: 'account', label: 'Sign out' }];
+  for (const narrow of [false, true]) {
+    const f = fixture(renderAccountV2, { signedIn: true, categories, rows: tagged, handle: 'Actual athlete#1234', paid: true,
+      profileIcon: { id: 'tide-daybreak', draw: () => {} } }, { narrow });
+    assert.ok(f.draw().includes('Pro') && !f.draw().includes('Premium'), 'paid tier reads Pro');
+    assert.ok(f.find('account-card') && !f.find('account-birthday'), 'Profile first; other categories hidden');
+    if (narrow) {
+      assert.equal(f.find('account-category-personal'), undefined, 'phone has no Categories column');
+      f.select('account-category-select');
+      f.select('account-categories-personal');
+    } else f.select('account-category-personal');
+    const weight = f.find('account-weight');
+    assert.ok(weight && f.find('account-birthday') && !f.find('account-sign-out'), 'only Personal details rows show');
+    f.select(weight.name); assert.deepEqual(f.calls.at(-1), ['select', 'weight', weight, 'native-test']);
+    f.cleanup();
+  }
 });
 
 test('Account saving disables both the visible Home control and delete without header Back', () => {
@@ -278,10 +319,26 @@ test('public Data download/review capability and unknown/disabled controls remai
   assert.equal(missing.find('account-delete-confirm').disabled, true); assert.equal(missing.find('account-delete-cancel').disabled, true); missing.cleanup();
 });
 
+test('Experiments shows the saved camera choice and closes on synchronous host publication', () => {
+  const controls = createCameraMenuControls({ storage: { getItem: () => '"point-swipe"', setItem() {} } });
+  const f = fixture(renderCameraMenuControlsV2, controls.model(), { callbacks: {
+    setCameraControls(id) { controls.set(id); f.screen.update(controls.model()); },
+  } });
+  try {
+    f.screen.reveal();
+    assert.ok(f.draw().includes('Point & Swipe'));
+    f.select('camera-menu-controls-dropdown');
+    f.select('camera-menu-controls-mouse-only');
+    assert.equal(f.find('camera-menu-controls-mouse-only'), undefined);
+    assert.ok(f.draw().includes('None'));
+  } finally { f.cleanup(); }
+});
+
 test('Settings camera intent remains separate from recalibration; public camera model and native input remain exact', t => {
   let now = 1000;
   t.mock.method(performance, 'now', () => now);
   const settings = fixture(renderSettingsV2, { signedIn: false });
+  assert.ok(settings.draw().includes('Experiments'));
   const camera = settings.find('settings-camera-menu-controls');
   settings.select(camera.name); settings.select('v2-utility-calibrate');
   assert.deepEqual(settings.calls, [['camera-menu-controls', camera, 'native-test'], ['calibrate']]); settings.cleanup();
@@ -289,6 +346,8 @@ test('Settings camera intent remains separate from recalibration; public camera 
   const f = fixture(renderCameraMenuControlsV2, { ...model, signedIn: false }); f.screen.reveal();
   assert.ok(f.find('camera-menu-controls-panel')); assert.equal(f.find('camera-menu-controls-v2-panel'), undefined);
   for (const option of model.options) {
+    assert.equal(f.find('camera-menu-controls-' + option.id), undefined);
+    f.select('camera-menu-controls-dropdown');
     const row = f.find('camera-menu-controls-' + option.id), input = { type: 'native-test', id: option.id };
     for (let step = 0; row.disabled && step < model.options.length; step++) {
       f.select('camera-menu-controls-down');
@@ -300,14 +359,15 @@ test('Settings camera intent remains separate from recalibration; public camera 
     assert.ok(!row.disabled && !row.target.disabled, `${option.id} reachable after scrolling`);
     row.target.onSelect({}, input); assert.equal(f.calls.length, model.options.indexOf(option));
     f.select(row.name, input); assert.deepEqual(f.calls.at(-1), ['setCameraControls', option.id, row, input]);
-    assert.equal(controls.value, 'two-hand-hold', 'no optimistic persistence');
+    assert.equal(controls.value, 'mouse-only', 'no optimistic persistence');
   }
+  f.select('camera-menu-controls-dropdown');
   f.screen.update({ ...model, enabled: false }); assert.equal(f.find('camera-menu-controls-point-swipe').target.disabled, true);
   f.screen.update({ ...model, options: model.options.map(o => ({ ...o, enabled: o.id !== 'point-swipe' })) });
   f.select('camera-menu-controls-point-swipe'); assert.equal(f.calls.length, model.options.length);
   assert.equal(f.find('v2-utility-back'), undefined); assert.equal(f.find('back'), undefined); f.cleanup();
   const missing = fixture(renderCameraMenuControlsV2, model, { callbacks: { setCameraControls: undefined } });
-  assert.equal(missing.find('camera-menu-controls-point-swipe').target.disabled, true); missing.cleanup();
+  assert.equal(missing.find('camera-menu-controls-dropdown').target.disabled, true); missing.cleanup();
 });
 
 test('public geometry and target minima follow the real profile in phone/XR and both palettes, no header Back', () => {
@@ -730,7 +790,9 @@ test('Options preserves real obstacle toggle, unavailable controls, busy gates a
   const f = fixture(renderOptionsV2, view), obstacles = f.find('opt-obstaclesOff');
   f.select(obstacles.name); assert.deepEqual(f.calls, [['setOption', 'obstaclesOff', true, obstacles, 'native-test']]);
   assert.ok(f.draw().includes('Obstacles off: Off')); assert.ok(f.draw().includes('One-handed: On · Unavailable'));
-  for (const id of ['oneHanded', 'seated']) { assert.equal(f.find('opt-' + id).disabled, true); f.select('opt-' + id); }
+  assert.equal(f.find('opt-oneHanded').disabled, true); f.select('opt-oneHanded');
+  assert.equal(f.find('opt-seated'), undefined, 'retired Seated has no Options target');
+  assert.equal(f.draw().some(text => /seated/i.test(text)), false, 'retired Seated has no label');
   assert.equal(f.calls.length, 1); f.screen.update({ ...view, obstaclesOff: true });
   f.select(obstacles.name); assert.deepEqual(f.calls.at(-1), ['setOption', 'obstaclesOff', false, obstacles, 'native-test']);
   const done = f.find('opt-done'); f.select(done.name); assert.deepEqual(f.calls.at(-1), ['done', done, 'native-test']);
@@ -837,4 +899,32 @@ test('Library does not hold old rows on a category or account switch', async () 
       assert.equal(f.find('search-result-0'), undefined);
     }
   } finally { f.cleanup(); }
+});
+
+test('Account Weight editor (bfbg.31) composes shared Settings page rows and forwards host intents', () => {
+  for (const narrow of [false, true]) {
+    const got = [];
+    const weight = Object.fromEntries(['change', 'unit', 'toggle', 'save', 'clear', 'cancel'].map(id => [id, (...args) => got.push([id, ...args])]));
+    const edit = { draft: '72', unit: 'kg', checked: false, saving: false, error: '', saved: false, canSave: false,
+      consentText: 'I agree AeroBeat may store my weight privately to improve calorie estimates.' };
+    const f = fixture(renderAccountV2, { signedIn: true, rows, weightEdit: edit }, { narrow, callbacks: { weight } });
+    try {
+      const drawn = f.draw();
+      // Derrick Dec 28: the value is a text field (value + unit suffix), not a 'Type weight' button.
+      assert.ok(drawn.includes('Weight')); assert.ok(drawn.includes('72') && drawn.includes('kg'), 'field shows the draft and its unit');
+      assert.ok(!drawn.includes('Type weight') && !drawn.includes('72 kg'), 'no button label or combined title');
+      assert.ok(f.find('account-weight-type')?.field, 'the weight value is a text field choice');
+      assert.ok(drawn.some(line => line.includes('store my weight')));
+      assert.equal(f.find('account-weight-clear'), undefined, 'Clear only when a weight is saved');
+      f.select('account-weight-save'); assert.deepEqual(got, [], 'Save gated until consent and a valid value');
+      f.select('account-weight-lb'); f.select('account-weight-consent-check'); f.select('account-weight-cancel');
+      assert.deepEqual(got.map(([id, ...a]) => [id, ...a.filter(v => typeof v === 'string')]), [['unit', 'lb'], ['toggle'], ['cancel']]);
+      f.screen.update({ signedIn: true, rows, weightEdit: { ...edit, unit: 'lb', draft: '159', checked: true, saved: true, canSave: true } });
+      { const now = f.draw(); assert.ok(now.includes('159') && now.includes('lb')); }
+      f.select('account-weight-save'); f.select('account-weight-clear');
+      assert.deepEqual(got.slice(3).map(([id]) => id), ['save', 'clear']);
+      f.screen.update({ signedIn: true, rows });
+      assert.equal(f.find('account-weight-save'), undefined); assert.ok(f.find('account-sign-out'));
+    } finally { f.cleanup(); }
+  }
 });

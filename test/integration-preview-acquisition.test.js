@@ -11,6 +11,7 @@ import { createNextSongPreparation, songPreparationWait } from '../src/integrati
 import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { previewQueue } from '../src/integration/preview-order.js';
+import { songChartChoice } from '../src/integration/preview-screen-model.js';
 import { workoutPlaylist } from '../src/integration/playlist-scores.js';
 
 function deferred() {
@@ -199,7 +200,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
   const playlist = { id: 'daily', maps: [map] };
   const c = vm.createContext({
     createNextSongPreparation, songPreparationWait, preparationFailureDetails, AbortController, DOMException, console: { warn: (...args) => warnings.push(args) },
-    workoutPlaylist,
+    workoutPlaylist, songChartChoice,
     createRunRecipe, selectedApiRecipe, previewQueue, videoEnabled: () => false, boardKey: value => value?.id ?? null, dataAccountId: () => 'athlete', crypto: globalThis.crypto,
     state: { mode: 'menu', run: null, athleteTier: 'admin' },
     vertical: { route: 'preview', playlist, difficulty: 'auto' },
@@ -208,7 +209,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
     game: { graph: {}, connectedGeneration: 1, isConnected: true,
       refreshLibrary: async (...args) => consumed.push(args) },
     content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } },
-    round5Host: { active: true }, starting: false, refreshScores() {},
+    round5Host: { active: true }, starting: false, offlineOpening: { store() {}, pause() {} }, refreshScores() {},
     choices: { mode: 'mixed', lane: 'off', knees: false }, modifiers: { speed: 1, mirror: false, locked: false },
     snapshots: 0, previewChoices() { c.snapshots++; return c.choices; }, previewModifiers() { return c.modifiers; },
     paidWorkoutAccess: () => true, isThemePickerTier: () => false, admitWorkout: () => true,
@@ -361,22 +362,33 @@ test('Preview prep is cleared and not started for inadmissible choices', async (
 
 for (const phase of ['cached', 'inflight']) test(`ordinary Flow to Boxing replaces ${phase} preparation while Workout captures Boxing`, async () => {
   const wait = deferred();
-  const h = previewApp(async () => { if (phase === 'inflight') await wait.promise; return 'ordinary-full-family'; });
+  const h = previewApp(async ({ recipe }) => {
+    if (!recipe && phase === 'inflight') await wait.promise;
+    return recipe ? 'selected-boxing' : 'ordinary-flow';
+  });
   h.c.choices = { mode: 'flow', lane: 'off', knees: false };
   h.preview(); for (let i = 0; i < 8; i++) await turn();
   const owner = h.c.vertical.previewPreparation, original = owner.recipe;
   assert.equal(h.calls[0].options.recipe, undefined);
+  assert.equal(vm.runInContext('nextSong', h.c).ready(owner, map), phase === 'cached');
   h.c.choices = { mode: 'boxing', lane: 'off', knees: false };
-  if (phase === 'cached') { h.preview(); assert.equal(h.c.vertical.previewPreparation, owner); }
+  if (phase === 'cached') h.preview();
+  const previewAtStart = h.c.vertical.previewPreparation;
   const starting = h.start(); await turn(); wait.resolve(); await starting;
-  assert.equal(h.calls.length, 2); assert.equal(h.c.state.run, owner);
+  assert.equal(h.calls.length, 2); assert.notEqual(h.c.state.run, owner);
+  assert.equal(owner.recipe, original);
   assert.equal(original.musicalVariants.mode, 'flow', 'previous frozen snapshot was not mutated');
-  assert.equal(h.c.state.run.recipe.musicalVariants.mode, 'boxing');
+  assert.deepEqual(h.c.state.run.recipe, recipe('boxing'));
   assert.ok(Object.isFrozen(h.c.state.run.recipe)); assert.equal(h.calls[0].options.signal.aborted, true);
-  assert.equal(h.calls[1].options.recipe, undefined, 'ordinary Boxing still omits the selected API recipe');
-  assert.equal(h.calls[1].options.background, false);
+  assert.equal(h.calls[1].options.recipe, h.c.state.run.recipe, 'Boxing requires the selected stance package');
+  assert.equal(h.calls[1].options.background, phase === 'cached');
   assert.equal(h.calls[1].options.signal.aborted, false);
-  assert.deepEqual(h.played, ['ordinary-full-family']); assert.equal(h.consumed.length, 0, 'replacement foreground prepare owns refresh');
+  assert.deepEqual(h.played, ['selected-boxing']);
+  if (phase === 'cached') {
+    assert.equal(h.c.state.run, previewAtStart, 'Workout promotes the replacement Preview owner');
+    assert.equal(h.consumed.length, 1);
+    assert.equal(h.consumed[0][1].preparedSelection, 'selected-boxing');
+  } else assert.equal(h.consumed.length, 0, 'replacement foreground prepare owns refresh');
 });
 
 for (const change of ['playlist', 'recipe', 'settings', 'athlete', 'tier', 'auth', 'profile', 'connection', 'graph', 'host']) test(`actual App cancels Preview on ${change} and ignores its late result`, async () => {
@@ -671,22 +683,36 @@ test('saved mode, lane, knees and modifiers restore for paid; Free falls back to
   const paid = make('paid');
   paid.selectMode('mixed'); paid.selectPreviewLane('360'); paid.selectPreviewKnees(true);
   paid.selectPreviewModifier('speed', 1.25); paid.selectPreviewModifier('noObstacles', true); paid.selectPreviewModifier('seated', true);
-  // A reload: a fresh page reads storage once the tier is known.
+  assert.equal(paid.previewModifiers().seated, false, 'retired handler cannot select Seated');
+  assert.notEqual(JSON.parse(stored.get('aerobeat.previewChoices.v1')).modifiers.seated, true, 'new saves never enable Seated');
+  // A legacy saved choice migrates on reload without erasing other preferences.
+  const legacy = JSON.parse(stored.get('aerobeat.previewChoices.v1'));
+  legacy.modifiers.seated = true; legacy.modifiers.oneHanded = 'right';
+  for (const [saved, choice] of [[false, 'off'], [true, 'full']]) {
+    legacy.modifiers.earlySpawn = saved;
+    stored.set('aerobeat.previewChoices.v1', JSON.stringify(legacy));
+    const migrated = make('free'); migrated.restorePreviewChoices();
+    assert.equal(migrated.previewModifiers().earlySpawn, choice);
+  }
+  stored.set('aerobeat.previewChoices.v1', JSON.stringify(legacy));
   const reloaded = make('paid'); reloaded.restorePreviewChoices();
   assert.deepEqual({ ...reloaded.previewChoices() }, { mode: 'mixed', lane: '360', knees: true });
   const modifiers = reloaded.previewModifiers();
-  assert.equal(modifiers.speed, 1.25); assert.equal(modifiers.noObstacles, true); assert.equal(modifiers.seated, true);
+  assert.equal(modifiers.speed, 1.25); assert.equal(modifiers.noObstacles, true); assert.equal(modifiers.seated, false);
+  assert.equal(modifiers.oneHanded, 'right', 'legacy Seated does not erase the chosen hand');
   reloaded.menu.xr.active = false;
   assert.equal(reloaded.previewChoices().lane, 'off', 'a VR-only lane never applies in a flat session');
   // Free with saved Mixed: Flow, no lanes/knees/paid modifiers, and no upsell.
   const free = make('free'); free.restorePreviewChoices();
   assert.deepEqual({ ...free.previewChoices() }, { mode: 'flow', lane: 'off', knees: false });
   assert.equal(free.previewModifiers().speed, 1); assert.equal(free.previewModifiers().noObstacles, true, 'free comfort choice restores');
-  assert.equal(free.previewModifiers().seated, true, 'free accessibility choices restore');
+  assert.equal(free.previewModifiers().seated, false, 'legacy Seated falls back to standard for Free too');
+  assert.equal(free.previewModifiers().oneHanded, 'right', 'the remaining free accessibility choice restores');
   for (const key of ['noObstacles', 'noBombs', 'earlySpawn']) {
-    for (const selected of [true, false, true]) {
+    for (const selected of key === 'earlySpawn' ? ['full', 'off', 'half'] : [true, false, true]) {
       free.selectPreviewModifier(key, selected);
       assert.equal(JSON.parse(stored.get('aerobeat.previewChoices.v1')).modifiers[key], selected, `${key} updates an existing saved record`);
+      assert.notEqual(JSON.parse(stored.get('aerobeat.previewChoices.v1')).modifiers.seated, true, 'saving another choice clears legacy Seated');
       const reload = make('free'); reload.restorePreviewChoices();
       assert.equal(reload.previewModifiers()[key], selected, `${key} restores for Free`);
     }

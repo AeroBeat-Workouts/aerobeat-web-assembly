@@ -1,7 +1,25 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt } from '../src/authored-transition-timeline.js';
+import { createAuthoredTransitionTimeline, nextRenderCutMs, authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt } from '../src/authored-transition-timeline.js';
+
+test('Early Spawn stops at real mode and lane cuts, not announcements, repeated headings or stance', () => {
+  const source = annotations();
+  source.plans[1].transitions.push(cut('same', 12000, 13000, { clockPosition: 12, headingDegrees: 0 }));
+  const timeline = createAuthoredTransitionTimeline(source);
+  for (const [now, end] of [[0, 4000], [3999, 4000], [4000, 7000], [6999, 7000], [7000, 11000], [11000, 23000], [14500, 23000], [23000, Infinity], [6500, 7000]]) {
+    assert.equal(nextRenderCutMs(timeline, now), end, `at ${now}`);
+  }
+});
+
+test('XR Early Spawn admits only the incoming lane at warning start without moving judgement', () => {
+  const timeline = createAuthoredTransitionTimeline(annotations());
+  for (const [now, end] of [[1000, 4000], [5999, 7000], [6000, 11000], [6999, 11000], [7000, 11000], [9999, 11000], [10000, 23000], [11000, 23000], [14500, 23000], [20000, 23000], [23000, Infinity], [5999, 7000]]) {
+    assert.equal(nextRenderCutMs(timeline, now, true), end, `at ${now}`);
+  }
+  assert.equal(authoredTransitionStateAt(timeline, 6999).headingDegrees, 0);
+  assert.equal(authoredTransitionStateAt(timeline, 7000).headingDegrees, 330);
+});
 
 test('HUD turns both ways across north, reaches the lane at cut and rewinds with audio', () => {
   const timeline = createAuthoredTransitionTimeline(annotations());
