@@ -1,6 +1,6 @@
 // @ts-check
 
-import { createResolvedEquipmentPose, equipmentEulerDegreesToQuaternion, gloveObbGeometry, multiplyEquipmentQuaternions, normalizeEquipmentQuaternion, saberCapsuleGeometry } from "@aerobeat/web-contracts";
+import { createResolvedEquipmentPose, equipmentEulerDegreesToQuaternion, gloveObbGeometry, markBuiltGameplayInput, multiplyEquipmentQuaternions, normalizeEquipmentQuaternion, saberCapsuleGeometry } from "@aerobeat/web-contracts";
 
 /**
  * XR controller equipment source (VR slice 0, headless).
@@ -237,7 +237,7 @@ export function xrEquipmentFrame(options) {
   const noseX = nose ? Math.min(1, Math.max(0, (nose.x + 0.5) / 4)) : 0; const noseY = nose ? Math.min(1, Math.max(0, (2.5 - nose.y) / 3)) : 0;
   const allAnchors = nose ? Object.freeze([...anchors, Object.freeze({ schema: "aerobeat/body_grid_anchor_snapshot", version: 1, anchor: "nose", calibrationId: identity.calibrationId, measurementTimestampMs: identity.timestampMs, valid: true, confidence: 1, rawX: noseX, rawY: noseY, x: noseX, y: noseY, cell: Math.min(2, Math.floor(noseY * 3)) * 4 + Math.min(3, Math.floor(noseX * 4)), subcell: Math.min(5, Math.floor(noseY * 6)) * 8 + Math.min(7, Math.floor(noseX * 8)) })]) : anchors;
   const evidence = Object.freeze({ schema: "aerobeat/gameplay_evidence_snapshot", version: 1, calibrationId: identity.calibrationId, measuredSourceFrameId: `${identity.sourceIdentity}:frame:${identity.frameSequence}`, measurementTimestampMs: identity.timestampMs, provenance: "measured", activeBoxingActions: Object.freeze([]), anchors: allAnchors, entries: Object.freeze([]) });
-  const input = Object.freeze({ sourceIdentity: identity.sourceIdentity, calibration: Object.freeze({ calibrationId: identity.calibrationId, readiness: options.readiness ?? "countdown" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: false }), countdownFrozen: false, latestEvidence: evidence, straightQualifications: Object.freeze([]) });
+  const input = markBuiltGameplayInput({ sourceIdentity: identity.sourceIdentity, calibration: Object.freeze({ calibrationId: identity.calibrationId, readiness: options.readiness ?? "countdown" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: false }), countdownFrozen: false, latestEvidence: evidence, straightQualifications: Object.freeze([]) });
   const equipmentPoses = Object.freeze(hands.map(({ role, point, orientation }, index) => createResolvedEquipmentPose({
     role,
     mode,
