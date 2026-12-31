@@ -25,6 +25,18 @@ test("a downloaded file loads back exactly", () => {
   assert.equal(data.schema, "aerobeat/glove_rotation_tuning"); assert.equal(data.version, 1);
   assert.deepEqual(parseGloveSettingsFile(text), { ok: true, values });
 });
+test('Idle is independent of Guard and survives a round trip without extending the game contract', () => {
+  const values = defaultGloveValues();
+  const before = gloveEquipmentConfig(values);
+  values.states.idle.z = -20;
+  assert.deepEqual(gloveEquipmentConfig(values), before);
+  const data = JSON.parse(gloveSettingsJson(values));
+  assert.deepEqual(parseGloveSettingsFile(JSON.stringify(data)), { ok: true, values });
+  data.states.idle.z = 181;
+  assert.equal(parseGloveSettingsFile(JSON.stringify(data)).ok, false);
+  delete data.states.idle;
+  assert.deepEqual(parseGloveSettingsFile(JSON.stringify(data)), { ok: true, values: defaultGloveValues() });
+});
 test("bad files are refused whole with a plain message", () => {
   const good = JSON.parse(gloveSettingsJson(defaultGloveValues()));
   for (const [body, words] of [["{nope", "not valid JSON"], [{ schema: "aerobeat/knee_strike_tuning", version: 2, pairs: {} }, "another tuning page"],

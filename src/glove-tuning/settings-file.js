@@ -1,7 +1,6 @@
 // @ts-check
 // Values and files for the glove rotation tuning page. Pure: no DOM except pickJsonFile.
-// The editable values are exactly the Boxing glove rotation settings of the equipment config:
-// the five state rotations, each hand's base rotation, the ease and the upcoming-beat window.
+// Idle belongs to the tuner, not the shared equipment contract. Older exports lack it.
 // Load JSON reads a file saved by Download JSON. A file that is not valid JSON, comes from
 // another page, or misses or breaks a value is refused whole, with a plain message.
 import { equipmentConfigDefaults } from "../equipment-config-defaults.js";
@@ -19,7 +18,8 @@ export const GLOVE_RANGES = Object.freeze({ angle: Object.freeze({ min: -180, ma
 export function defaultGloveValues() {
   const boxing = equipmentConfigDefaults.boxing, euler = (/** @type {Euler} */ e) => ({ x: e.x, y: e.y, z: e.z });
   return {
-    states: Object.fromEntries(GLOVE_STATES.map((key) => [key, euler(boxing.glove.states[/** @type {keyof typeof boxing.glove.states} */ (key)].rotationEulerDeg)])),
+    states: { idle: euler(boxing.glove.states.straight.rotationEulerDeg),
+      ...Object.fromEntries(GLOVE_STATES.map((key) => [key, euler(boxing.glove.states[/** @type {keyof typeof boxing.glove.states} */ (key)].rotationEulerDeg)])) },
     base: Object.fromEntries(GLOVE_HANDS.map((hand) => [hand, euler(boxing.perHand[/** @type {"left"|"right"} */ (hand)].rotationEulerDeg)])),
     ease: { type: boxing.glove.ease.type, durationMs: boxing.glove.ease.durationMs },
     upcomingBeatWindowMs: boxing.glove.upcomingBeatWindowMs
@@ -64,6 +64,9 @@ export function parseGloveSettingsFile(text) {
   };
   /** @type {Record<string,Euler>} */ const states = {}, base = {};
   for (const key of GLOVE_STATES) { const e = euler(data.states?.[key], `${key} rotation`); if (typeof e === "string") return no(e); states[key] = e; }
+  const idle = data.states.idle === undefined ? defaultGloveValues().states.idle : euler(data.states.idle, 'idle rotation');
+  if (typeof idle === 'string') return no(idle);
+  states.idle = idle;
   for (const hand of GLOVE_HANDS) { const e = euler(data.base?.[hand], `${hand} base rotation`); if (typeof e === "string") return no(e); base[hand] = e; }
   if (!GLOVE_EASE_TYPES.includes(data.ease?.type)) return no(`Ease type must be one of ${GLOVE_EASE_TYPES.join(", ")}.`);
   const problem = number(data.ease?.durationMs, "Ease time", GLOVE_RANGES.durationMs) ?? number(data.upcomingBeatWindowMs, "Beat window", GLOVE_RANGES.upcomingBeatWindowMs);
