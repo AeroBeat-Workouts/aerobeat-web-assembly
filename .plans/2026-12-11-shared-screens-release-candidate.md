@@ -1,5 +1,14 @@
 # Latest shared-screen release candidate
 
+**December 31, 8:11 AM ET — stop the old #1661 test path.** 81cf owns the offline correction. No install. Hosted knee QA passed: 43 hosted GETs, one local library request, 886 frames, zero advance errors and seven shots (`.knee-lead/shots/rings/hosted1`). 9d8e’s engine check drew 10 times with `eee469564` versus zero with the rejected build. This is not a headset pass.
+
+### #1661 diagnostic record
+
+- Problem and symptom: `0fa3094c2` focused run on Chip produced 5 pass, 1 fail, 1 skip. `integration-research.test.js:120` reported “Missing expected rejection.” Fake audio must fail verification. Evidence: `.review/cal28dm/swa1a31.tap`.
+- Root cause and execution path: `research.js:48–49` supplies no vendor. `api-content.js:721–725` selects `ports.sourceVendor` or the API vendor, ignoring the test’s obsolete `acquireBeatSaverAudio`. `beatsaver-source-audio.js:23,56` defaults to real vendor transport. The test therefore took the external acquisition path. No further network runs. A cache hit is less likely in bare Node; no request trace was captured. Wrong bytes passing the hash check is not supported by the evidence: `beatsaver-source-worker.js:12–22` checks both archive and song hashes.
+- Failed approach: metadata alone cleared Latest’s early manifest error, exposing the stale stub. Minimal safe reproduction: deny all network, isolate the wrong-audio test and check that the old path hits the deny guard rather than the stub. Never repeat the unrestricted run.
+- Corrective action and verification: use an offline `sourceVendor` for both tests, with local fixture bytes and an explicit call assertion. Require the specific audio digest failure and preserve the original-song check when local bytes exist. Run the file with network denied. Remaining uncertainty: local original absent, so no positive rebuild claim yet. Hold the full suite until offline inputs are safe.
+
 **December 31, 8:03 AM ET — do not install #2551 `d0629a333`.** 9d8e saw a blank blue one-pass view on Quest 2. The simulated comparison did not exercise that path. 5ba9 confirmed run41 stopped after five of eight parts and released the headset and slot 1 at 8:02 AM ET. The clean process exit is not a pass. Preserve `aerobeat-66iaw/kit/out/op1` on Chip. No retry. 9d8e owns the fix and will return to bb75 before another build.
 
 `me91c` #2644 is closed and listed as standalone maintenance on Assembly main `b798e8763`. Slot 2 went to 5824 for one hosted knee check. Next for 81cf: run `swa1a` #1661 `0fa3094c2` on Chip after that check. Latest failed before the wrong-audio check because archive metadata was missing. Then verify the retained #2506 input for #2505. No new installation.
