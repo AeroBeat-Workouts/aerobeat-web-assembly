@@ -1,5 +1,10 @@
 # Latest shared-screen release candidate
 
+**December 31, 5:45 PM ET — 18d, stage provider fallback option A (#2664, `5adly`).** Both prior installs accepted. The first final #1731 window went unused. 4e22 has one rescheduled window, 5:45–5:50 PM ET on `52814d32b`. Wait for release before building on Chip’s internal disk.
+
+- 81cfd verified Game `d1154b6db` directly follows `52814d32b` and UI `e657c75` has only two provider commits since `fa5e2a0`. This explains a fallback chart in Preview without changing chart selection. No Demo or review page change. Confirm UI branch handling with bb75.
+- a707 checks silent Guest, flat before/after and hover, phone tap for tip then editor, and immersive VR capture showing ↺. Require fresh independent review and unchanged parents. Under bb75’s conditional approval, notify Daily, reverify staged checksums, install Latest Game only and verify served files and Guest. Roll back to `52814d32b` with `fa5e2a0` on failure. Stop by 11 PM ET.
+
 **December 31, 5:35 PM ET — 18b complete. Latest Game `52814d32b` passed installed Guest.** All four reports in `evidence/jmwu6-installed/` match the exact entry hash: af9 Hard and aa3 Expert in flat and emulated VR, 36/36, no page errors. Slot 2 released at 5:33 PM ET. a707 closed Privacy #2667 (`jmwu6`). No rollback. **18c:** 4e22 has the final five-minute #1731 (`52l8q`) slot. Await the cross-body result and release; no repeats.
 
 **5:29 PM ET — Privacy installed on Latest Game.**
