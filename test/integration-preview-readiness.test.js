@@ -99,3 +99,18 @@ test('changing the choice drops the old answer', async () => {
   const other = { mode: 'mixed', lane: 'off', knees: true };
   assert.equal(p.context.previewReadinessView(p.vertical.playlist, [songs[0]], other).startHint, null);
 });
+
+test('gpbbp: a carried BeatSaver choice re-checks readiness once stored levels show it plays AeroBeat', async () => {
+  const map = { ...songs[0], beatsaverDifficulties: undefined };
+  const p = preview([map], { mode: 'mixed', lane: 'off', knees: false }, () => false);
+  p.vertical.charts = 'beatsaver'; p.vertical.difficulty = 4;
+  p.context.syncPreviewReadiness(); await settle();
+  assert.equal(p.calls.length, 0, 'unknown levels: the BeatSaver chart may play');
+  map.beatsaverDifficulties = [3];
+  p.context.syncPreviewReadiness(); await settle();
+  assert.equal(p.calls.length, 1, 'no stored Expert: AeroBeat plays, so its readiness is checked');
+  assert.equal(p.view().startHint, HINT);
+  p.vertical.difficulty = 3;
+  p.context.syncPreviewReadiness(); await settle();
+  assert.equal(p.calls.length, 1, 'stored Hard plays BeatSaver: no AeroBeat check');
+});

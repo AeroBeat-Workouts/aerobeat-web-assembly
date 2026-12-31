@@ -49,7 +49,9 @@ function run() {
 test('Preview and gameplay use explicit board axes, including Mixed, Auto and fixed levels', () => {
   for (const mode of ['flow', 'boxing', 'mixed']) for (const charts of ['aerobeat', 'beatsaver']) {
     for (const difficulty of ['auto', 1, 2, 3, 4, 5, '3']) {
-      assert.deepEqual(leaderboardBoard({ ...choices, mode, difficulty, charts }), { mode, difficulty: String(difficulty), provider: charts });
+      // gpbbp: BeatSaver has no Automatic or Level 1 chart, so those play and board as AeroBeat.
+      const provider = charts === 'beatsaver' && ['auto', 1, '3'].includes(difficulty) ? 'aerobeat' : charts;
+      assert.deepEqual(leaderboardBoard({ ...choices, mode, difficulty, charts }), { mode, difficulty: String(difficulty), provider });
     }
   }
   for (const patch of [{ mode: undefined }, { mode: 'other' }, { charts: undefined }, { charts: 'youtube' },

@@ -2477,8 +2477,10 @@ function parkMenuGameplayWorld() {
  * paid and signed in only; unknown (denied, error) counts as ready. */
 function previewReadinessKey(playlist, queue, choices) {
   const recipe = selectedApiRecipe(createRunRecipe(choices));
+  // gpbbp: the chart that plays, so stored levels loading later or a new level re-checks.
+  const charts = playlistCharts(playlist?.maps ?? [], vertical.songEdits, vertical.difficulty, vertical.charts);
   return recipe && playlist && paidWorkoutAccess() && apiContent.signedIn && typeof apiContent.variantReady === "function"
-    ? JSON.stringify([playlist.id ?? null, queue.map(map => [map.provider, map.mapId ?? map.id, vertical.songEdits?.get(map)?.charts]), recipe, auth.athlete?.athleteId ?? null, state.athleteTier, vertical.charts ?? null, vertical.previewAuthGeneration ?? null])
+    ? JSON.stringify([playlist.id ?? null, queue.map(map => [map.provider, map.mapId ?? map.id, vertical.songEdits?.get(map)?.charts]), recipe, auth.athlete?.athleteId ?? null, state.athleteTier, charts ?? null, vertical.previewAuthGeneration ?? null])
     : null;
 }
 function syncPreviewReadiness() {
@@ -2492,7 +2494,7 @@ function syncPreviewReadiness() {
   const recipe = selectedApiRecipe(createRunRecipe(choices)), controller = new AbortController();
   const readiness = vertical.previewReadiness = { key, controller, playlist, missing: new Set(), limited: new Set(), done: false };
   // gpbbp: a carried BeatSaver choice that plays AeroBeat here still needs AeroBeat readiness.
-  const charts = playlistCharts(vertical.previewOrder ?? playlist?.maps ?? [], vertical.songEdits, vertical.difficulty, vertical.charts);
+  const charts = playlistCharts(playlist?.maps ?? [], vertical.songEdits, vertical.difficulty, vertical.charts);
   const songs = queue.filter(map => !map.library && (vertical.songEdits?.get(map)?.charts ?? charts) !== "beatsaver");
   // A few GETs at a time, so a long playlist never bursts the service.
   const next = songs.values(), worker = async () => {

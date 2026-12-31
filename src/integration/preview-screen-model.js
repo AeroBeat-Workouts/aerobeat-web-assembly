@@ -46,8 +46,7 @@ export function playlistBeatsaverLevels(maps, songEdits) {
 /** plj99/gpbbp: the playlist chart that actually plays. A BeatSaver choice carried to a
  * playlist where no counted song stores that level plays (and scores) as AeroBeat. */
 export function playlistCharts(maps, songEdits, difficulty, charts) {
-  const level = Number(difficulty);
-  return charts === 'beatsaver' && [2, 3, 4, 5].includes(level) && !playlistBeatsaverLevels(maps, songEdits).includes(level) ? 'aerobeat' : charts;
+  return charts === 'beatsaver' && !playlistBeatsaverLevels(maps, songEdits).includes(difficulty) ? 'aerobeat' : charts;
 }
 
 // Preview repaints its leaderboard when this object changes, so an equal one keeps its identity (66iaw).

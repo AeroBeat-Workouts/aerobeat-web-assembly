@@ -13,7 +13,7 @@ import { Vec3, Mat4, Quat, Entity } from 'playcanvas';
 import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPreviewV2 as currentPreview } from '../src/integration/preview-v2.js';
-import { previewScreenModel } from '../src/integration/preview-screen-model.js';
+import { previewScreenModel, playlistCharts } from '../src/integration/preview-screen-model.js';
 import { previewQueue } from '../src/integration/preview-order.js';
 import { createGlobalScores } from '../src/integration/global-scores.js';
 import { boardChoices, createSongBoards, songBoard } from '../src/integration/song-boards.js';
@@ -165,7 +165,7 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
     boardChoices, songBoard, friendsCtl: null, songPosts: new Map(),
     createRunRecipe, selectedApiRecipe, apiContent: { signedIn: !guest },
     themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
-    previewChoices: () => choices, videoEnabled: () => false, previewQueue, previewScreenModel, leaderboardBoard, game, BRAND_PROVIDER_LOGO_URL: 'provider.svg',
+    previewChoices: () => choices, videoEnabled: () => false, previewQueue, previewScreenModel, playlistCharts, leaderboardBoard, game, BRAND_PROVIDER_LOGO_URL: 'provider.svg',
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }), say: value => notes.push(value),
     refreshRound5() {}, message: String,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); } });
