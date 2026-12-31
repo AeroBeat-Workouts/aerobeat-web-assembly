@@ -10,6 +10,27 @@ QA confirmed disjoint speakers and finite export weights. Centered accuracy was 
 
 Backend3 handed off Spark C from 10:30 AM to 1:00 PM ET after uploads and repairs paused. At 10:32 AM ET the assigned host had 115 GiB available and no GPU compute jobs. The isolated PyTorch 2.9.1 cu130 environment detected CUDA. Next: check samples, generate the full corpus, train and measure streaming performance. Limit work to one GPU job on cores 4–9 at nice 19 and 60 GiB combined. Stop within five minutes if requested. Stop compute by 12:39 PM ET, remove scratch and confirm at least 109 GiB available before returning C to Backend3.
 
+#### Dec 31 training input diagnosis
+
+- **Exact observed failure:** `wake too long for window: clips/Ryan-005.wav` from `train.load`. Six of the first 300 isolated training wakes failed, including Ryan 005/050/059, Vivian 037, Sohee 041 and Uncle_Fu 030.
+- **Expected behavior and execution path:** `corpus.render` synthesizes each prompt, then `write_clip` writes speed-adjusted 16 kHz mono. `train.load` trims edges below 1% of peak. The complete isolated wake must fit 33,472 samples (2.092 seconds).
+- **Most likely root cause:** synthesis produced extra speech or a long internal pause. Listening confirmed unwanted sounds after three Ryan wakes. Their active spans were 124,147, 40,337 and 42,805 samples. Vivian sounds like a single phrase with a pause, not a repeated wake.
+- **Alternative hypotheses, ranked:** quiet tail unlikely (Vivian has strong audio at 80–580 and 1,340–2,220 ms); sample rate mismatch contradicted by 16 kHz headers and normal Ryan 000 at 10,813 active samples. No fix attempted. The prior window change does not control synthesis.
+- **Unknowns and minimal reproduction:** run `load(row, Path('clips'))` for each isolated train row. The other 294 passed. Check remaining training rows when generation completes. Length alone cannot verify words.
+- **Proposed verification and recommended fix:** re-render only rejected training wakes with identical metadata, up to three recorded seeds. Check the first fitting take by ear before replacing. Check all training rows with the unchanged loader. Keep validation and test untouched, even for slow speech. Do not crop, remove rows or increase the window.
+
+```text
+Problem: isolated training wakes exceed input duration.
+Observed symptom: six loader rejections in 300 wakes.
+Root cause: generated speech can continue or pause too long.
+Evidence: listening and 20 ms activity measurements above.
+Failed approaches: none for this run.
+Corrective action: bounded new takes for rejected training rows only.
+Verification test: listen, verify manifest and load every training row.
+Related files/components: scripts/voice/{corpus,generate,train}.py.
+Remaining uncertainty: other malformed speech and held-out recall.
+```
+
 At 3:44 PM ET verified coders running: aac6caf9-8795-4ba8-8962-84b7025d0909 prepares the 16-voice corpus CLI and 8573c16f-cef7-4e3d-9d6c-e231192c83a0 prepares original procedural backgrounds and device effects. Parent owns streaming evaluation and training integration. Workers delivered ab254aeee and 7ad04d8f4. Parent verified 3,000/900/900 planned files with disjoint voices, tested augmentation shapes and checked timed misses, a trigger across a minute boundary and threshold selection in ed7aae908. Combined speech has no word timestamps: the 250–1,450 ms onset window is a proxy, not verified wake alignment. GPU training and full evaluation depend on a complete corpus.
 
 Experiments mpop7 comes first. At 3:43 PM ET bb75 cleared seven built-in numeric Piper en_US-libritts-high presets at b35e8d70 for internal detector training only. No reference audio, cloning or distribution. See scripts/voice/training.md for attribution and required shipped notices. Requested a new Dec 31 daytime C window from f979 and Backend3. Never B or during the Daily (4:50–10:30 AM ET).
