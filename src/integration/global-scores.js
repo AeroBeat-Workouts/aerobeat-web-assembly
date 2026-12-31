@@ -32,7 +32,7 @@ export function createGlobalScores(request, refresh) {
 export function leaderboardPreference(pref) {
   const eligible = pref?.eligible === true;
   return { id: 'leaderboard', label: 'Global leaderboard', on: eligible && pref.enabled === true,
-    disabled: !eligible, sub: eligible ? 'Share my handle and scores publicly' : pref?.eligible === false
+    disabled: !eligible, sub: eligible ? 'On by default for adults: your handle and best scores show publicly' : pref?.eligible === false
       ? 'Only available to adults (18+)' : pref?.error ? 'Unavailable. Reopen Privacy to retry.' : 'Loading…' };
 }
 

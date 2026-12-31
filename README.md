@@ -112,7 +112,7 @@ A playlist counts only when you finish it in one run. Playlist Personal shows yo
 
 My Music uses each upload’s own AeroBeat song ID, not the audio file hash. Every upload with a valid song ID has Personal, Friends and Global boards under the usual sharing settings. Changing playlist visibility does not hide or reset scores. An upload without a valid song ID has no board and cannot record a score.
 
-Public sharing starts off. Eligible signed-in adults can enable **Global leaderboard** in Settings → Privacy to share their handle and points. Turning it off removes their public entries. Friends sharing is separate. Test accounts do not appear.
+Public sharing is on by default for eligible signed-in adults (Derrick, December 31): their handle and points appear on Global. They can turn **Global leaderboard** off in Settings → Privacy, which removes their public entries. Friends sharing is separate. Test accounts do not appear.
 
 ## Menu integration build (branch `menu-integration`)
 
