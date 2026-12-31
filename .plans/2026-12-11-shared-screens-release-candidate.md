@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**December 31, 5:29 PM ET — 18b, Privacy #2667 (`jmwu6`) installed on Latest Game.** `52814d32b` is current. Await a707 installed Guest results; roll back to `82adf933a` on failure. Hold the final #1731 slot until Guest passes and slot 2 is released.
+**December 31, 5:35 PM ET — 18b complete. Latest Game `52814d32b` passed installed Guest.** All four reports in `evidence/jmwu6-installed/` match the exact entry hash: af9 Hard and aa3 Expert in flat and emulated VR, 36/36, no page errors. Slot 2 released at 5:33 PM ET. a707 closed Privacy #2667 (`jmwu6`). No rollback. **18c:** 4e22 has the final five-minute #1731 (`52l8q`) slot. Await the cross-body result and release; no repeats.
+
+**5:29 PM ET — Privacy installed on Latest Game.**
 
 - Staged `evidence/jmwu6-r2/`: Guest 36/36 and synthetic adult Privacy 10/10 across flat and emulated VR. The staged reports identify the retained folder and exact source/UI revisions, not the served script hash. Independent foreground QA and 81cfd inspected both Privacy screenshots. The new disclosure fits, toggle on, old text absent, one read and no writes per run. Fresh review GO; no physical headset or real account claim.
 - Daily notified. All 355 checksums passed on transfer, at preflight, immediately before installation, and on both installed and staged copies afterward. Seven served checks passed. Pause cleared; both conditional approvals used. See `.review/cal28dm/jmwu631r2/{verified.log,final-preflight.log,deploy.log,edge.log}`.
