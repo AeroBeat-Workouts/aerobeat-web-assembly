@@ -121,7 +121,8 @@ export function installOnePassVr({ pc, app, flags = readOnePassFlags() }) {
       return undefined;
     },
     /** @this {any} */ renderForwardPrepareMaterials(/** @type {any} */ camera, /** @type {any} */ target, /** @type {any} */ calls, /** @type {any} */ lights, /** @type {any} */ layer, /** @type {any} */ pass, /** @type {any} */ format) {
-      return active && camera.xrActive ? preparePair(camera, target, calls, lights, layer, pass, format)
+      // A session has no eyes until its first headset frame; the engine draws that moment to the flat canvas.
+      return active && camera.xrViews?.length ? preparePair(camera, target, calls, lights, layer, pass, format)
         : own.renderForwardPrepareMaterials.call(this, camera, target, calls, lights, layer, pass, format);
     },
     /** @this {any} */ renderForward(/** @type {any} */ camera, /** @type {any} */ target, /** @type {any} */ calls, /** @type {any} */ lights, /** @type {any} */ pass, /** @type {any} */ callback, /** @type {any} */ layer, /** @type {any} */ flip, /** @type {any} */ format) {
