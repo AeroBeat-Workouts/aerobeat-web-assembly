@@ -1,6 +1,10 @@
 # Keep Webcam Flow playing with the saber grip slide
 
-**Current decision, 7:35 AM ET:** bb75 accepted the 25-frame comparison for Latest and cancelled the extra browser run. No further start. Both source suites passed (13/13). Await 81cf’s staged knee ring run on ec73425d2 and review the evidence before closure. No installed Latest claim.
+**Complete, 7:55 AM ET:** The knee tuning page omitted the saber grip offset. The staged fix ec73425d2 restored playback without changing placement, validation or hit rules. Latest already supplied the offset. Both source suites passed (13/13). At 7:35 AM ET bb75 accepted the 25-frame comparison and cancelled the extra Latest browser run. No restart or installed Latest claim.
+
+**Staged verification:** 81cf ran Mouse → Knees only, Flow Easy on Chip Intel. The probe saw 889 frames and zero errors. Gameplay continued past contact (14,167.075 ms) to 14,721 ms. The seven screenshots show the ring sequence; the contact-named image is already in recovery. Timing comes from telemetry, not a score or screenshot. Independent reviewer 60bb32e8 inspected the change, telemetry and images and found no actionable defect. This does not verify a physical webcam.
+
+Evidence: `/home/derrick/.dsh/projects/aerobeat/.review/cal28dm/ffqhu31.yYqpRl/ec31/rings` (`result.json`, `a-appear.png` through `g-after.png`).
 
 P1 aerobeat-web-assembly-me91c. Owner: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Approved by bb75. Check default Song on Latest f6494100a, isolate the failure, preserve both equipment placement and hit rules, then verify the affected staged build through 81cf. No direct installation.
 
@@ -44,6 +48,6 @@ Verification test: existing recorded-test-source and webcam-held-saber-pose suit
 
 Related files/components: knee tuner, service graph and gameplay coordinator above.
 
-Remaining uncertainty: browser checks pending. The first start ended before navigation because the private kit lacked frame-probe.js. Released the lock with no browser left. The next run must wait for a new publisher slot. The private driver now includes the probe and checks it and all five cover images before launch.
+Latest browser attempt: the first start ended before navigation because the private kit lacked frame-probe.js. Released the lock with no browser left. The replacement run was cancelled; see the final decision above.
 
 **7:34 AM ET:** Inspected knee owner 5824’s ec73425d2. It adds exactly the import and coordinator option above, without changing scoring. Owner reports the build succeeds and will stage with 81cf. No Latest product patch needed for this specific omission. The glove tuner is Boxing only.
