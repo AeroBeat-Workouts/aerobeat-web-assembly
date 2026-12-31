@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**December 31, 6:48 PM ET — 19c published; 19d installed checks running (`y1bl2`).** Live serves `52814d32b` / `integration-BvIAwMLJ.js` (SHA-256 `2baf519b5df9fceb567c9a70e19786f568fe1ab47513372eee5940e84c65609b`). a707 owns signed-out flat/IWER and hosted sign-in, 4a82 Daily. Keep Latest frozen pending results.
+
+- Rechecked all 355 staged files before additions, before switching, and after. Added 283 missing non-HTML objects. Replaced only the two hash-pinned theme thumbnails confirmed by bb75, then added the offline entry and switched the homepage last. No deletes, API, content or infrastructure changes. Public root and 12 files matched. Daily returned the same four-song response byte for byte.
+- Recovery: Pico `.review/cal28dm/live31-pre/` holds `add31.log`, `switch31.log`, `checked31.log` and exact originals with metadata. On failure restore all three with `python3 site31.py restore`, then `bash verify31.sh restore` under the Pico resource guard. The prior public entry, bundle and both thumbnails passed this check before the switch.
+- After Live: review-only knee dots candidate is now `24bf38087` / `75c97d7` (not `ffa975041`). Verify final package separately; 887-frame local screenshot check was on the earlier build. No knee changes on Latest.
+
 **December 31, 6:39 PM ET — 19, Live `y1bl2` in progress.** Derrick chose the pre-swap version he played, `52814d32b` / `BvIAwMLJ`. Approval `apr-2bab059857ac` covers this one public release. bb75 confirmed that retained package as the approved candidate and 81cf as sole publisher. Chip’s harness release owner confirmed no AeroBeat activity. No Live writes yet.
 
 - 19a complete: 355/355 staged and 7/7 key hashes match. Origin HTML equals the saved public rollback; preserve `text/html`, `no-cache`. Daily owner 4a82 has the pin and rollback.
