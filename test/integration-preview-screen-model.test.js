@@ -254,7 +254,7 @@ test('1zyr: playlist levels stay available while song edits retain their own eli
     assert.equal(mixed.playlist.songs[0].settings.beatsaverAvailable, false);
     assert.deepEqual(mixed.playlist.songs.map(s => [s.source.kind, s.settings.difficulty]), [['beatsaver', 2], ['aerobeat', 2]]);
     const none = previewScreenModel({ ...view, ...axes, difficulty: 5, songEdits: undefined });
-    assert.equal(none.settings.charts, 'beatsaver');
+    assert.equal(none.settings.charts, 'aerobeat', 'plj99: no song stores Expert+, so Settings reads what plays');
     assert.ok(none.playlist.songs.every(s => s.source.kind === 'aerobeat' && s.settings.difficulty === 5));
   }
 });
@@ -351,4 +351,23 @@ test('2ggmz: a playlist BeatSaver level needs a song that stores it, or unknown 
   assert.deepEqual(previewScreenModel({ ...base, playlist: { maps: [none, pending] } }).settings.beatsaverDifficulties, [2, 3, 4, 5]);
   // Library and removed songs never offer BeatSaver levels.
   assert.deepEqual(previewScreenModel({ ...base, playlist: { maps: [{ ...hard, library: true }, { ...pending, removed: true }] } }).settings.beatsaverDifficulties, []);
+});
+
+test('plj99/d1bk7: a carried BeatSaver choice reads as what plays, and skipped songs offer no level', () => {
+  const expert = { ...provider, id: 'x', mapId: 'x', beatsaverDifficulties: [4] };
+  const hard = { ...provider, id: 'h', mapId: 'h', beatsaverDifficulties: [3] };
+  const base = { mode: 'flow', lane: 'off', difficulty: 4, charts: 'beatsaver', modifiers: {}, imageFor: () => null };
+  // Carried into a playlist that stores no Expert chart: Settings and songs say AeroBeat Expert.
+  const carried = previewScreenModel({ ...base, playlist: { maps: [hard] } });
+  assert.equal(carried.settings.charts, 'aerobeat');
+  assert.equal(carried.settings.difficulty, 4);
+  assert.equal(carried.playlist.songs[0].source.kind, 'aerobeat');
+  // A playlist that stores it keeps BeatSaver.
+  assert.equal(previewScreenModel({ ...base, playlist: { maps: [expert] } }).settings.charts, 'beatsaver');
+  // Unknown levels still read BeatSaver while they load.
+  assert.equal(previewScreenModel({ ...base, playlist: { maps: [{ ...hard, beatsaverDifficulties: undefined }] } }).settings.charts, 'beatsaver');
+  // A skipped song does not add its levels.
+  const skipped = previewScreenModel({ ...base, playlist: { maps: [expert, hard] }, songEdits: new Map([[expert, { skipped: true }]]) });
+  assert.deepEqual(skipped.settings.beatsaverDifficulties, [3]);
+  assert.equal(skipped.settings.charts, 'aerobeat');
 });

@@ -48,7 +48,8 @@ export function previewScreenModel(view) {
   // 2ggmz: a playlist BeatSaver level is offered only when some song stores it, or a
   // song's stored levels are still unknown. Songs play their own chart in Flow, so this
   // ignores the mode and modifier axes that limit an individual song picker.
-  const stored = maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed);
+  // d1bk7: a song skipped in song edit does not play, so it offers no level.
+  const stored = maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed && !view.songEdits?.get(map)?.skipped);
   const playlistLevels = [2, 3, 4, 5].filter(level => stored.some(map =>
     !Array.isArray(map.beatsaverDifficulties) || map.beatsaverDifficulties.includes(level)));
   const choices = (map, difficulty, charts = 'aerobeat') => {
@@ -59,7 +60,10 @@ export function previewScreenModel(view) {
     // 2f4qp (Derrick, Dec 22): conversion in progress is only told on the Workout hover and Up Next queue.
     return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties };
   };
-  const settings = choices(null, view.difficulty, view.charts);
+  // plj99: a BeatSaver choice carried from another playlist reads as what plays here,
+  // AeroBeat at that level; the host keeps the choice for playlists that store it.
+  const settings = choices(null, view.difficulty,
+    view.charts === 'beatsaver' && !playlistLevels.includes(view.difficulty) ? 'aerobeat' : view.charts);
   const hand = view.modifiers.oneHanded === null ? 'off'
     : ['left', 'right'].includes(view.modifiers.oneHanded) ? view.modifiers.oneHanded : null;
   const spawn = normalizeEarlySpawn(view.modifiers.earlySpawn);

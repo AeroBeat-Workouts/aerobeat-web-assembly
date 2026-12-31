@@ -2948,7 +2948,8 @@ function showRound5(route, supplied = null, actions = null) {
         if (!current()) return false;
         if (charts === 'aerobeat') return ['auto', 1, 2, 3, 4, 5].includes(difficulty);
         if (charts !== 'beatsaver' || ![2, 3, 4, 5].includes(difficulty)) return false;
-        if (!settings) return true; // Playlist preference, not an individual song override.
+        // d1bk7: a playlist BeatSaver level needs a song that stores it, as the picker shows.
+        if (!settings) return primaryView().model.settings.beatsaverDifficulties.includes(difficulty);
         const axes = previewChoices();
         return axes.mode === 'flow' && axes.lane === 'off' && !axes.knees &&
           settings.beatsaverDifficulties?.includes(difficulty);

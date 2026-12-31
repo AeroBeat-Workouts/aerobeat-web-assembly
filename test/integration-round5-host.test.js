@@ -219,9 +219,11 @@ for (const mode of ['mixed', 'boxing']) for (const kind of ['song', 'playlist'])
     actions.previewActions.setChoice(1, 'beatsaver');
     assert.equal(c.vertical.difficulty, 5);
     actions.previewActions.setChoice(4, 'beatsaver');
+    assert.equal(c.vertical.difficulty, 5, 'd1bk7: the host refuses a playlist level no song stores');
     assert.equal(c.vertical.charts, 'beatsaver');
     const fallback = c.primaryView().model.playlist.songs;
-    assert.ok(fallback.every(s => s.settings.difficulty === 4 && s.source.kind === 'aerobeat'));
+    assert.equal(fallback[0].settings.difficulty, 5);
+    assert.equal(fallback[0].source.kind, 'beatsaver');
     if (kind === 'playlist') assert.equal(fallback[1].skipped, true);
     await actions.selectMode('flow');
     actions.previewActions.setChoice(3, 'beatsaver');
@@ -251,6 +253,31 @@ for (const [entry, source, versioned] of [['Library > Daily', 'aerobeat-api', fa
     assert.equal(map.versionHash, versioned ? hash : undefined, 'the playable map keeps its identity');
   });
 }
+
+test('plj99: a BeatSaver choice carried to a playlist without it reads AeroBeat and returns on one with it', () => {
+  const { context: c } = fixture();
+  let actions;
+  const render = c.renderPreviewV2;
+  c.renderPreviewV2 = (kit, view, callbacks) => { actions = callbacks; return render(kit, view, callbacks); };
+  const song = (id, levels) => ({ id, mapId: id, provider: 'beatsaver', songName: id, beatsaverDifficulties: levels });
+  const withExpert = { id: 'x', source: 'beatsaver', maps: [song('x1', [4])] };
+  const without = { id: 'h', source: 'beatsaver', maps: [song('h1', [3])] };
+  c.probe.selectPlaylist(withExpert);
+  actions.previewActions.setChoice(4, 'beatsaver');
+  assert.equal(c.primaryView().model.settings.charts, 'beatsaver');
+  c.probe.selectPlaylist(without);
+  let { settings, playlist } = c.primaryView().model;
+  assert.equal(settings.charts, 'aerobeat');
+  assert.equal(settings.difficulty, 4);
+  assert.equal(playlist.songs[0].source.kind, 'aerobeat');
+  // d1bk7: the host refuses a playlist BeatSaver level no song stores.
+  actions.previewActions.setChoice(5, 'beatsaver');
+  assert.equal(c.vertical.difficulty, 4);
+  c.probe.selectPlaylist(withExpert);
+  ({ settings, playlist } = c.primaryView().model);
+  assert.equal(settings.charts, 'beatsaver');
+  assert.equal(playlist.songs[0].source.kind, 'beatsaver');
+});
 
 test('cd1v7: a song BeatSaver override resets to the playlist defaults when the playlist leaves Flow', () => {
   const f = fixture(), c = f.context;
