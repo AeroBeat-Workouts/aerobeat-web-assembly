@@ -9,6 +9,9 @@ const sourceId = "knee-tuning-hands", ease = (/** @type {number} */ q) => { cons
 /** @param {{mode:()=>string,nowMs:()=>number,bounds:()=>({left:number,right:number,top:number,bottom:number}|null),strikes:()=>readonly {phases:Record<string,number>,trails:Record<string,readonly {x:number,y:number}[]>}[],notes:()=>readonly Record<string,unknown>[],auto:()=>string,look:()=>({guideCurve:number})}} game */
 export function createSimulatedAthlete(game) {
   let running = false, lastMs = -Infinity; /** @type {object|null} */ let pose = null;
+  // Slam progress per hand for the current strike: the judge refuses a path step above maxProgressStep (0.3)
+  // between pose frames, so the perfect hands follow the dots but never step more than MAX_STEP per frame.
+  const MAX_STEP = .25; /** @type {Record<string,{contactMs:number,q:number}>} */ const slam = {};
   /** @param {"left"|"right"} hand @param {number} now */
   const wrist = (hand, now) => {
     const auto = game.auto(), rest = { x: hand === "left" ? .6 : 2.4, y: .55 };
@@ -20,7 +23,9 @@ export function createSimulatedAthlete(game) {
       if (now < holdStartMs) { const q = ease((now - holdStartMs + 450) / 400); return { x: rest.x + (top.x - rest.x) * q, y: rest.y + (top.y - rest.y) * q }; }
       if (now < descentStartMs) return { x: top.x, y: top.y };
       // The perfect athlete slams the rings down the guide dots on the same clock the dots show.
-      const q = kneeGuideProgress({ descentStartMs, contactMs: landMs }, now, game.look()), back = ease((now - landMs - 150) / 250);
+      const last = slam[hand]?.contactMs === contactMs ? slam[hand].q : 0;
+      const q = Math.min(kneeGuideProgress({ descentStartMs, contactMs: landMs }, now, game.look()), last + MAX_STEP); slam[hand] = { contactMs, q };
+      const back = ease((now - landMs - 150) / 250);
       const at = { x: top.x + (end.x - top.x) * q, y: top.y + (end.y - top.y) * q };
       return { x: at.x + (rest.x - at.x) * back, y: at.y + (rest.y - at.y) * back };
     }

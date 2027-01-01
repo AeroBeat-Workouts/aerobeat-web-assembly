@@ -64,7 +64,7 @@ test("the tuning page's perfect hands slam the rings down the guide dots from Sl
   const { kneeGuideProgress } = await import("@aerobeat/web-renderer");
   const { createSimulatedAthlete } = await import("../src/knee-tuning/hands.js");
   const trails = { left: [{ x: 1, y: 2.8 }, { x: 1, y: .4 }], right: [{ x: 2, y: 2.8 }, { x: 2, y: .4 }] };
-  for (const slamMs of [200, 600]) for (const look of [{ guideCurve: 1.5 }, { guideCurve: 1 }, { guideCurve: 3 }]) {
+  for (const slamMs of [200, 600]) for (const look of [{ guideCurve: 1.5 }, { guideCurve: 1 }, { guideCurve: 3 }, { guideCurve: 4 }, { guideCurve: .3 }]) {
     const phases = { prepareStartMs: 1000, holdStartMs: 2000, descentStartMs: 4000 - slamMs, contactMs: 4000, recoveryEndMs: 4800 };
     let now = 0; const box = { left: 0, right: 1, top: 0, bottom: 1 };
     const athlete = createSimulatedAthlete({ mode: () => "boxing", auto: () => "perfect", look: () => look, nowMs: () => now, bounds: () => box, strikes: () => [{ phases, trails }], notes: () => [] });
@@ -72,12 +72,19 @@ test("the tuning page's perfect hands slam the rings down the guide dots from Sl
     let clock = 0; const realNow = performance.now; performance.now = () => (clock += 100); // fresh pose each read
     try {
     const y = (t) => { now = t; const w = athlete.cv.getLatestPoseFrame().landmarks.find((l) => l.name === "left_wrist"); return 2.5 - 3 * w.y; };
-    for (const t of [phases.descentStartMs - 1, phases.descentStartMs + slamMs / 4, phases.descentStartMs + slamMs / 2, 3990, 4000]) {
-      const expected = 2.8 + (.4 - 2.8) * kneeGuideProgress(phases, t, look);
-      assert.ok(Math.abs(y(t) - expected) < 1e-9, `slam ${slamMs} ${JSON.stringify(look)} at ${t}: hand ${y(t)} vs dots ${expected}`);
+    // One pose frame every 30 ms through the slam: the hands sit on the dots, never ahead, never stepping more
+    // than the judge allows, and reach the knee within the hit window.
+    let prev = 0;
+    for (let t = phases.descentStartMs - 30; t <= phases.contactMs + 90; t += 30) {
+      const dots = kneeGuideProgress(phases, t, look), got = (2.8 - y(t)) / 2.4;
+      assert.ok(got <= dots + 1e-9, `slam ${slamMs} curve ${look.guideCurve} at ${t}: never ahead of the dots`);
+      assert.ok(got - prev <= .3 - .05 + 1e-9, `slam ${slamMs} curve ${look.guideCurve} at ${t}: step ${got - prev} within the judge's 0.3`);
+      if (dots - prev <= .25) assert.ok(Math.abs(got - dots) < 1e-9, `slam ${slamMs} curve ${look.guideCurve} at ${t}: on the dots`);
+      if (t < phases.descentStartMs) assert.ok(Math.abs(got) < 1e-9, "the drop never starts before Slam time");
+      prev = got;
     }
-    assert.ok(Math.abs(y(phases.descentStartMs) - 2.8) < 1e-9, "the drop never starts before Slam time");
-    if (look.guideCurve === 1) assert.ok(Math.abs(y(phases.descentStartMs + slamMs / 2) - 1.6) < 1e-9, "Slam time alone sets when the drop starts: halfway through it the hands are halfway down");
+    assert.ok(prev >= .93, `slam ${slamMs} curve ${look.guideCurve}: reaches the knee within the hit window`);
+    if (look.guideCurve === 1) { now = 0; y(0); }
     } finally { performance.now = realNow; }
   }
 });
