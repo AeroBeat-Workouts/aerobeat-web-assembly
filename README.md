@@ -6,7 +6,7 @@ Choose Two Handed, Left or Right directly at the bottom of calibration. Hover ov
 
 If the camera, tracking, VR or AR cannot start, the calibration panel keeps the reason visible. Choose Retry to try the same input again or Back to leave setup. If the camera is blocked, allow camera access in your browser before you retry.
 
-Use Calibrate in the top navigation to measure again. The shared game does not show the old webcam calibration checklist between songs, including Radio and lobby play. Tracking loss can still pause play. VR can reuse saved calibration.
+Use Calibrate in the top navigation to measure again. The shared game does not show the old webcam calibration checklist between songs, including Radio and lobby play. Once calibrated, Webcam starts and keeps playing even when you step out of view. Missed notes still count. VR can reuse saved calibration.
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
