@@ -6171,10 +6171,11 @@ export class AeroGame extends HTMLElement {
    *
    * @param {ReturnType<typeof createAeroGameServiceGraph>} graph
    * @param {{nowMs:number,targets:ReadonlyArray<unknown>}} frame - The exact frame that will be rendered.
+   * @param {unknown} poseInput - Same input snapshot used for glove placement.
    * @returns {{left: Readonly<{x:number,y:number,z:number,w:number}>, right: Readonly<{x:number,y:number,z:number,w:number}>}} Per-hand eased state quaternions.
    */
-  computeBoxingStateRotations(graph, frame) {
-    return this.gloveRotationTracker.tick(this.equipmentConfig.boxing, frame, graph.gameplay.getSnapshot(), this.sessionGeneration);
+  computeBoxingStateRotations(graph, frame, poseInput) {
+    return this.gloveRotationTracker.tick(this.equipmentConfig.boxing, frame, graph.gameplay.getSnapshot(), this.sessionGeneration, poseInput);
   }
 
   /** Resolve one complete v4 neutral-center Flow quaternion target per hand. */
@@ -6229,7 +6230,7 @@ export class AeroGame extends HTMLElement {
     const visualTest = session?.purpose === "visual_test";
     const poseInput = visualTest && equipmentInput?.preview ? equipmentInput.preview : equipmentInput;
     this.splineProjectionVisualTest = visualTest;
-    const boxingStateOrientations = equipmentMode === "boxing" ? this.computeBoxingStateRotations(graph, typeof frame === "function" ? frame() : frame) : null;
+    const boxingStateOrientations = equipmentMode === "boxing" ? this.computeBoxingStateRotations(graph, typeof frame === "function" ? frame() : frame, poseInput) : null;
     const flowQuaternionTargets = equipmentMode === "flow" ? this.computeFlowQuaternionTargets(graph, poseInput, visualTest) : null;
     const records = gameplayEquipmentRecords(this.menuOpen, session, poseInput, equipmentMode, boxingStateOrientations, flowQuaternionTargets, this.equipmentConfig, this.equipmentConfigIdentity);
     const activeHand = activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []);

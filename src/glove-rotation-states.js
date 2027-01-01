@@ -40,7 +40,7 @@ export function createGloveRotationTracker() {
     values = candidate;
     config = boxing;
   }
-  function tick(boxing, frame, snapshot, generation) {
+  function tick(boxing, frame, snapshot, generation, input) {
     configure(boxing);
     const now = Number(frame.nowMs);
     const clock = Number(snapshot.session?.timestampMs ?? 0);
@@ -50,8 +50,15 @@ export function createGloveRotationTracker() {
     // Manual pause previews the endpoint, not an unfinished turn.
     if (snapshot.session?.state === 'paused_manual') turn = createTurnTracker();
     const upcoming = boxingUpcomingActions(frame.targets, now, values.upcomingBeatWindowMs);
+    // Use the same body grid as glove placement, but never treat a held pose as motion.
+    const evidence = input?.latestEvidence;
+    const t = evidence?.measurementTimestampMs;
+    const measured = evidence?.provenance === 'measured' && !input.tracking?.anchorsFrozen && Number.isFinite(t);
     function resolve(hand) {
-      const sample = snapshot.saberWristHistory?.[`${hand}_wrist`]?.at(-1);
+      const wrist = measured && evidence.anchors?.find(a => a.anchor === `${hand}_wrist`);
+      const sample = wrist?.valid === true && Number.isFinite(wrist.confidence) && wrist.confidence >= .5 &&
+        Number.isFinite(wrist.x) && Number.isFinite(wrist.y)
+        ? { t, x: wrist.x * 4 - .5, y: 2.5 - wrist.y * 3 } : null;
       const duration = (from, to) => turnEase(values, hand, from, to).durationMs;
       const { key, limit } = recover(hand, upcoming[hand], now, clock, sample, generation, duration);
       return turn(hand, poses, key, clock, values, generation, limit);

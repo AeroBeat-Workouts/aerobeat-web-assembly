@@ -2,6 +2,8 @@
 
 Bead `aerobeat-web-assembly-7jafd`. Owner: `pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275`. On Dec 31 at 6:06 PM ET Derrick expanded the request to full tuner behavior. The Coordinator approved this plan at 6:08 PM ET. Do not install the settings alone.
 
+Jan 1, 6:02 AM ET — Replacement ready for staging only. Lead wired the placement snapshot into recovery. With empty judge history, the regression returned Idle instead of straight before the fix. Now it holds straight, reaches exactly half-turn on partial return, and settles to Idle. Frozen, predicted and stale input time out. Frame, config, identity and 48/48 parity checks passed; unrelated live-state line 87 still fails. Verified 606 frames at 15 fps in the replay. Next: release stages and assigns Chip for real measured wrist and orientation checks. No install.
+
 Jan 1, 6:01 AM ET — HOLD ec28c280d. No install. Next: Lead corrects recovery input and proves measured extension → partial → settled on a new staged build from release. QA worker `8d993ad3-4fda-449f-8464-3166599e9cb1` launched and finished the looping moving-camera fixture in `queued31/ease/motion01`; not yet tried in Game.
 
 Problem: Gloves should follow the measured return, not just turn on a timer.
