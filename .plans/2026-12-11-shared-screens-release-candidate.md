@@ -1,6 +1,14 @@
 # Latest shared-screen release candidate
 
-**December 31, 7:03 PM ET — 19 complete. Live accepted; Latest unfrozen.** 81cf owns publication. Next: final knee screenshots and independent review by 5824, then recheck staged files immediately before the standalone switch. Internal Chip disk only.
+**December 31, 7:09 PM ET — 19–20 complete. Webcam starts are the priority.** 81cf publishes. Internal Chip disk only. Recheck staged checksums immediately before each install. This order supersedes the 7:03 PM ET queue below.
+
+- **21 in progress:** 4e22 supplies the post-calibration fix. Test Radio and bookmarked songs as well as ordinary starts, then install on Latest first. Restack only that fix and the label patch on `52814d32b` for Live. Derrick approved both under `apr-cf492fcec287`, not other Latest changes. At 10:15 PM ET, if the Webcam fix is not ready, tell bb75 and choose label alone or defer. Finish by 10:45 PM ET.
+- **22 in progress:** `lvcer` source `ff6490f8d` applies to both bases. Use Vite `--mode live` only for Live. Flat and emulated VR visibility checks, fresh review and rollback to BvIAwMLJ remain required.
+- **23 in progress in free slots:** `dqwve.2` Moto `b3767b201` built on Chip, `BYWCF5cq` 355/355. 4e22 has the synthetic Home check. `z0334` owns review links.
+- **24 queued:** a707 themed buttons then `7jafd` #2671. Latest only.
+- **20 complete:** `ffqhu.1` final knee dots `24bf38087` passed 886 frames, zero errors or blocked requests, seven captures. Fresh review GO with `u8pam` follow-ups. Standalone installed 7:05 PM ET, 309/309 before and after, four served matches, Latest 355 unchanged. Evidence `.review/cal28dm/knee24-proof/install.log`.
+
+**Earlier queue, 7:03 PM ET (superseded):**
 
 - **20 in progress — `ffqhu.1` #2633.** Knee dots `24bf38087` / `75c97d7`: dry run matched 309 staged files, only two origin differences. Latest matched 355/355. Do not ship knee tuning to Latest.
 - **21 queued — `dqwve.2` #2515 and navigation.** Moto standalone `b3767b201` on `c7a483d44`, synthetic Webcam Home and `?cvDispatch=current`. Add its link and remove only Equipment Swap, Portrait gameplay camera and Provider swap choices. Check the hosted index; retain destinations. 4e22 also has a P1 Webcam start fix; settle staging priority with bb75 and check synthetic Radio before integration.
