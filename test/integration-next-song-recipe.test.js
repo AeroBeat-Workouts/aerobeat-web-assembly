@@ -76,7 +76,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     selectPreviewLane(){}, selectPreviewKnees(){}, selectPreviewModifier(){}, selectMode(){},
   });
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(['setSongAudioPreview','previewChoices','resetIncompatibleSongCharts','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','clearPreviewPreparation','cachePreviewVariants','workoutPreparationSnapshot','matchingPreviewPreparation','speculativeFirstSong','previewPreparationKey','preparePreviewSong','syncPreviewPreparation','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
+  vm.runInContext(['setSongAudioPreview','previewChoices','clearSongChartEdits','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','clearPreviewPreparation','cachePreviewVariants','workoutPreparationSnapshot','matchingPreviewPreparation','speculativeFirstSong','previewPreparationKey','preparePreviewSong','syncPreviewPreparation','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
   assert.ok(actions, `Preview did not render: ${notices.join('; ')}`);
   return {state,vertical,setup,requests,notices,routes,diagnostics,game,prepared,actions:actions.previewActions,
