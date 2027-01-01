@@ -8,6 +8,8 @@ If the camera, tracking, VR or AR cannot start, the calibration panel keeps the 
 
 Use Calibrate in the top navigation to measure again. The shared game does not show the old webcam calibration checklist between songs, including Radio and lobby play. Once calibrated, Webcam starts and keeps playing even when you step out of view. Missed notes still count. VR can reuse saved calibration.
 
+If Radio asks you to start audio after a long pause, click or tap Retry. It rejoins the song playing now, not the song you paused.
+
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
 On a phone, open a station from Radio or Recent and swipe up in Preview to reach its settings.

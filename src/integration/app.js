@@ -848,19 +848,20 @@ function refreshSongPreparation() {
   // Queued/leased means the chart is not on the server yet: show the queue, not Up Next loading.
   const notConverted = preparation.status === "loading" && ["queued", "leased"].includes(job?.state);
   const outgoingIndex = outgoing?.index ?? (run.position - 1);
+  const failure = preparation.audioBlocked ? "Click Retry to start audio." : "Couldn't load the next song.";
   showFlatGameplay("between", { ...view, preparing: true, busy: preparation.status === "loading",
     canCancel: true, canSkip: true, canRetry: ["error", "pending"].includes(preparation.status),
-    signInRequired: preparation.signInRequired === true,
+    signInRequired: preparation.signInRequired === true, audioBlocked: preparation.audioBlocked === true,
     conversionPending: preparation.status === "pending", detached: preparation.status === "pending",
     notConverted, queueState: notConverted ? job.state : undefined, queuePosition: notConverted ? job.queuePosition : undefined,
     etaSeconds: notConverted ? job.etaSeconds : undefined, etaSecondsMin: notConverted ? job.etaSecondsMin : undefined, etaSecondsMax: notConverted ? job.etaSecondsMax : undefined,
     etaOverdue: notConverted ? job.etaOverdue : undefined,
     pendingState: preparation.job?.state, pendingObservedAt: preparation.job?.observedAt,
-    error: preparation.status === "error" ? "Couldn't load the next song." : undefined,
+    error: preparation.status === "error" ? failure : undefined,
     loadingProgress: preparation.status === "loading" ? preparation.operation?.loadingProgress : undefined,
     loadingProgressLimit: preparation.status === "loading" ? preparation.operation?.loadingProgressLimit : undefined,
     loadingPhase: preparation.phase, needsPose: preparation.needsPose, loadedBytes: preparation.loadedBytes ?? undefined, totalBytes: preparation.totalBytes ?? undefined,
-    status: preparation.status === "pending" ? "Server conversion pending (last observed)" : preparation.status === "error" ? "Couldn't load the next song." : "Preparing song",
+    status: preparation.status === "pending" ? "Server conversion pending (last observed)" : preparation.status === "error" ? failure : "Preparing song",
     remainingSec: undefined, countdownPaused: undefined, score: outgoing?.score,
     nextSong: view.playlist.songs[run.position], lastSong: outgoing ? view.playlist.songs[outgoingIndex] : undefined,
     completionText: outgoing?.end === "completed" ? "Song complete" : "" });
@@ -880,7 +881,7 @@ function retrySongPreparation() {
   nextSong.clear();
   run.stationAutoRetries = 0; // popm9: a manual Retry earns fresh automatic attempts.
   // yaseo: a station has moved on while the song failed: Retry joins the song playing now, with fresh requests.
-  if (run.playlist.station) { void retryStation(run); return; }
+  if (run.playlist.station) { game.graph?.wakeStationAudio?.(); void retryStation(run); return; }
   void playSong(run);
 }
 /** popm9: automatic rejoin attempts after a transient station fetch failure, and their spacing. */
@@ -1121,6 +1122,7 @@ async function flatGameCommand(command) {
   try {
     // Public actions return their authoritative full snapshot once. The frame
     // path consumes only native lightweight HUD + observed session snapshots.
+    if (command === "resume" && run.playlist?.station) game.graph?.wakeStationAudio?.();
     const snapshot = await (command === "pause" ? game.pause("round5_pause") : game.resume());
     if (!gameRunActive(run, map)) return;
     flatUi.session = snapshot?.services?.gameplay ?? flatUi.session;
@@ -3704,7 +3706,8 @@ async function playSong(run) {
     if (!pending) console.error("aerobeat workout preparation failed:", preparationFailureDetails(reason, preparation.phase));
     // popm9: a station song whose fetch failed transiently rejoins the station on its own, up to
     // STATION_AUTO_RETRIES times (1.5 s, then 3 s), before Retry is offered (the manual Retry already recovers).
-    const transient = station && songLoading && !pending && reason?.signInRequired !== true && reason?.name !== "AbortError"
+    preparation.audioBlocked = reason?.code === "audio_autoplay_blocked";
+    const transient = station && !preparation.audioBlocked && songLoading && !pending && reason?.signInRequired !== true && reason?.name !== "AbortError"
       && reason?.name !== "TimeoutError" && loadFailReason(reason, preparation.phase) === "fetch";
     if (transient && (run.stationAutoRetries ?? 0) < STATION_AUTO_RETRIES) {
       const attempt = run.stationAutoRetries = (run.stationAutoRetries ?? 0) + 1;

@@ -19,6 +19,7 @@
 //       set up with Mouse input, or Touch on the 390x844 --phone page (no camera, no XR, --flat ignored)
 //   node scripts/e2e-radio-local.mjs --only longpause [--pause-sec 200]   pause slot 0 while the station moves on several
 //       slots, then Resume: Up Next joins the slot playing now and it plays (yaseo)
+//       Add --flat --stall-resume to hold Web Audio on rejoin until a native Retry click (uk9cq).
 //   node scripts/e2e-radio-local.mjs --only lockstep [--vr]   Radio Pause has no Next song, and an Up Next load error has
 //       Retry and Exit but no Skip song (j5wxz); Retry joins the slot playing now (yaseo). Screenshots of both screens.
 //   node scripts/e2e-radio-local.mjs --self-check     schedule and assertion math only; no browser
@@ -92,6 +93,8 @@ const QUIT_ONLY = only === 'quit' && !flag('self-check');
 /** --only longpause uses the same 90 s songs, so slot 0 is still playing when it pauses. */
 const LONG_SONGS = QUIT_ONLY || (['longpause', 'lockstep'].includes(String(only)) && !flag('self-check'));
 const FLAT = Boolean(flag('flat')) && !SONGPREVIEW;
+const STALL_RESUME = Boolean(flag('stall-resume'));
+if (STALL_RESUME && (!FLAT || only !== 'longpause')) { console.log('FAIL setup :: --stall-resume requires --flat --only longpause'); process.exit(1); }
 const INPUT = FLAT ? 'webcam' : 'vr';
 /** Marks every flat step that depends on the replaced landmarks. */
 const SIM = FLAT ? ' [pose simulated through the MediaPipe worker results]' : '';
@@ -440,6 +443,22 @@ if (SONGPREVIEW) await context.addInitScript(() => {
   const { play, pause } = HTMLMediaElement.prototype;
   HTMLMediaElement.prototype.play = function () { w.__mediaPlays.push({ src: this.currentSrc || this.src }); w.__mediaElement = this; return play.call(this); };
   HTMLMediaElement.prototype.pause = function () { w.__mediaPauses.push({ src: this.currentSrc || this.src }); return pause.call(this); };
+});
+// The muffle binds context methods on first use, so install before the first song.
+if (STALL_RESUME) await context.addInitScript(() => {
+  const w = /** @type {any} */ (window), resume = AudioContext.prototype.resume;
+  AudioContext.prototype.resume = function () {
+    const stall = w.__radio?.stall;
+    if (stall && !stall.released && w.__integration.state.run?.playlist?.station?.slot > 0) {
+      stall.calls++;
+      return new Promise(() => {}); // The original browser operation never settles, even on Retry.
+    }
+    return resume.call(this);
+  };
+  addEventListener('pointerdown', event => {
+    const stall = w.__radio?.stall;
+    if (stall && event.isTrusted && w.__integration.state.run?.preparation?.status === 'error') stall.released = true;
+  }, true);
 });
 const page = await context.newPage();
 page.on('pageerror', e => { errors.push(e.message); log('pageerror', e.message.slice(0, 300)); });
@@ -935,7 +954,11 @@ async function longPauseRun() {
   const expected = () => page.evaluate(() => { const x = /** @type {any} */ (window).__integration, st = x.state.run?.playlist?.station; return st ? x.stations.next({ id: st.id, startMs: st.startMs }, { ahead: true })?.station.slot ?? null : null; });
   const nowSlot = await expected();
   log('station slot expected after resume', nowSlot);
+  if (STALL_RESUME) await page.evaluate(() => {
+    /** @type {any} */ (window).__radio.stall = { calls: 0, released: false };
+  });
   if (FLAT) await press('pause-resume'); else await pressVr('pause-resume');
+  if (STALL_RESUME) return retryStalledResume();
   const t0 = Date.now();
   const playing = await until(min => { const x = /** @type {any} */ (window).__integration, st = x.state.run?.playlist?.station, g = x.game.graph.gameplay.getSnapshot();
     return Boolean(st && st.slot >= min && !x.state.run.preparation && g.session.state === 'playing'); }, Math.max(1, (nowSlot ?? 1) - 1), 120_000);
@@ -943,6 +966,37 @@ async function longPauseRun() {
   await shot(playing ? 'long-pause-joined' : 'long-pause-stuck');
   const prep = await page.evaluate(() => { const p = /** @type {any} */ (window).__integration.state.run?.preparation; return p ? { status: p.status, phase: p.phase } : null; });
   step('after a long pause, Resume joins the station slot playing now and plays it', playing, JSON.stringify({ ...at, prep, expectedSlot: nowSlot, waitedSec: Math.round((Date.now() - t0) / 1000) }));
+  step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
+}
+/** A stalled rejoin must offer Retry before the generic 120-second startup timeout. */
+async function retryStalledResume() {
+  const retry = await until(() => {
+    const w = /** @type {any} */ (window), p = w.__integration.state.run?.preparation;
+    return w.__radio.stall.calls > 0 && !w.__radio.stall.released && p?.status === 'error' && !p.signInRequired;
+  }, null, 30_000) && await ready('between-retry', 5000);
+  await shot(retry ? 'long-pause-retry' : 'long-pause-stuck');
+  const failed = await sessionState();
+  const stall = await page.evaluate(() => /** @type {any} */ (window).__radio.stall);
+  if (!step('stalled audio resume offers Retry', retry, JSON.stringify({ ...failed, stall }))) return;
+
+  // Advance the fixture while Retry is visible. Resuming the failed slot cannot pass.
+  const slot = failed.slot + 1;
+  if (!schedule.slots[slot]) throw new Error('no later fixture slot for Retry');
+  skewMs = skewInto(schedule, slot, JOIN_AT_SEC, Date.now());
+  await press('between-retry', false);
+  const playing = await until(expected => {
+    const w = /** @type {any} */ (window), run = w.__integration.state.run;
+    const last = w.__radio.samples.at(-1);
+    return w.__radio.stall.released && run?.playlist?.station?.slot === expected && !run.preparation &&
+      last?.slot === expected && last.state === 'playing' && last.playing && last.clockMs > 0;
+  }, slot, 60_000);
+  const sample = () => page.evaluate(() => /** @type {any} */ (window).__radio.samples.at(-1));
+  const before = await sample();
+  if (playing) await sleep(1500);
+  const after = await sample();
+  const advanced = playing && after.slot === slot && after.state === 'playing' && after.playing && after.clockMs - before.clockMs >= 500;
+  await shot(advanced ? 'long-pause-retry-joined' : 'long-pause-retry-stuck');
+  step('native Retry joins the current station slot with advancing audio', advanced, JSON.stringify({ expectedSlot: slot, before, after }));
   step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
 }
 /** --only lockstep (j5wxz, yaseo): Pause and a failed Up Next on a station never offer to leave its lock step. */

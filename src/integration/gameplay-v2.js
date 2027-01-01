@@ -121,6 +121,7 @@ export function renderPausedV2(kit, view, actions = {}) {
 
 const preparationError = view => view.conversionPending === true ? 'Server conversion pending'
   : view.signInRequired === true ? 'Sign in to play this song.'
+  : view.audioBlocked === true ? 'Click Retry to start audio.'
   : copy(view.error) ? "Couldn't load the next song." : null;
 const preparing = view => view.preparing === true || Boolean(preparationError(view) || copy(view.loadingPhase));
 function preparationHint(view) {
