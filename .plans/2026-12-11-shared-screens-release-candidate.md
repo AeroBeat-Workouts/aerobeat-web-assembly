@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**January 1, 6:36 AM ET — Latest Game release checks complete.** `7jafd` #2671: a707 returned slot 2. 81cf verified all four installed Guest reports in `evidence/7jafd-installed` against bundle `7xBQO15B` and inspected desktop Hard and emulated VR Expert gameplay captures. Signed-out Flow with test fixtures passed 36/36 checks across af9 Hard and aa3 Expert on both paths. No page errors. These short checks do not establish physical Boxing acceptance. Derrick tests signed-in Webcam Boxing; 4e22 retains #2671 and timing follow-up `skv65`.
+
+Next for 81cf: `toqi5` #2686 awaits 4a82’s next scheduled Daily request logs. Check the failed variant and browser error before recommending any change. No unscheduled runs.
+
 **January 1, 6:30 AM ET — Gloves installed on Latest Game only.** `7jafd` #2671: fresh QA `ad9f89ed-3ca8-4273-a19f-81e51ab42d1c` gave GO. Run05 rows 770–818 stayed measured and unfrozen. The glove was still partly extended after 448 ms, then returned to Idle with the wrist. Lost-input timeout checks are source-only. Duplicate timestamps may delay timeout onset; no observed playback defect.
 
 81cf advanced `menu-integration` to `7a6ecba76` with UI `8a7e4be` unchanged. Rechecked rollback `424ab4a2` and all 355 staged checksums immediately before installation. All 355 installed files matched and seven public files returned 200 with exact bytes. Deployment pause cleared. See `.review/cal28dm/glove02r1/{install.log,edge.log,public.sha}`. Daily owner notified before and after. Next: a707 has Chip slot 2 for four installed Guest Flow checks. Derrick tests signed-in Webcam Boxing. No Live or Demo changes.
