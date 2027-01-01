@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**January 1, 6:12 PM ET — split passed both staged product checks. Latest remains unchanged.** 35d5 verified the split bundle hash and tested it on Pico in emulated VR (IWER), not Chip slot 2. Flow and Boxing pickers matched stored levels, 6366 was disabled, and hover copy matched. The 318f override played song one in Flow and Next returned to Boxing. Evidence `phone-proof-driver/bs-35d5/sky/`. 9d8e's split skyline repeats lost 2 of 18,245 water pixels in New Year's versus 2,341 previously and 13 of 19,054 in Winter versus 1,067 (`aerobeat-66iaw/op31/cut-split-{ny,winter}` on Chip).
+
+Next: 81cf uses slot 2 after 4e22 and before a707 to compare the failing files on `2da200ec8`, `1c969086f` and `e60e04305` and finish interrupted tests. Report to bb75 and 9d8e. Require separate install GO and a fresh full staged checksum match. Keep `exp01r7` for rollback. Radio remains excluded.
+
 **January 1, 5:59 PM ET — split build passed package review, not installed.** Chip internal `skyoverride01r1`: `e60e04305` / `b84fd12` / `b5c8532`, 182/182 focused tests, 355/355 matched on both hosts. Fresh independent foreground QA checked all files and the compiled override and skyline changes; Radio changes absent. Manifest SHA-256 `a6c11866ca23bbcc3e2553b10730783db1e13375e6e998381e7e00dfdef2d416`, JS `integration-CC1wkhGD.js` `7f8a3409593a65304f772fd77e8b946ea961c7ac59a822412ee72e2eead34937`. Evidence `.review/cal28dm/skyoverride01r1/{build,transfer}.log`. 35d5 has slot 2 for IWER. Next 4e22 offline diagnostic. Await affected checks and separate GO. Recheck all staged files immediately before any install.
 
 Radio remains excluded: normal run had 1,195 calibration samples at 0 ms; stalled run stayed calibrating for 30 seconds with zero intercepted resumes, no Retry. Neither establishes an autoplay cause. Evidence `.review/uk9cq03` and `.review/uk9cq04`.
