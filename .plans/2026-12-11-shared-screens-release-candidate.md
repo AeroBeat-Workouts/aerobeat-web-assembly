@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**January 1, 6:26 AM ET — Staged recovery verified; independent review underway.** `7jafd` #2671, `7a6ecba76`: 81cf confirmed 44/44 flat and emulated VR Flow checks across Hard and Expert (`.review/cal28dm/glove02r1/qa1`) and the copied package checksums. Webcam run04 showed partial and full returns on separate punches before a manual pause. In `.review/webcam27/queued31/ease/run05/proof`, 4e22 retimed the fixture only. No pause or errors. 81cf checked 455 distinct paired measurements against rendered anchors. One straight punch returned from 120° to 88°, 61°, 16° and 0° from Idle, holding through 10.715 s before the next hook.
+
+Slot 2 returned. Daily owner notified. Fresh QA `ad9f89ed-3ca8-4273-a19f-81e51ab42d1c` verified running to review the export, measured recovery, lost input and staged captures. Await clearance before the rollback and final checksum checks below. Latest remains `424ab4a2`. Separately, 81cf recorded published `z0334` #2681 under maintenance on Assembly main `ff38ed564` and notified the tracker steward.
+
 **January 1, 6:16 AM ET — Corrected gloves staged, not installed.** `7jafd` #2671: 4e22 switched recovery to measured Webcam anchors. 81cf verified `7a6ecba76` (tree `12af28ed9`) against `424ab4a2` / UI `8a7e4be`, built on Chip internal disk and checked 355 files. 83/83 focused checks and the new empty-history recovery and lost-input checks passed. Evidence: `.review/cal28dm/op31proof/glove02-stage.log`; bundle `7xBQO15B`, manifest `ed417ea587c42d709cb32f85e920394a27ef90d92d2156af92d91f856bb5654e`.
 
 4e22 has slot 2 for staged measured Webcam replay. Next: 81cf checks the actual motion, runs flat and emulated VR, then gets fresh independent review. bb75 confirmed conditional Latest Game approval for this replacement only. Require rollback `424ab4a2`, checksum recheck immediately before install and a707’s installed Guest check before 11:00 PM ET. No Live changes.
