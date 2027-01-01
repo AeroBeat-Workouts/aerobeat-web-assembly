@@ -469,6 +469,14 @@ test('Between In Queue state: heading Up next, conversion label, queue hint and 
   } finally { f.cleanup(); }
 });
 
+test('Between prompts for a Retry click when Radio audio is blocked', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, error: 'private', audioBlocked: true });
+  try {
+    assert.ok(f.draw().painted.includes('Click Retry to start audio.'));
+    f.press('between-retry'); assert.deepEqual(f.calls, [['retry']]);
+  } finally { f.cleanup(); }
+});
+
 test('Between offers explicit sign-in only for an authentication refusal', () => {
   const f = fixture(renderBetweenV2, { preparing: true, error: 'private', signInRequired: true });
   try {

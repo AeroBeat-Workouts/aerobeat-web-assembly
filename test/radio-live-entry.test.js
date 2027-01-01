@@ -6,6 +6,58 @@ import { completedWorkout } from "../src/integration/workout-result.js";
 import { leaderboardRun } from "../src/integration/leaderboard-run.js";
 import { readFileSync } from "node:fs";
 
+test("a suspended live start frees the audio queue for Retry and respects Cancel", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const start = source.indexOf("  async commitInitialAudioForAction("), end = source.indexOf("\n  /**", start);
+  const abortable = source.slice(source.indexOf("function abortablePreparation("), source.indexOf("// One private, run-local"));
+  const commit = new Function("document", "liveEntryAudioPlays", `${abortable}\nreturn ({ ${source.slice(start, end)} }).commitInitialAudioForAction;`)({ hidden: false }, liveEntryAudioPlays);
+  const host = { isActionIntentOwner: () => true, audioSyncPending: false, audioSyncTail: Promise.resolve() };
+  let attempts = 0;
+  const audio = { play: () => ++attempts === 2 ? Promise.resolve() : new Promise(() => {}) };
+  const graph = { audio, gameplay: { getSnapshot: () => ({ live: {}, session: { state: "calibrating" } }) } };
+  const controller = new AbortController();
+  const run = () => commit.call(host, { graph }, 1, 1, controller.signal);
+  const first = run();
+  assert.equal(host.audioSyncPending, true);
+  t.mock.timers.tick(5000);
+  await assert.rejects(first, { code: "audio_autoplay_blocked" });
+  await host.audioSyncTail;
+  assert.equal(host.audioSyncPending, false);
+  await run();
+  const cancelled = run();
+  controller.abort();
+  await assert.rejects(cancelled, { name: "AbortError" });
+  await host.audioSyncTail;
+  assert.equal(host.audioSyncPending, false);
+  assert.equal(attempts, 3);
+});
+
+test("a completed station releases its pending audio wait without dropping a newer one", async () => {
+  const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const start = source.indexOf("  reconcileTerminalServices("), end = source.indexOf("\n  /**", start);
+  const noop = () => {};
+  const graph = { gameplay: { getSnapshot: () => ({ session: { state: "completed" } }), setLeaseSnapshot: noop },
+    audio: { getStatus: () => ({ state: "paused" }) }, video: { pause: noop }, cv: { stop: noop } };
+  for (const superseded of [false, true]) {
+    const stale = new Promise(() => {}), newer = Promise.resolve();
+    const host = { graph, radioSlot: {}, sessionGeneration: 2, audioSyncTail: stale, audioSyncPending: true,
+      isCurrent: () => true, isSessionCurrent: () => true, resetTestEquipmentAuthoringState: noop, stopFrameLoop: noop,
+      detachPrivateCameraPresentation: noop, videoElement: noop, syncContentPlayback: noop, syncCameraPresentation: noop,
+      renderPresenters: noop, publish: noop, handleError: error => { throw error; } };
+    const coordinator = { snapshot: noop, release: () => {
+      assert.equal(host.audioSyncTail, stale);
+      if (superseded) host.audioSyncTail = newer;
+    } };
+    const reconcile = new Function("aeroGameMediaLeaseCoordinator", `return ({ ${source.slice(start, end)} }).reconcileTerminalServices;`)(coordinator);
+    await reconcile.call(host);
+    assert.notEqual(host.audioSyncTail, stale);
+    assert.equal(host.audioSyncPending, superseded);
+    if (superseded) assert.equal(host.audioSyncTail, newer);
+    await host.audioSyncTail;
+  }
+});
+
 test("go is the first beat at least three seconds ahead", () => {
   assert.equal(liveGoPositionMs([0, 500, 33000, 33500, 34000], 30200), 33500);
   assert.equal(liveGoPositionMs([], 30200), 33200);

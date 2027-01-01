@@ -1313,7 +1313,7 @@ export class AeroGame extends HTMLElement {
         if (!this.radioCountPending) options.onProgress?.({ phase: pointerMode || this.hostedFlat?.webcamModel ? "session-start" : "body-readiness", state: graph.gameplay.getSnapshot().session.state });
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (this.recordedTestPlayback) await graph.audio.pause();
-        else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
+        else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration, options.signal);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         sessionCommitted = true;
         const mixed = purpose === "play" && this.authoredTransitionsForContent()?.segments;
@@ -1346,15 +1346,31 @@ export class AeroGame extends HTMLElement {
   }
 
   /** Await the initial action-owned audio state so stale playback cannot outlive or mutate a later restart. */
-  async commitInitialAudioForAction(owner, sessionGeneration, actionGeneration) {
+  async commitInitialAudioForAction(owner, sessionGeneration, actionGeneration, signal) {
     const graph = owner.graph; const session = graph.gameplay.getSnapshot().session;
     if (document.hidden) return;
     const live = Boolean(graph.gameplay.getSnapshot().live) && liveEntryAudioPlays(session.state);
     if (session.state !== "playing" && !live) { await this.pauseAudioForGameplay(graph, session, ["calibrating", "paused_tracking", "countdown"].includes(session.state)); return; }
     this.audioSyncPending = true;
-    const operation = graph.audio.play(); const tracked = operation.then(() => undefined, () => undefined); this.audioSyncTail = tracked;
+    // A suspended context can leave resume() pending indefinitely. Track only the
+    // owned wait: failed starts roll back the lease and invalidate the old play.
+    let operation = graph.audio.play();
+    let timer;
+    if (live) {
+      const blocked = () => Object.assign(new Error("Click Retry to start audio."), { code: "audio_autoplay_blocked" });
+      const deadline = new AbortController();
+      timer = setTimeout(() => deadline.abort(blocked()), 5000);
+      operation = abortablePreparation(operation, signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal).then(result => {
+        if (result?.status?.autoplayState === "blocked") throw blocked();
+        return result;
+      });
+    }
+    const tracked = operation.then(() => undefined, () => undefined); this.audioSyncTail = tracked;
     try { await operation; }
-    finally { if (this.audioSyncTail === tracked && this.isActionIntentOwner(owner, sessionGeneration, actionGeneration)) this.audioSyncPending = false; }
+    finally {
+      clearTimeout(timer);
+      if (this.audioSyncTail === tracked && this.isActionIntentOwner(owner, sessionGeneration, actionGeneration)) this.audioSyncPending = false;
+    }
   }
 
   /** Compensate media owned or partially activated by one uncommitted action without disturbing a later lease generation. */
@@ -1708,8 +1724,11 @@ export class AeroGame extends HTMLElement {
     this.stopFrameLoop(); this.detachPrivateCameraPresentation();
     await previousTransportTail;
     if (!this.isCurrent(generation, graph)) return this.getSnapshot();
+    const stoppedTail = this.audioSyncTail;
     await Promise.allSettled([graph.audio.stop(), graph.cv.stop()]);
     if (!this.isCurrent(generation, graph)) return this.getSnapshot();
+    // stop invalidated the old audio operation even if its browser promise never settles.
+    if (this.audioSyncTail === stoppedTail) this.audioSyncTail = Promise.resolve();
     graph.video.pause(this.videoElement());
     try { graph.gameplay.stop(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0))); } catch { /* not configured */ }
     await aeroGameMediaLeaseCoordinator.release(participant);
@@ -5835,11 +5854,18 @@ export class AeroGame extends HTMLElement {
     const connectionGeneration = this.connectedGeneration; const participant = this.leaseParticipant;
     this.resetTestEquipmentAuthoringState({ render:false });
     this.stopFrameLoop(); this.detachPrivateCameraPresentation(); graph.video.pause(this.videoElement());
+    const stationTail = this.radioSlot ? this.audioSyncTail : null;
     this.terminalServiceTail = (async () => {
       if (graph.audio.getStatus().state === "playing") await graph.audio.pause();
       await graph.cv.stop();
       await aeroGameMediaLeaseCoordinator.release(participant);
       if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph)) return;
+      // Lease release invalidated the outgoing station's audio. A native wait
+      // can remain pending after a cut; never carry it into the next song.
+      if (stationTail && this.audioSyncTail === stationTail) {
+        this.audioSyncTail = Promise.resolve();
+        this.audioSyncPending = false;
+      }
       graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
       this.activeCvSource = null; this.syncContentPlayback(); this.syncCameraPresentation(); this.renderPresenters(); this.publish("session_changed");
     })().catch((error) => { if (this.isSessionCurrent(sessionGeneration, connectionGeneration, graph)) this.handleError(error); });

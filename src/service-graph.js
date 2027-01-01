@@ -111,6 +111,11 @@ export function createAeroGameServiceGraph(options = {}) {
     cv,
     input: createAeroBodyGridService({ calibrationIdPrefix: `${instanceId}-calibration` }),
     audio,
+    // Ask during the actual button gesture, before station lookup or lease work.
+    // Audio.play still owns playback and reports whether the browser allowed it.
+    wakeStationAudio() {
+      if (muffledAudioContext?.state === "suspended") void muffledAudioContext.resume().catch(() => {});
+    },
     songMedia: () => songMedia,
     hazardMuffle,
     profiles: createAeroPrototypeProfileRegistry(),
