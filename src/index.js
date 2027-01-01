@@ -3412,7 +3412,9 @@ export class AeroGame extends HTMLElement {
     if (typeof this.graph.content.subscribe === "function") this.unsubscribe.push(this.graph.content.subscribe((snapshot) => {
       this.applyContentVisualTruth(snapshot);
       const signature = contentPresenterDataSignature(snapshot); const presenterDataChanged = signature !== this.contentPresenterSignature; this.contentPresenterSignature = signature;
-      if (this.menuOpen && presenterDataChanged) this.renderPresenters(); else this.renderRuntimePresentation();
+      if (this.menuOpen && presenterDataChanged) this.renderPresenters();
+      // In VR the page is hidden and runDisplayFrame refreshes it at ~4 Hz; a hit must not pay for it (aerobeat-web-assembly-cg4q6).
+      else if (!this.xrPresentation || presenterDataChanged) this.renderRuntimePresentation();
       // Running playback republishes on every position tick (~15/s); a full snapshot event each time
       // made periodic GC stalls on Quest (aerobeat-web-assembly-4fd2b). Pause, stop and data changes still emit.
       if (!presenterDataChanged && snapshot?.playback?.state === "running") return;
@@ -4978,7 +4980,7 @@ export class AeroGame extends HTMLElement {
           if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { if (hostedOwner.interrupted) { hostedOwner.removeVisibility?.(); graph.renderer.parkHosted?.(); return; } if (this.radioSlot && graph.gameplay.getSnapshot().session.state !== "completed") this.finishAdaptiveSong("stopped"); /* Exit VR leaves the station */ graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
           if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
-          if (this.isCurrent(generation, graph)) this.renderVisualTestTransport?.();
+          if (this.isCurrent(generation, graph)) { this.renderRuntimePresentation?.(); this.renderVisualTestTransport?.(); }
         }
       });
       options.signal?.throwIfAborted();
@@ -6940,10 +6942,11 @@ export class AeroGame extends HTMLElement {
     // Measured visibility may flip without changing the cue or other presenter
     // text; keep this read-only Play checklist independent of that signature.
     renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen, promptable && !hostedWebcam, session, gameplay, input, this.desiredGameSetup);
-    const signature = JSON.stringify([runtimeMessage, pendingMessage, modelDownloadPercent, modelDownloadProgress?.modelVerified === true && this.publicModelDownloadAlmostReady === true, cueMessage, action, this.musicPrerequisite, hudScore, hudCombo, hudMult]);
+    const signature = JSON.stringify([runtimeMessage, pendingMessage, modelDownloadPercent, modelDownloadProgress?.modelVerified === true && this.publicModelDownloadAlmostReady === true, cueMessage, action, this.musicPrerequisite, ...(this.xrPresentation ? [] : [hudScore, hudCombo, hudMult])]);
     if (signature === this.runtimeUiSignature) return;
     this.runtimeUiSignature = signature; this.runtimeUiCommitCount += 1;
-    setPresenter(this,"aero-flow-hud",{score:hudScore,combo:hudCombo,multiplier:hudMult});
+    // Hidden in VR; leaving VR changes the signature, so the page catches up then.
+    if (!this.xrPresentation) setPresenter(this,"aero-flow-hud",{score:hudScore,combo:hudCombo,multiplier:hudMult});
     if (publicFriendGame) setPresenter(this, "aero-session-actions", this.sessionActionsSnapshot(modelDownloadProgress));
     const status = this.shadowRoot?.querySelector("[data-role='status']");
     if (status && status.textContent !== runtimeMessage) status.textContent = runtimeMessage;
