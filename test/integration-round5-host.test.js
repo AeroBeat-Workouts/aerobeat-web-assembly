@@ -1905,6 +1905,24 @@ test('webcam start and tracking recovery keep the HUD and retire preparation on 
   assert.equal(run.preparation, preparation);
 });
 
+test('webcam preparation recovery survives cached and late countdown frames', () => {
+  const f = fixture(), { context: c } = f, run = runFixture(f);
+  c.vertical.input = 'webcam';
+  const frame = { session: { state: 'countdown' }, countdown: { reason: 'initial_start', value: 3, timestampMs: 100 } };
+  run.preparation = { status: 'loading', dirty: true };
+  c.probe.refreshSongPreparation();
+  c.probe.syncFlatGameplay(frame);
+  assert.equal(c.round5Host.route, 'playing');
+  Object.assign(run.preparation, { status: 'error', dirty: true });
+  c.probe.refreshSongPreparation();
+  assert.equal(c.round5Host.route, 'between');
+  f.menu.tick();
+  c.probe.syncFlatGameplay(frame);
+  assert.equal(c.round5Host.route, 'between');
+  assert.equal(c.flatUi.view.canRetry, true);
+  assert.equal(c.flatUi.view.canEnd, true);
+});
+
 test('yx7sj: a VR song waiting for its controllers says so instead of a loading label', () => {
   const f = fixture(), { context: c } = f, run = runFixture(f);
   run.xr = true; c.menu.xr = { ...c.menu.xr, active: true };

@@ -1166,8 +1166,8 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   if (!gameRunActive() || flatUi.run !== state.run || flatUi.map !== state.run.map || state.run.exiting) return;
   if (gameplay !== undefined) flatUi.session = gameplay;
   // The lane sign can render the first digit before the start promise resolves.
-  // Retire the preparation card on that frame, without ending preparation.
-  if (state.run.preparation && playCountdown(gameplay)) {
+  // A cached or late countdown must not replace Retry or pending recovery.
+  if (state.run.preparation?.status === "loading" && playCountdown(gameplay)) {
     showLaneCountdown();
     return;
   }
