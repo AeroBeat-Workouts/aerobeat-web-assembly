@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**January 1, 6:50 AM ET — 29. VR allocation check in progress, no install.** For `66iaw` #2605 (9d8e), 81cf built `873588fe8` on Chip’s internal disk at `/home/derrick/aerobeat-kits/pub81/vr03r1/retained` (`CUpLgYsB`, 355 files). Focused checks passed 64/64. Stage 3 offline: 1,892 passed, 35 failed, two skipped. Every named outcome matched Latest `7a6ecba76` except the added passing VR snapshot test. This is not a green suite.
+
+6:51 AM ET: 81cf attempted all 62 unit stages separately on both builds. Each had 34 passing and 28 failing stages. Across named tests the candidate had 1,990 passes, 42 failures and three skips versus 1,989/42/3. No new named failures. Missing historical assets, supplier checkout differences, offline limits and a Vite import error limit coverage alongside actual assertion failures. See Pico `.review/cal28dm/op31proof/{vr03r1,glove02r1}-{dataonly-*.tap,vr03-stages.log}`.
+
+81cf handed slot 2 to 9d8e for guarded muted simulated VR (one Flow and one Boxing song, under five minutes per run). Next: collect results and confirm slot return. Stop heavy work before 11:00 PM ET. Keep Latest and Live unchanged. Step 28 still awaits the scheduled January 2 Daily logs.
+
 **January 1, 6:36 AM ET — Latest Game release checks complete.** `7jafd` #2671: a707 returned slot 2. 81cf verified all four installed Guest reports in `evidence/7jafd-installed` against bundle `7xBQO15B` and inspected desktop Hard and emulated VR Expert gameplay captures. Signed-out Flow with test fixtures passed 36/36 checks across af9 Hard and aa3 Expert on both paths. No page errors. These short checks do not establish physical Boxing acceptance. Derrick tests signed-in Webcam Boxing; 4e22 retains #2671 and timing follow-up `skv65`.
 
 Next for 81cf: `toqi5` #2686 awaits 4a82’s next scheduled Daily request logs. Check the failed variant and browser error before recommending any change. No unscheduled runs.
