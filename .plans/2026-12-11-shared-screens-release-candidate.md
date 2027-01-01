@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 31, 7:15 PM ET — `5hx3v` incident: no Mouse playback failure observed. No rollback.** Signed-out Guest on Live `52814d3` with a silent Flow fixture played two starts on a fresh profile (11/11) and two after loading the original Dec 24 entry. Both showed 93 notes and advanced to 13 seconds. The latter report failed its page-error check (`Failed to fetch`). No worker controlled that run at sampled times; the fresh report did not record control. The earlier bundle had no worker registration. The served pose model matched exactly; a cache-only miss is handled separately. Worker-controlled playback and Webcam incident comparison are unverified. a707 stopped further comparisons per bb75. Evidence: `.review/cal28dm/live31-pre/sw-fresh/` and `incident31.md`.
+
+Next: 4e22 `mzwvk` includes a gameplay supplier pin. Verify both release lineages. `lvcer` source `1127a37c6` now binds the version label once per document rather than once per theme. Verify one control after changing themes in Latest and no visible controls on Live. No follow-up has shipped yet.
+
 **December 31, 7:09 PM ET — 19–20 complete. Webcam starts are the priority.** 81cf publishes. Internal Chip disk only. Recheck staged checksums immediately before each install. This order supersedes the 7:03 PM ET queue below.
 
 - **21 in progress:** 4e22 supplies the post-calibration fix. Test Radio and bookmarked songs as well as ordinary starts, then install on Latest first. Restack only that fix and the label patch on `52814d32b` for Live. Derrick approved both under `apr-cf492fcec287`, not other Latest changes. At 10:15 PM ET, if the Webcam fix is not ready, tell bb75 and choose label alone or defer. Finish by 10:45 PM ET.
