@@ -129,6 +129,7 @@ const INTERNAL_CONTENT_RENDER_PROJECTION = Symbol.for("aerobeat.web-content.inte
 const INTERNAL_CONTENT_TIMING_MAPPER = Symbol.for("aerobeat.web-content.internal-timing-mapper");
 const AERO_BACKGROUND_PROJECTION = Object.freeze({ kind: "linear-gradient", colors: Object.freeze(["#071426", "#153b5d"]), angleDeg: 180 });
 const CAMERA_BACKGROUND_PROJECTION = Object.freeze({ kind: "solid", colors: Object.freeze(["#00000000"]), angleDeg: 180 });
+import { webcamPlayInput } from './webcam-play-input.js';
 const PLAY_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play" });
 const POINTER_PLAY_START_REQUEST = Object.freeze({ ...PLAY_START_REQUEST, input: "pointer" });
 const VISUAL_TEST_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "visual_test" });
@@ -403,7 +404,7 @@ export class AeroGame extends HTMLElement {
 
   /** Never bind an already owned event again, even if calibration has changed. */
   bindKneeRuntimeContent(content, inputKind, retained = [], calibration = this.xrPresentation?.calibration) {
-    const model = inputKind === "camera" ? this.graph.input.getCalibrationModel() : null;
+    const model = inputKind === "camera" ? this.hostedFlat?.webcamModel ?? this.graph.input.getCalibrationModel() : null;
     const committed = inputKind === "xr" ? { calibrationId: this.xrPresentation?.playCalibrationId, calibration, activeHand: activeWorkoutHand(content.selectedVariant.modifierIds) } : null;
     const owned = new Set(retained.map((event) => event.eventId)), events = [...retained];
     const tuning = this.kneeStrikeTuning ?? defaultKneeStrikeTuning;
@@ -1269,6 +1270,7 @@ export class AeroGame extends HTMLElement {
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           // Setup closes capture. Only a compatible profile can replace a fresh Play measurement.
           needsWebcamMeasurement = this.bodyCalibration?.source !== "webcam" || !this.restoreBodyCalibrationForPlay();
+          if (this.hostedFlat) this.hostedFlat.webcamModel = needsWebcamMeasurement ? null : this.bodyCalibration.measuredModel;
           options.onProgress?.({ phase: "tracking-model" });
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           cvStartAttempted = true;
@@ -1309,7 +1311,7 @@ export class AeroGame extends HTMLElement {
           if (!this.preparedKneeForContent() && (!authored?.kneeContent || authored.kneesBound) && !(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : this.hostedFlat?.pointerMode ? POINTER_PLAY_START_REQUEST : PLAY_START_REQUEST);
         }
         // A waiting station count reports from awaitHostedGameplayReady: the athlete may not be needed.
-        if (!this.radioCountPending) options.onProgress?.({ phase: pointerMode ? "session-start" : "body-readiness", state: graph.gameplay.getSnapshot().session.state });
+        if (!this.radioCountPending) options.onProgress?.({ phase: pointerMode || this.hostedFlat?.webcamModel ? "session-start" : "body-readiness", state: graph.gameplay.getSnapshot().session.state });
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (this.recordedTestPlayback) await graph.audio.pause();
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
@@ -2119,6 +2121,7 @@ export class AeroGame extends HTMLElement {
         state.calibrationId = model.calibrationId;
         state.measuredAt = state.lastPoseTimestamp;
         state.nativeProfile = state.profile ?? captured;
+        state.measuredModel = model;
         state.status = model.calibrationMethod === "measured_t_pose" ? "measured" : "restored";
       } else if (!state.profile && !state.measuredProfile && !state.nativeProfile) { state.status = "pending"; state.calibrationId = null; }
       return;
@@ -4082,6 +4085,7 @@ export class AeroGame extends HTMLElement {
             if (this.webcamPlayCaptureGeneration != null && this.webcamPlayCaptureGeneration === this.sessionGeneration) {
               const model = graph.input.getCalibrationModel();
               if (!model.freshCalibrationRequired && model.calibrationMethod === "measured_t_pose" && graph.input.captureBodyMetrics() !== null) {
+                if (this.hostedFlat) this.hostedFlat.webcamModel = model;
                 this.webcamPlayCaptureGeneration = null;
                 this.setWebcamCalibrationCaptureEnabled(false);
               }
@@ -4151,7 +4155,9 @@ export class AeroGame extends HTMLElement {
           const freshEquipmentValid = workoutEquipmentPosesMatch(frameEquipmentPoses, equipmentModifierIds);
           if (freshEquipmentValid) this.lastValidEquipmentPoses = frameEquipmentPoses;
           const equipmentMode = this.equipmentModeForSession(prospectiveSession);
-          const advanceEquipmentPoses = freshEquipmentValid ? frameEquipmentPoses : (beforeAdvance.state === "playing" && workoutEquipmentPosesMatch(this.lastValidEquipmentPoses, equipmentModifierIds) && this.lastValidEquipmentPoses.every(pose => pose.mode === equipmentMode) ? this.lastValidEquipmentPoses : null);
+          const clockInput = webcamPlay && this.hostedFlat?.webcamModel
+            ? webcamPlayInput(input, this.hostedFlat.webcamModel, equipmentMode === null || freshEquipmentValid, this.equipmentConfigIdentity) : input;
+          const advanceEquipmentPoses = clockInput?.webcamTrackingAbsent ? null : freshEquipmentValid ? frameEquipmentPoses : (beforeAdvance.state === "playing" && workoutEquipmentPosesMatch(this.lastValidEquipmentPoses, equipmentModifierIds) && this.lastValidEquipmentPoses.every(pose => pose.mode === equipmentMode) ? this.lastValidEquipmentPoses : null);
           if (typeof graph.gameplay.setBoxingHeightTuning === "function") graph.gameplay.setBoxingHeightTuning(this.boxingHeightTuning(graph));
           // Equipment resolution above updates the current shoulder pivots.
           // Reuse the pure Flow field only inside this synchronous advance;
@@ -4164,7 +4170,7 @@ export class AeroGame extends HTMLElement {
           // gkgix: webcam and VR both muffle on a new bomb touch, so the count is always captured.
           const hazardOutcomesBefore = graph.gameplay.getSnapshot().hazardOutcomes?.length ?? 0;
           try {
-            graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
+            graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input:clockInput}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
           // Lock the lane to the athlete at the end of the initial count, not
           // while selecting the song. Later glances and resumes must not steer it.
@@ -4590,7 +4596,7 @@ export class AeroGame extends HTMLElement {
           const xr = this.xrPresentation;
           const needsPose = Boolean(xr && !xr.hostedStart && !xr.playCalibrationId && !xr.keptCalibration);
           // A station count waiting for its moment is still starting, not waiting for the athlete.
-          const phase = owner.pointerMode || (this.radioSlot && this.radioCountIdle(snapshot)) ? "session-start" : "body-readiness";
+          const phase = owner.pointerMode || owner.webcamModel || (this.radioSlot && this.radioCountIdle(snapshot)) ? "session-start" : "body-readiness";
           const key = `${phase}:${state}:${needsPose}`;
           if (key !== lastState) { lastState = key; onProgress?.({ phase, state, needsPose }); }
           if (state === "countdown" || state === "playing") finish();
