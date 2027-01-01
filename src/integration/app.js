@@ -880,6 +880,8 @@ function retrySongPreparation() {
   if (run.playlist.station) { void retryStation(run); return; }
   void playSong(run);
 }
+/** popm9: automatic rejoin attempts after a transient station fetch failure, and their spacing. */
+const STATION_AUTO_RETRIES = 2, STATION_AUTO_RETRY_MS = 1500;
 async function retryStation(run) {
   if (run.retrying) return;
   run.retrying = true;
@@ -3681,6 +3683,7 @@ async function playSong(run) {
     });
     if (!owns()) return;
     run.preparation = null;
+    run.stationAutoRetries = 0;
     run.hostedStarted = true;
     say("");
     mountFlatGameplay(run);
@@ -3699,6 +3702,19 @@ async function playSong(run) {
     const pending = reason?.name === "TimeoutError" && ["queued", "leased"].includes(preparation.job?.state);
     // Keep the current slot until the athlete chooses Retry, Skip or Exit.
     if (!pending) console.error("aerobeat workout preparation failed:", preparationFailureDetails(reason, preparation.phase));
+    // popm9: a station song that failed on a transient fetch rejoins the station on its own, up to
+    // STATION_AUTO_RETRIES times, before Retry is offered (the manual Retry already recovers).
+    const transient = station && !pending && reason?.signInRequired !== true && reason?.name !== "AbortError"
+      && loadFailReason(reason, preparation.phase) === "fetch";
+    if (transient && (run.stationAutoRetries ?? 0) < STATION_AUTO_RETRIES) {
+      const attempt = run.stationAutoRetries = (run.stationAutoRetries ?? 0) + 1;
+      preparation.phase = "Preparing song"; preparation.dirty = true; refreshSongPreparation();
+      setTimeout(() => {
+        if (state.run !== run || run.exiting || run.preparation !== preparation) return;
+        nextSong.clear(); void retryStation(run);
+      }, STATION_AUTO_RETRY_MS * attempt);
+      return;
+    }
     // A station slot whose song did not load is reported once; it earns nothing.
     if (station && songLoading && !pending && reason?.signInRequired !== true && reason?.name !== "AbortError") {
       void getStations().reportLoadFailure(station, loadFailReason(reason, preparation.phase), event => auth.api.postPlay(event));
