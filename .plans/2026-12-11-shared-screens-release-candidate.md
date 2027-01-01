@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**January 1, 5:39 AM ET — Daily released; glove candidate ready for staging.** 4a82 reported 20/20 workouts and 80/80 songs on Latest and a passing Live Guest check. Freeze lifted at 5:35 AM ET. Next block starts 11:00 PM ET. No Live changes.
+
+`7jafd` #2671: 4e22 rebased the tuner onto `424ab4a2` / UI `8a7e4be`. 81cf verified the pushed candidate `ec28c280d` (tree `0ac70cde7`), ancestry and clean diff. Owner reports 48/48 parity checks and a known live-state assertion failure. Confirm that failure against the parent. Await bb75’s Chip assignment. 81cf stages on internal disk and checks flat and emulated VR. 4e22 checks offline synthetic Pro Webcam Boxing. Require fresh review, rollback and checksum checks before any Latest installation. Installed Guest tests are Flow only. Derrick tests Boxing.
+
 **December 31, 10:51 PM ET — Review index published.** `z0334` #2681: Assembly main `33f955c12`. 81cf rechecked the index checksum immediately before the conditional upload. Both `/review/` and `/review/index.html` matched the committed HTML. Only Equipment Swap, Portrait gameplay camera and Provider swap links were removed. All destinations remain. Moto opens with `?cvDispatch=current`. Evidence: `.review/cal28dm/motocam31r1/navigation-installed.log`. Daily owner notified before and after. No Live or Latest changes.
 
 **Next:** Keep the Daily freeze. Once 4a82 confirms release, coordinate `7jafd` #2671 with 4e22. Restack on the current Latest pins, check Webcam Boxing with synthetic Pro and verify Guest Flow separately. Keep #2676 comparisons stopped; the older Mouse profile’s fetch error remains unexplained.
