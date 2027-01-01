@@ -9,7 +9,7 @@ const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 
 const slice = (a, b) => app.slice(app.indexOf(a), app.indexOf(b, app.indexOf(a)));
 const source = slice('/** popm9: automatic rejoin', 'async function stopHostedForNavigation(') + slice('async function playSong(run) {', '\n/**');
 
-function harness(failures) {
+function harness(failures, error = () => Object.assign(new Error('network'), { status: undefined })) {
   const timers = [], reports = [], tunes = [], views = [];
   let takes = 0;
   const station = { id: 'st', slot: 1, date: '2026-12-31', song: 'beatsaver:af9' };
@@ -21,7 +21,7 @@ function harness(failures) {
     game: { setAthleteDifficulty() {}, selectGameplayAxes: async () => {}, getWorkoutModifiersSnapshot: () => ({}), setWorkoutModifiers: async () => {} },
     syncDifficulty() {}, paidWorkoutAccess: () => true, stopMenuCamera() {}, showHosted() {}, say() {}, mountFlatGameplay() {}, scheduleNextSong() {}, downloadRemainingSongs: async () => {},
     refreshSongPreparation: () => views.push(state.run.preparation?.status), auth: { signedIn: true, api: { postPlay: async () => {} } },
-    content: {}, nextSong: { clear() {}, ready: () => false, take: async () => { takes++; if (takes <= failures) throw Object.assign(new Error('network'), { status: undefined }); return { collectionId: 'c', packageId: 'p' }; } },
+    content: {}, nextSong: { clear() {}, ready: () => false, take: async () => { takes++; if (takes <= failures) throw error(); return { collectionId: 'c', packageId: 'p' }; } },
     createSongPreparation: () => { const c = new AbortController(); return { signal: c.signal, cancel: () => c.abort(), run: async fn => fn({ signal: c.signal, onProgress() {} }) }; },
     songChartChoice: () => ({ charts: 'aerobeat', difficulty: 'auto' }), createRunRecipe: () => ({ musicalVariants: { mode: 'flow', knees: false } }),
     gameplayMode: () => 'flow', getGameSetupSnapshot: () => ({ kneeStrikesEnabled: false, obstaclesEnabled: true }), setGameSetupSnapshot() {},
@@ -48,4 +48,22 @@ test('popm9: after the bounded retries the error and Retry appear, reported once
   assert.equal(h.tunes.length, 2);
   assert.equal(h.run.preparation.status, 'error');
   assert.deepEqual(h.reports, ['fetch']);
+});
+
+test('popm9: refused and timed-out song loads do not retry automatically', async () => {
+  for (const make of [() => Object.assign(new Error('gone'), { status: 404 }), () => new DOMException('deadline', 'TimeoutError')]) {
+    const h = harness(99, make);
+    await h.api.playSong(h.run); await drain(h);
+    assert.equal(h.tunes.length, 0);
+    assert.equal(h.run.preparation.status, 'error');
+  }
+});
+
+test('popm9: leaving during the wait cancels the automatic rejoin', async () => {
+  const h = harness(99);
+  await h.api.playSong(h.run);
+  for (let k = 0; k < 5; k++) await settle();
+  h.run.exiting = true;
+  await drain(h);
+  assert.equal(h.tunes.length, 0);
 });
