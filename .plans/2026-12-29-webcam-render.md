@@ -1,5 +1,7 @@
 # Keep flat webcam tracking responsive under render load
 
+Dec 31, 8:50 PM ET — bb75 cleared the standalone review after popm9. Use `review/moto-webcam31` product 52793a5f0 on e7b8aa1a4 instead of b3767b201. The patch is identical and now includes the Webcam fix. 49/49 focused tests passed. Both extra supplier snapshot tests stopped before verification: this sparse checkout excludes alpine assets and lacks the New Years package. Asked 81cf to check in the full build, publish only the comparison and coordinate a quick Webcam smoke. No phone speed result yet.
+
 Dec 31 — Derrick requested a separate Moto comparison on the review page. Keep Latest frozen. Scale the shared menu and workout canvas to 75% of its usual width and height in the review copy only. This matches the earlier 2 to 1.5 pixel ratio trial on dense displays. Use `?cvDispatch=current` on both links to show tracking without changing draw pacing. Verify synthetic Webcam on Chip and have 81cf publish the review link. Only Derrick’s Moto test can establish whether the tradeoff is worth it.
 
 Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275 · aerobeat-web-assembly-dqwve.2 (#2515) · Latest 31b8e2e68. Coordinator authorized targeted fix Dec 29. Tracker: dqwve-render-budget, dqwve-phone-age.
