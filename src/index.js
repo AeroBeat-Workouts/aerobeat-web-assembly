@@ -5854,11 +5854,18 @@ export class AeroGame extends HTMLElement {
     const connectionGeneration = this.connectedGeneration; const participant = this.leaseParticipant;
     this.resetTestEquipmentAuthoringState({ render:false });
     this.stopFrameLoop(); this.detachPrivateCameraPresentation(); graph.video.pause(this.videoElement());
+    const stationTail = this.radioSlot ? this.audioSyncTail : null;
     this.terminalServiceTail = (async () => {
       if (graph.audio.getStatus().state === "playing") await graph.audio.pause();
       await graph.cv.stop();
       await aeroGameMediaLeaseCoordinator.release(participant);
       if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph)) return;
+      // Lease release invalidated the outgoing station's audio. A native wait
+      // can remain pending after a cut; never carry it into the next song.
+      if (stationTail && this.audioSyncTail === stationTail) {
+        this.audioSyncTail = Promise.resolve();
+        this.audioSyncPending = false;
+      }
       graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
       this.activeCvSource = null; this.syncContentPlayback(); this.syncCameraPresentation(); this.renderPresenters(); this.publish("session_changed");
     })().catch((error) => { if (this.isSessionCurrent(sessionGeneration, connectionGeneration, graph)) this.handleError(error); });
