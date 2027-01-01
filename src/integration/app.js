@@ -526,6 +526,8 @@ const switcher = createThemeSwitcher({
   }
 });
 await switcher.show();
+// The review banner belongs to the document, not each replacement theme.
+bindLatestBanner();
 showAccountDeletionNotice();
 /** Resolves once the live playlists replaced the placeholders on the menu. */
 const contentShown = contentReady.then(async (c) => {
@@ -4083,7 +4085,6 @@ async function installPlaces(m) {
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
   bindRound5(m);
   m.app.on("update", () => { if (menu === m && !m.destroyed) { showAccountTrouble(); applyPendingAthlete(); } });
-  bindLatestBanner();
 }
 
 // Function declarations (hoisted): installPlaces runs during the first switcher.show(), before
