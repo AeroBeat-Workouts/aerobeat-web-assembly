@@ -153,7 +153,7 @@ function say(text, ms = 6000) {
       const { homeCentre, headerY, headerH } = kit.layout;
       const bar = menuPart(kit, 'menu-notice', homeCentre.x, headerY, homeCentre.w, headerH, (g, W, H) => {
         const size = kit.metrics.BODY;
-        menuText(g, text, W / 2, H / 2 + size * .35, { size, align: 'center', max: W - 32, color: menuPalette.highlight });
+        menuText(g, text, W / 2, H / 2 + size * .35, { size, align: 'center', max: W - 32, color: menuPalette.highlightText });
       }, undefined, { pitchDegrees: 45 });
       kit.reveal([bar], { delay: 0 });
       clearNotice = () => { if (bar.alive && !bar.removing) kit.remove(bar); };
