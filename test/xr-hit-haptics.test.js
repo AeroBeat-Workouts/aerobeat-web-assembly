@@ -241,7 +241,7 @@ test("native Flow swing 0.6 cell sideways is a full hit: the Beat Saber hit box 
 test("knee guide dots rumble each caught hand only while it is within Closeness of its own dots (ffqhu)", () => {
   const phases = { prepareStartMs: 0, holdStartMs: 2000, descentStartMs: 3000, contactMs: 3600, recoveryEndMs: 4400 };
   const trails = { left: [{ x: 1, y: 2 }, { x: 0.8, y: 0 }], right: [{ x: 2, y: 2 }, { x: 2.2, y: 0 }] };
-  const look = { guideStartMs: 1500, guideCurve: 1.5 };
+  const look = { guideCurve: 1.5 };
   const guide = (p, now) => kneeGuideProgress(p, now, look), radius = () => 0.22;
   const strike = (sequencePhase, left, right) => ({ eventId: "k", phases, trails, view: { sequencePhase, hands: { left: { actualPosition: left }, right: { actualPosition: right } } } });
   const dot = (hand, now) => { const [a, b] = trails[hand], p = guide(phases, now); return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p }; };

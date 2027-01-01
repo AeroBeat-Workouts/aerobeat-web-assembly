@@ -1,11 +1,12 @@
 // @ts-check
 // Simulated webcam athlete for flat viewing. It only supplies body landmarks;
 // the game's own calibration, judge and scoring decide every result.
+import { kneeGuideProgress } from "@aerobeat/web-renderer";
 /** Beat Saber cut directions in judge space (y up): up, down, left, right, then the diagonals. */
 const flowDirections = [[0, 1], [0, -1], [-1, 0], [1, 0], [-Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, -Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]];
 const sourceId = "knee-tuning-hands", ease = (/** @type {number} */ q) => { const c = Math.max(0, Math.min(1, q)); return c * c * (3 - 2 * c); };
 
-/** @param {{mode:()=>string,nowMs:()=>number,bounds:()=>({left:number,right:number,top:number,bottom:number}|null),strikes:()=>readonly {phases:Record<string,number>,trails:Record<string,readonly {x:number,y:number}[]>}[],notes:()=>readonly Record<string,unknown>[],auto:()=>string}} game */
+/** @param {{mode:()=>string,nowMs:()=>number,bounds:()=>({left:number,right:number,top:number,bottom:number}|null),strikes:()=>readonly {phases:Record<string,number>,trails:Record<string,readonly {x:number,y:number}[]>}[],notes:()=>readonly Record<string,unknown>[],auto:()=>string,look:()=>({guideCurve:number})}} game */
 export function createSimulatedAthlete(game) {
   let running = false, lastMs = -Infinity; /** @type {object|null} */ let pose = null;
   /** @param {"left"|"right"} hand @param {number} now */
@@ -18,7 +19,8 @@ export function createSimulatedAthlete(game) {
       const top = trail[0], end = trail[trail.length - 1], landMs = contactMs + (auto === "good" ? 95 : 0);
       if (now < holdStartMs) { const q = ease((now - holdStartMs + 450) / 400); return { x: rest.x + (top.x - rest.x) * q, y: rest.y + (top.y - rest.y) * q }; }
       if (now < descentStartMs) return { x: top.x, y: top.y };
-      const q = Math.min(1, (now - descentStartMs) / (landMs - descentStartMs)), back = ease((now - landMs - 150) / 250);
+      // The perfect athlete slams the rings down the guide dots on the same clock the dots show.
+      const q = kneeGuideProgress({ descentStartMs, contactMs: landMs }, now, game.look()), back = ease((now - landMs - 150) / 250);
       const at = { x: top.x + (end.x - top.x) * q, y: top.y + (end.y - top.y) * q };
       return { x: at.x + (rest.x - at.x) * back, y: at.y + (rest.y - at.y) * back };
     }

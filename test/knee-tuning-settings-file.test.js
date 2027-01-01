@@ -29,3 +29,8 @@ test("a key added later may be missing from an older file and takes its default;
   const bad = { ...pairs, flow: { ...pairs.flow, Easy: { ...pairs.flow.Easy, rumbleStrength: 3 } } };
   assert.equal(parseKneeSettingsFile(file({ schema: "aerobeat/knee_strike_tuning", version: 2, pairs: bad }), withRumble).ok, false);
 });
+
+test("a file saved with the removed Guide start still loads; guideStartMs is ignored (Derrick Jan 1)", () => {
+  const old = Object.fromEntries(Object.entries(pairs).map(([m, levels]) => [m, Object.fromEntries(Object.entries(levels).map(([l, p]) => [l, { ...p, guideStartMs: 1500 }]))]));
+  assert.deepEqual(parseKneeSettingsFile(file({ schema: "aerobeat/knee_strike_tuning", version: 2, pairs: old }), shape), { ok: true, pairs });
+});

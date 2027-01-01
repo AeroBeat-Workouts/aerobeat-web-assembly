@@ -28,7 +28,7 @@ const song = createTuningSong({ level: state.level, clearMs: chartPrepMs }, load
 /** @param {string} level */
 const defaultPair = (level) => ({ ringLeadMs: chartPhases.rings, prepMs: chartPhases.prep, slamMs: chartPhases.slam,
   spawnDistanceWorldUnits: Math.round(song.spawnDistanceWorldUnits(level) * 10) / 10, flyInHeightWorldUnits: 50, flyInMs: 1000, speedScale: 1, sizeScale: 1,
-  guideStartMs: defaultKneeStrikeTuning.look.guideStartMs, guideCurve: defaultKneeStrikeTuning.look.guideCurve,
+  guideCurve: defaultKneeStrikeTuning.look.guideCurve,
   holdDurationMs: defaultKneeStrikeTuning.judge.holdDurationMs, contactToleranceMs: defaultKneeStrikeTuning.judge.contactToleranceMs,
   closeness: defaultKneeStrikeTuning.judge.pathRadius, handSpreadAtKnee: defaultKneeStrikeTuning.judge.handSpreadAtKnee,
   rumbleStrength: defaultKneeStrikeTuning.rumble.strength, rumblePulseMs: defaultKneeStrikeTuning.rumble.pulseMs, rumbleGapMs: defaultKneeStrikeTuning.rumble.gapMs,
@@ -41,7 +41,7 @@ const pair = () => pairs[state.mode][state.level];
 const tuning = () => {
   const p = pair();
   return { timing: Object.fromEntries(kneeDifficulties.map((level) => [level, level === state.level ? { prepMs: p.prepMs, ringLeadMs: p.ringLeadMs } : null])), slamMs: p.slamMs,
-    look: { spawnDistanceWorldUnits: p.spawnDistanceWorldUnits, flyInHeightWorldUnits: p.flyInHeightWorldUnits, flyInMs: p.flyInMs, speedScale: p.speedScale, sizeScale: p.sizeScale, guideStartMs: p.guideStartMs, guideCurve: p.guideCurve },
+    look: { spawnDistanceWorldUnits: p.spawnDistanceWorldUnits, flyInHeightWorldUnits: p.flyInHeightWorldUnits, flyInMs: p.flyInMs, speedScale: p.speedScale, sizeScale: p.sizeScale, guideCurve: p.guideCurve },
     rumble: { strength: p.rumbleStrength, pulseMs: p.rumblePulseMs, gapMs: p.rumbleGapMs, range: p.rumbleRange },
     judge: { ...defaultKneeStrikeTuning.judge, holdDurationMs: p.holdDurationMs, contactToleranceMs: p.contactToleranceMs,
       pathRadius: p.closeness, acquisitionRadius: p.closeness, terminalRadius: p.closeness, handSpreadAtKnee: p.handSpreadAtKnee } };
@@ -73,7 +73,7 @@ game.serviceGraphFactory = (/** @type {any} */ options) => {
     flowSaberGripSlide: webcamFlowSaberGripSlide,
     ...(typeof options?.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) }));
   const graph = { ...base, gameplay };
-  const athlete = createSimulatedAthlete({ mode: song.mode, auto: () => "perfect", nowMs: () => graph.audio.getClockSnapshot().positionSeconds * 1000,
+  const athlete = createSimulatedAthlete({ mode: song.mode, auto: () => "perfect", look: () => tuning().look, nowMs: () => graph.audio.getClockSnapshot().positionSeconds * 1000,
     // Simulated hands hold a T-pose whenever the game asks for one (also after Webcam left a restored body behind).
     bounds: () => { const calibration = graph.input.getSnapshot().calibration; return calibration.calibrationId && !["calibrating", "paused_tracking"].includes(graph.gameplay.getSnapshot().session.state) ? calibration.bounds : null; },
     strikes: () => graph.gameplay.getSnapshot().kneeHandSequences ?? [], notes: song.chartFor });
@@ -338,10 +338,9 @@ const steppers = [
   { label: "Fly-in time", key: "flyInMs", help: "How long the target takes to drop in.", step: 100, min: 100, max: 3000, unit: "ms", apply: relook },
   { label: "Speed", key: "speedScale", help: "How fast the target moves toward you.", step: .1, min: .3, max: 3, unit: "×", digits: 1, apply: relook },
   { label: "Size", key: "sizeScale", help: "How big the knee target looks.", step: .1, min: .4, max: 2.5, unit: "×", digits: 1, apply: relook },
-  { label: "Guide start", key: "guideStartMs", help: "How long before the strike the guide dots leave the ring centres and slam down to the knee. They never leave before the slam starts.", step: 100, min: 200, max: 4000, unit: "ms", apply: relook },
-  { label: "Guide curve", key: "guideCurve", help: "How the guide dots move during the slam: 1 is steady; higher keeps them by the rings, then drops them fast onto the knee at the last moment.", step: .1, min: .3, max: 4, unit: "", digits: 1, apply: relook },
+  { label: "Guide curve", key: "guideCurve", help: "How the rings move down the guide dots: 1 is steady; higher keeps them high, then drops them fast onto the knee at the last moment.", step: .1, min: .3, max: 4, unit: "", digits: 1, apply: relook },
   { label: "Ring hold", key: "holdDurationMs", help: "How long your hands must rest in the rings.", step: 10, min: 10, max: 400, unit: "ms", apply: retime },
-  { label: "Slam time", key: "slamMs", help: "How long before the strike your hands start coming down.", step: 50, min: 200, max: 1200, unit: "ms", apply: retime,
+  { label: "Slam time", key: "slamMs", help: "How long before the strike your hands start coming down the guide dots to the knee.", step: 50, min: 200, max: 1200, unit: "ms", apply: retime,
     set: (p, v) => { p.slamMs = Math.min(v, p.ringLeadMs - 100); } },
   { label: "Hit window", key: "contactToleranceMs", help: "How far off the beat the strike can be and still count.", step: 10, min: 40, max: 300, unit: "ms", apply: retime },
   { label: "Closeness", key: "closeness", help: "How close your hands must stay to the rings and the path down.", step: .02, min: .1, max: .8, unit: "", digits: 2, apply: retime },
