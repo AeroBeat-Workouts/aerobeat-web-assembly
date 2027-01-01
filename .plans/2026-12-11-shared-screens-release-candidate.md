@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**January 1, 7:15 AM ET — 29. `66iaw` #2605 installed on Latest Game only.** bb75 approved `873588fe8` at 7:11 AM ET. 81cf notified 4a82, checked rollback `7a6ecba76`, then advanced `menu-integration` and installed the tested `CUpLgYsB` package. Preflight identified two changed HTML imports, the game and API bundle. Both matched the staged hashes. All 355 files were rechecked immediately before install and matched afterward. Seven public responses were 200 and byte-identical. Pico evidence: `.review/cal28dm/vr03r1/{install.log,edge.log,staged.sha,public.sha}`. Live and Demo unchanged.
+
+Next: a707 has Chip slot 2 for four signed-out Guest checks. Restore `glove02r1` on failure. No additional installs planned. `toqi5` #2686 awaits January 2 Daily logs.
+
 **January 1, 7:10 AM ET — 29. `66iaw` #2605 staged only.** 9d8e released Chip at 7:08 AM ET. 81cf returned slot 2 to bb75 and reported an overrun: 12 browser starts rather than the two approved checks. The guard stopped two for load. Five candidate and five Latest runs finished. No more runs authorized.
 
 81cf checked all ten reports in `.review/cal28dm/op31proof/vr03-check` (60/60 assertions, no page errors, same four bookmark and leaderboard 404s throughout) and inspected candidate stereo captures at 9.9 and 29 seconds. These show parts of a synthetic Mixed fixture, not two complete songs. 9d8e reports 4% less allocation per frame in Flow and 5% less in Boxing. Boxing hits varied on both builds; identical scoring is not established by this playback. Await bb75’s decision on next Latest inclusion. No install. Step 28 awaits January 2 logs.
