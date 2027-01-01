@@ -4127,9 +4127,9 @@ export class AeroGame extends HTMLElement {
         const hostedWarmHold = !audioFreeze && this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
         const awaitingAudioFreeze = audioFreeze || hostedWarmHold;
         let frameEquipmentPoses = null;
-        // A T-pose can synchronously pause at a newer timestamp. Discard the
-        // pre-pause frame, but still reconcile audio and render the paused state.
-        const pausedDuringHold = this.sessionInputKind === "camera" && beforeAdvance.state === "playing"
+        // A T-pose or a VR stick hold can synchronously pause at a newer timestamp. Discard
+        // the pre-pause frame, but still reconcile audio and render the paused state.
+        const pausedDuringHold = beforeAdvance.state === "playing"
           && graph.gameplay.getSnapshot().session.state === "paused_manual";
         if (!pausedDuringHold && !awaitingAudioStart && !awaitingAudioFreeze) {
           const prospectiveSession = this.authoredSessionAt(beforeAdvance, authoredFrameSongMs(beforeAdvance, audioClock));
