@@ -2,6 +2,12 @@
 
 P1 aerobeat-web-assembly-uk9cq · session-4e2252c4-e0db-4ca7-acbe-f683be732275 · Jan 1, 4:19 PM ET. Assigned by bb75. Isolated from staged Game 1c969086f. No install or Live authority.
 
+**Jan 1, 6:51 PM ET — NO GO, staged 1/2, installed 0/2.** Chip uk9cq01r2 Game 74bee1170, integration-D5FZQoFF.js 43ed424f72e688f81358d45f5d0e9431e54df21c413e21642136b6d2ff1e55ed. Both silent Webcam runs paused 200s. Pico .review/uk9cq06/integration-e2e/radio-local-20270101-233941 (normal) and -234539 (forced) contain result.json and long-pause screenshots. Slot returned to a707. Reported to bb75 and 81cf.
+
+- Normal failed: expected slot 2 playback but got “Click Retry to start audio.” The earlier stale wait no longer blocks entry. Samples show completed → calibrating → completed within 864 ms of slot selection. The runner waited 120s, not evidence of a 120s product timeout.
+- Forced passed: intercepted one resume, visible Retry then native click joined slot 3, clock 14717 → 16209 ms in 1500 ms. No page errors either run.
+- Next: requested a guarded diagnostic window from bb75. Trace native context resume/suspend and media play/pause on the unchanged kit with Pico .review/radio-diag07.sh. Determine whether the expired slot’s near-end restart races cleanup or a fresh playback is independently blocked. Do not infer autoplay policy from the shared error copy. No new product change until diagnosed.
+
 **Jan 1, 6:21 PM ET — third candidate on e60e04305.** Per bb75, restacked both Radio source changes on the #2700/#2703 split in review/uk9cq-third. Focused 181/181, no skips (Pico .review/radio-focus4.log), runner self-check passed. 81cf stages after serial comparisons. Wait for exact hash and slot 2 handoff, then run both silent journeys as below. Report to bb75 and 81cf, release slot to a707. Both must pass before ~10 PM ET for tonight. No install authority. Staged 0/2, installed 0/2.
 
 **Jan 1, 6:15 PM ET — candidate cf49d162d, not cleared.** Requested a separate staged kit from 81cf and a slot from bb75. No reuse of Chip until assigned. Next run Pico `.review/radio-run.sh 06 KIT INTEGRATION_FILENAME SHA256` against the new retained kit, normal then forced-stall, with only the Chip GPU selection changed. Verify actual slot, clock advance and Retry, then request fresh artifact review. Staged 0/2, installed 0/2.
