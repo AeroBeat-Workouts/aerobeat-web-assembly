@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**January 1, 9:12 AM ET — 31. `66iaw` #2605 Latest Game install approved.** bb75 approved `a26acef3b` at 9:11 AM ET after the Quest 2 decision rule passed. 81cf confirmed the public baseline and branch still match `873588fe8`, verified its 355 rollback files and notified 4a82. Await slot 2 confirmation. Recheck all candidate checksums before installing, verify the installed bytes and public responses, then hand off to a707 for Guest checks. Restore `873588fe8` if install or QA fails. No Live or Demo change.
+**January 1, 9:26 AM ET — 31. `66iaw` #2605 installed on Latest Game only.** bb75 approved `a26acef3b` at 9:11 AM ET after the Quest 2 decision rule passed. 81cf notified 4a82 and verified `873588fe8` on the public site, branch and rollback copy. All 355 candidate checksums matched on Chip and Pico, again immediately before installation and against installed files afterward. All seven public responses were 200 and byte-identical. `menu-integration` advanced to `a26acef3b`. Deployment pause cleared. Pico evidence: `.review/cal28dm/vr04r1/{preflight.log,verified.log,install.log,edge.log,staged.sha,public.sha}`. No Live or Demo change.
+
+Next: a707 has Chip slot 2 for the standard 36 installed Guest Flow checks. bb75 accepted existing staged synthetic-Pro Boxing evidence separately. Restore `873588fe8` on QA failure.
 
 **January 1, 9:04 AM ET — 30. `66iaw` #2605 comparison delivered, not installed.** 5ba9 reported Quest 2 run 48 finished all eight songs without retry and returned Chip slot 2 at 9:02:54 AM ET. Both locks were free. 81cf returned the slot to bb75. Performance assessment stays with 9d8e and 5ba9. Next: inspect 4a82’s scheduled January 2 Daily logs for `toqi5` #2686 at 12:35 AM ET. Latest remains `873588fe8`. Recheck all staged checksums before any separately authorized install. 9d8e reports about 14% more long-lived Flow judging data with a 1 MB young generation.
 
