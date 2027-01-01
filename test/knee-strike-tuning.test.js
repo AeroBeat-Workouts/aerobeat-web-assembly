@@ -70,6 +70,7 @@ test("the tuning page's perfect hands slam the rings down the guide dots from Sl
     const athlete = createSimulatedAthlete({ mode: () => "boxing", auto: () => "perfect", look: () => look, nowMs: () => now, bounds: () => box, strikes: () => [{ phases, trails }], notes: () => [] });
     await athlete.cv.start();
     let clock = 0; const realNow = performance.now; performance.now = () => (clock += 100); // fresh pose each read
+    try {
     const y = (t) => { now = t; const w = athlete.cv.getLatestPoseFrame().landmarks.find((l) => l.name === "left_wrist"); return 2.5 - 3 * w.y; };
     for (const t of [phases.descentStartMs - 1, phases.descentStartMs + slamMs / 4, phases.descentStartMs + slamMs / 2, 3990, 4000]) {
       const expected = 2.8 + (.4 - 2.8) * kneeGuideProgress(phases, t, look);
@@ -77,7 +78,7 @@ test("the tuning page's perfect hands slam the rings down the guide dots from Sl
     }
     assert.ok(Math.abs(y(phases.descentStartMs) - 2.8) < 1e-9, "the drop never starts before Slam time");
     if (look.guideCurve === 1) assert.ok(Math.abs(y(phases.descentStartMs + slamMs / 2) - 1.6) < 1e-9, "Slam time alone sets when the drop starts: halfway through it the hands are halfway down");
-    performance.now = realNow;
+    } finally { performance.now = realNow; }
   }
 });
 
