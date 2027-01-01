@@ -185,7 +185,7 @@ test('first menu starts in the eligible saved world without an Aqua switch first
     if (saved) h.storage.setItem(ATHLETE_THEME_STORAGE_KEY, saved);
     const authReady = Promise.resolve().then(() => { auth.tier = tier; });
     Object.assign(h.f, { auth, authReady, resolveTheme, readAthleteThemeId, DEFAULT_THEME_ID, layer: {},
-      cvExperiment: { dispatch: false }, mountCvReadout: () => null,
+      cvExperiment: { dispatch: false }, mountCvReadout: () => null, bindLatestBanner() {},
       createOfflineOpening: () => ({ store() {}, pause() {} }),
       createThemeSwitcher: ({ registry }) => ({ show(id = registry.current().id) { h.switches.push(id); } }) });
     await vm.runInContext(`(async () => { ${resolveHome}\n${startup} })()`, h.context);
