@@ -876,6 +876,7 @@ function retrySongPreparation() {
   }
   run.preparation.operation.cancel();
   nextSong.clear();
+  run.stationAutoRetries = 0; // popm9: a manual Retry earns fresh automatic attempts.
   // yaseo: a station has moved on while the song failed: Retry joins the song playing now, with fresh requests.
   if (run.playlist.station) { void retryStation(run); return; }
   void playSong(run);
@@ -3702,10 +3703,10 @@ async function playSong(run) {
     const pending = reason?.name === "TimeoutError" && ["queued", "leased"].includes(preparation.job?.state);
     // Keep the current slot until the athlete chooses Retry, Skip or Exit.
     if (!pending) console.error("aerobeat workout preparation failed:", preparationFailureDetails(reason, preparation.phase));
-    // popm9: a station song that failed on a transient fetch rejoins the station on its own, up to
-    // STATION_AUTO_RETRIES times, before Retry is offered (the manual Retry already recovers).
-    const transient = station && !pending && reason?.signInRequired !== true && reason?.name !== "AbortError"
-      && loadFailReason(reason, preparation.phase) === "fetch";
+    // popm9: a station song whose fetch failed transiently rejoins the station on its own, up to
+    // STATION_AUTO_RETRIES times (1.5 s, then 3 s), before Retry is offered (the manual Retry already recovers).
+    const transient = station && songLoading && !pending && reason?.signInRequired !== true && reason?.name !== "AbortError"
+      && reason?.name !== "TimeoutError" && loadFailReason(reason, preparation.phase) === "fetch";
     if (transient && (run.stationAutoRetries ?? 0) < STATION_AUTO_RETRIES) {
       const attempt = run.stationAutoRetries = (run.stationAutoRetries ?? 0) + 1;
       preparation.phase = "Preparing song"; preparation.dirty = true; refreshSongPreparation();
