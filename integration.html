@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-build-mode="%MODE%">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,6 +24,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8DBDE6}
 #game{position:fixed;inset:0;z-index:0;visibility:hidden}
 #game aero-game{display:block;inline-size:100%;block-size:100%}
 #menu{position:fixed;inset:0;z-index:1}
+/* Only --mode live hides the review controls injected after the Vite build. */
+html[data-build-mode="live"] #aerobeat-latest-banner{display:none}
 /* Use the space beside the header on wide menus. The active emulator positions its own exit link. */
 @media (min-aspect-ratio:3/2) and (min-height:600px){
   #aerobeat-latest-banner:has(a[href="?vr=emulate"]){
