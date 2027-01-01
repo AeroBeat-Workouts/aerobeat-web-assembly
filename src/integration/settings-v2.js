@@ -309,7 +309,7 @@ export const renderAudioV2 = (kit, view, actions) => publicUtility(kit, view, ac
   }, request => ({ adjustVolume: (key, delta) => request(actions.adjustVolume, key, delta) }));
 
 export const renderCameraMenuControlsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createCameraMenuControlsScreen,
-  v => { const { title, subtitle, value, enabled, options, error } = v; return { title, subtitle, value, enabled, options, error }; },
+  v => { const { title, experiment, subtitle, value, enabled, options, error } = v; return { title, experiment, subtitle, value, enabled, options, error }; },
   request => ({ setCameraControls: actions.setCameraControls && ((id, p, input) => request(actions.setCameraControls, id, p, input)) }));
 
 // The public list expresses explicit choices, not a hidden difficulty cycle.
