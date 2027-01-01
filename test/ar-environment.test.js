@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as pc from 'playcanvas';
 import { createArEnvironment } from '../src/menu/ar-environment.js';
 import { createThemeWorld } from '../src/menu/theme-world.js';
@@ -55,4 +56,38 @@ test('only opaque scenery without depth writes marks the stencil the sky skips',
   for (const material of [snow, floor, glass]) world.context.addRender({}, null, material);
   assert.equal(snow.stencilFront.ref, 1); assert.equal(snow.stencilBack.zpass, pc.STENCILOP_REPLACE);
   assert.equal(floor.stencilFront, undefined); assert.equal(glass.stencilFront, undefined);
+});
+
+test('a far blended skyline draws after the sky and before the notes; everything else stays in World', () => {
+  const worldLayer = new pc.Layer({ name: 'World' }), backdropLayer = new pc.Layer({ name: 'Backdrop' });
+  const world = createThemeWorld(pc, { worldLayer, backdropLayer, addRender(entity, mesh, material, order, layer) {
+    entity.render = { layers: [layer.id] };
+  } });
+  const at = (...positions) => ({ getPositions(out) { out.push(...positions); return positions.length / 3; } });
+  const ring = at(-180, 20, 0, 0, 20, -180, 180, 20, 0), near = at(-180, 0, 0, 0, 0, -2);
+  const blend = { blendType: pc.BLEND_NORMAL }, solid = { blendType: pc.BLEND_NONE, depthWrite: true };
+  const layerOf = (mesh, material) => { const entity = {}; world.context.addRender(entity, mesh, material); return entity; };
+  const skyline = layerOf(ring, blend);
+  assert.deepEqual(skyline.render.layers, [backdropLayer.id], 'the skyline');
+  assert.deepEqual(layerOf(near, blend).render.layers, [worldLayer.id], 'snow or glass near the athlete');
+  assert.deepEqual(layerOf(ring, solid).render.layers, [worldLayer.id], 'solid scenery writes depth');
+  const ar = new pc.Layer({ name: 'AR theme' });
+  world.setEnvironmentLayer(ar); assert.deepEqual(skyline.render.layers, [ar.id]);
+  world.setEnvironmentLayer(null); assert.deepEqual(skyline.render.layers, [backdropLayer.id], 'back after AR');
+});
+
+test('the real layer order is sky, skyline, then every gameplay layer', () => {
+  const source = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+  const start = source.indexOf('const skyLayer = new pc.Layer'), end = source.indexOf('// Hit planes live on');
+  const composition = new pc.LayerComposition(), worldLayer = new pc.Layer({ name: 'World' });
+  composition.push(worldLayer);
+  const camera = { layers: [worldLayer.id] };
+  new Function('pc', 'app', 'camera', 'worldLayer', source.slice(start, end))(pc, { scene: { layers: composition } }, camera, worldLayer);
+  // The renderer inserts its layers at World's blended step (createGameplayLayers).
+  const notes = new pc.Layer({ name: 'Aero Gameplay Targets' });
+  composition.insert(notes, composition.getTransparentIndex(worldLayer));
+  const steps = composition.layerList.map((layer, i) => `${layer.name}${composition.subLayerList[i] ? ' blended' : ''}`);
+  assert.deepEqual(steps, ['Sky', 'Sky blended', 'World', 'Sky late', 'Backdrop blended',
+    'Aero Gameplay Targets', 'Aero Gameplay Targets blended', 'World blended']);
+  assert.ok(camera.layers.includes(composition.getLayerByName('Backdrop').id), 'the camera draws it');
 });

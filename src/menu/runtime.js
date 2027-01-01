@@ -224,7 +224,11 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   app.scene.layers.insert(skyLayer, 0);
   const lateLayer = new pc.Layer({ name: "Sky late" });
   app.scene.layers.insertOpaque(lateLayer, app.scene.layers.getOpaqueIndex(worldLayer) + 1);
-  camera.layers = [skyLayer.id, ...camera.layers, lateLayer.id];
+  // The theme's far blended scenery (theme-world.js): after the sky, before World's blended draws and every
+  // gameplay layer (the renderer inserts those right before World's), so it never paints over a fading note.
+  const backdropLayer = new pc.Layer({ name: "Backdrop", transparentSortMode: pc.SORTMODE_MANUAL });
+  app.scene.layers.insertTransparent(backdropLayer, app.scene.layers.getOpaqueIndex(lateLayer) + 1);
+  camera.layers = [skyLayer.id, ...camera.layers, lateLayer.id, backdropLayer.id];
   worldLayer.transparentSortMode = pc.SORTMODE_MANUAL;
   // Hit planes live on a layer no camera renders: they exist only for hands.js.
   const hitLayer = new pc.Layer({ name: "Hit" });
@@ -341,7 +345,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    *   draw: typeof verbs.addDrawSurface, launch: typeof verbs.addSkyLaunch, spin: typeof verbs.addSpinnable}}}
    */
   const ctx = {
-    pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer,
+    pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer, backdropLayer,
     headPosition: CAM_POS.clone(), xr: false,
     reduced: REDUCED, software: SOFTWARE, time: 0, readyAt: -1,
     rayAt, worldAt, groundDepth, pxAt, menuPlace,
