@@ -5,7 +5,7 @@ export const CAMERA_MENU_CONTROLS_KEY = 'aerobeat.cameraMenuControls.v1';
 export const DEFAULT_CAMERA_MENU_CONTROL = 'mouse-only';
 export const CAMERA_MENU_CONTROLS_SETTING = Object.freeze({ id: 'camera-menu-controls', label: 'Experiments', disabled: false, locked: false });
 export const CAMERA_MENU_CONTROL_OPTIONS = Object.freeze([
-  Object.freeze({ id: 'mouse-only', label: 'None', description: 'Use the mouse on desktop or touch on mobile. Camera tracking stays on for workouts.', enabled: true }),
+  Object.freeze({ id: 'mouse-only', label: 'Off', description: 'Use the mouse on desktop or touch on mobile. Camera tracking stays on for workouts.', enabled: true }),
   Object.freeze({ id: 'two-hand-hold', label: 'Two-Hand Hold', description: 'Hold both hands on a target to select.', enabled: true }),
   Object.freeze({ id: 'point-swipe', label: 'Point & Swipe', description: 'Point with either hand, then swipe down to select.', enabled: true }),
   Object.freeze({ id: 'one-hand-hold', label: 'One-Hand Hold', description: 'Hold one hand a little longer to select.', enabled: true }),
@@ -35,7 +35,7 @@ export function createCameraMenuControls({ storage }) {
       return true;
     },
     model() {
-      return { title: 'Camera Menu Controls', subtitle: null, value: selected, enabled: true,
+      return { title: 'Experiments', experiment: 'Webcam Menu Controls', subtitle: null, value: selected, enabled: true,
         options: CAMERA_MENU_CONTROL_OPTIONS, error: null };
     }
   };
