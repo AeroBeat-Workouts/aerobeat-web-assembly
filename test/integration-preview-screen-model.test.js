@@ -251,7 +251,9 @@ test('1zyr: playlist levels stay available while song edits retain their own eli
   for (const axes of [{ knees: true }, { mode: 'boxing' }, { lane: '90' }]) {
     const mixed = previewScreenModel({ ...view, ...axes, difficulty: 2, songEdits: undefined });
     assert.equal(mixed.settings.beatsaverAvailable, true);
-    assert.equal(mixed.playlist.songs[0].settings.beatsaverAvailable, false);
+    // Jan 1 (Derrick): a song's BeatSaver chart plays Flow in any setup, so its picker keeps its stored levels.
+    assert.equal(mixed.playlist.songs[0].settings.beatsaverAvailable, true);
+    assert.deepEqual(mixed.playlist.songs[0].settings.beatsaverDifficulties, [2, 4]);
     assert.deepEqual(mixed.playlist.songs.map(s => [s.source.kind, s.settings.difficulty]), [['beatsaver', 2], ['aerobeat', 2]]);
     const none = previewScreenModel({ ...view, ...axes, difficulty: 5, songEdits: undefined });
     assert.equal(none.settings.charts, 'aerobeat', 'plj99: no song stores Expert+, so Settings reads what plays');
@@ -399,4 +401,19 @@ test('5adly: a song set to BeatSaver at a level it lacks names the AeroBeat fall
   assert.deepEqual(others.map(song => song.source.kind), ['beatsaver', 'aerobeat', 'aerobeat']);
   // An AeroBeat choice never reads as a fallback.
   assert.equal('providerFallback' in rows(new Map([[hard, { difficulty: 5, charts: 'aerobeat' }]]))[0], false);
+});
+
+test('Jan 1 Quest 3: the song picker lists every stored BeatSaver chart in any mode, lane or knee setup', () => {
+  // Today's Daily shape: stored levels [4], [3, 4, 5], [2, 3, 4, 5] and none.
+  const maps = [[4], [3, 4, 5], [2, 3, 4, 5], []].map((levels, i) => ({ ...provider, id: `s${i}`, mapId: `s${i}`, beatsaverDifficulties: levels }));
+  const base = { playlist: { maps }, mode: 'flow', lane: 'off', knees: false, difficulty: 4, charts: 'beatsaver', modifiers: {}, imageFor: () => null };
+  for (const axes of [{}, { knees: true }, { lane: '90' }, { lane: '360' }, { mode: 'boxing' }, { mode: 'mixed', knees: true }]) {
+    const model = previewScreenModel({ ...base, ...axes });
+    assert.deepEqual(model.playlist.songs.map(s => s.settings.beatsaverDifficulties), [[4], [3, 4, 5], [2, 3, 4, 5], []], JSON.stringify(axes));
+    assert.deepEqual(model.playlist.songs.map(s => s.settings.beatsaverAvailable), [true, true, true, false], JSON.stringify(axes));
+    assert.deepEqual(model.settings.beatsaverDifficulties, [2, 3, 4, 5], 'the playlist picker was already setup-independent');
+  }
+  // Library and other-provider songs still have no BeatSaver chart to offer.
+  const other = previewScreenModel({ ...base, playlist: { maps: [{ ...maps[2], library: { collectionId: 'c' } }, { ...maps[2], id: 'x', provider: 'aerobeat' }] } });
+  assert.deepEqual(other.playlist.songs.map(s => s.settings.beatsaverDifficulties), [[], []]);
 });

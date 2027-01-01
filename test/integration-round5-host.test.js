@@ -287,7 +287,7 @@ test('plj99: a BeatSaver choice carried to a playlist without it reads AeroBeat 
   assert.equal(playlist.songs[0].source.kind, 'beatsaver');
 });
 
-test('cd1v7: a song BeatSaver override resets to the playlist defaults when the playlist leaves Flow', () => {
+test('Jan 1: a song BeatSaver override is accepted and kept in any mode; a new centre choice still clears it', () => {
   const f = fixture(), c = f.context;
   let actions;
   const render = c.renderPreviewV2;
@@ -295,18 +295,25 @@ test('cd1v7: a song BeatSaver override resets to the playlist defaults when the 
   const maps = [{ id: 'a1', mapId: 'a1', provider: 'beatsaver', songName: 'One', beatsaverDifficulties: [3, 4] },
     { id: 'b2', mapId: 'b2', provider: 'beatsaver', songName: 'Two', beatsaverDifficulties: [3] }];
   c.probe.selectPlaylist({ id: '42', source: 'beatsaver', name: 'List', maps });
-  actions.previewActions.setSongChoice('a1', 3, 'beatsaver');
   actions.previewActions.setSongSkipped('b2', true);
+  c.probe.selectMode('mixed');
+  // Before Jan 1 the song picker refused BeatSaver outside Flow; it now plays that chart in Flow.
+  actions.previewActions.setSongChoice('a1', 4, 'beatsaver');
   let songs = c.primaryView().model.playlist.songs;
   assert.equal(songs[0].settings.charts, 'beatsaver');
-  assert.equal(songs[0].settings.difficulty, 3);
-  c.probe.selectMode('mixed');
+  assert.equal(songs[0].settings.difficulty, 4);
+  assert.deepEqual(songs[0].settings.beatsaverDifficulties, [3, 4]);
+  actions.previewActions.setSongChoice('a1', 5, 'beatsaver');
+  assert.equal(c.primaryView().model.playlist.songs[0].settings.difficulty, 4, 'a level the song does not store is still refused');
+  c.probe.selectMode('boxing');
   songs = c.primaryView().model.playlist.songs;
-  const playlist = c.primaryView().model.settings;
-  assert.equal(songs[0].settings.charts, playlist.charts, 'song chart provider returns to the playlist default');
-  assert.equal(songs[0].settings.difficulty, playlist.difficulty, 'song difficulty returns to the playlist default');
-  assert.equal(songs[0].overridden, false, 'no remaining override on the reset song');
-  assert.equal(songs[1].skipped, true, 'an unrelated skip survives the reset');
+  assert.equal(songs[0].settings.charts, 'beatsaver', 'a mode change keeps the song override');
+  assert.equal(songs[0].overridden, true);
+  actions.previewActions.setChoice(2, 'aerobeat');
+  songs = c.primaryView().model.playlist.songs;
+  assert.equal(songs[0].settings.charts, 'aerobeat', 'a new centre choice clears song chart edits');
+  assert.equal(songs[0].settings.difficulty, 2);
+  assert.equal(songs[1].skipped, true, 'an unrelated skip survives');
 });
 
 test('Preview retains the explicit provider/difficulty pair when Search reopens the same map', () => {

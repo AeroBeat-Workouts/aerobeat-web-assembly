@@ -64,7 +64,9 @@ export function previewScreenModel(view) {
   const playlistLevels = playlistBeatsaverLevels(maps, view.songEdits);
   const choices = (map, difficulty, charts = 'aerobeat') => {
     const levels = [2, 3, 4, 5];
-    const beatsaverDifficulties = !map ? playlistLevels : view.mode === 'flow' && view.lane === 'off' && !view.knees && !map.library && map.provider === 'beatsaver'
+    // A song on its BeatSaver chart plays Flow in any setup, as a playlist BeatSaver choice does
+    // (Derrick, Jan 1): the song picker offers every level the song stores, whatever the mode or modifiers.
+    const beatsaverDifficulties = !map ? playlistLevels : !map.library && map.provider === 'beatsaver'
       ? levels.filter(level => map.beatsaverDifficulties?.includes(level)) : [];
     const beatsaverAvailable = beatsaverDifficulties.length > 0;
     // 2f4qp (Derrick, Dec 22): conversion in progress is only told on the Workout hover and Up Next queue.

@@ -2223,20 +2223,18 @@ function previewChoices() {
   const savedLane = vertical.previewLaneXr !== undefined && menu.xr.active ? vertical.previewLaneXr : undefined;
   const choices = { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? savedLane ?? "off",
     knees: paidWorkoutAccess() && (vertical.previewKnees ?? setup.kneeStrikesEnabled) === true };
-  resetIncompatibleSongCharts(choices);
   return choices;
 }
 /**
- * cd1v7: BeatSaver charts are Flow-only with lanes Off and no knees. When the playlist choices
- * no longer allow explicit BeatSaver edits, return those songs to the playlist preference.
- * A new centre choice clears all chart edits, but never skips or unrelated edits.
+ * A new centre difficulty/chart choice clears every song's chart edit, but never skips or
+ * unrelated edits. A song's BeatSaver chart plays Flow in any setup (Derrick, Jan 1), so a
+ * mode, lane or knee change keeps it; this supersedes the Dec 21 cd1v7 reset.
  */
-function resetIncompatibleSongCharts(choices) {
-  if (choices && choices.mode === "flow" && choices.lane === "off" && !choices.knees) return;
+function clearSongChartEdits() {
   if (!vertical.songEdits) return;
   let edits = null;
   for (const [map, edit] of vertical.songEdits) {
-    if (choices ? edit?.charts !== "beatsaver" : edit?.charts == null && edit?.difficulty == null) continue;
+    if (edit?.charts == null && edit?.difficulty == null) continue;
     edits ??= new Map(vertical.songEdits);
     const { charts, difficulty, ...rest } = edit;
     if (Object.keys(rest).length) edits.set(map, rest); else edits.delete(map);
@@ -2961,9 +2959,8 @@ function showRound5(route, supplied = null, actions = null) {
         if (charts !== 'beatsaver' || ![2, 3, 4, 5].includes(difficulty)) return false;
         // d1bk7: a playlist BeatSaver level needs a song that stores it, as the picker shows.
         if (!settings) return playlistBeatsaverLevels(vertical.previewOrder ?? playlist.maps, vertical.songEdits).includes(difficulty);
-        const axes = previewChoices();
-        return axes.mode === 'flow' && axes.lane === 'off' && !axes.knees &&
-          settings.beatsaverDifficulties?.includes(difficulty);
+        // A song's BeatSaver chart plays Flow in any setup (Derrick, Jan 1).
+        return settings.beatsaverDifficulties?.includes(difficulty) === true;
       };
       const editSong = (id, patch) => {
         if (!current()) return;
@@ -3036,7 +3033,7 @@ function showRound5(route, supplied = null, actions = null) {
           setSongSkipped: (id, skipped) => { if (typeof skipped === "boolean") editSong(id, { skipped }); },
           setChoice(difficulty, charts) {
             if (!accepts(null, difficulty, charts)) return;
-            resetIncompatibleSongCharts();
+            clearSongChartEdits();
             vertical.difficulty = difficulty;
             vertical.charts = charts;
             vertical.error = '';
