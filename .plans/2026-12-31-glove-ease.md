@@ -2,6 +2,8 @@
 
 Bead `aerobeat-web-assembly-7jafd`. Owner: `pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275`. On Dec 31 at 6:06 PM ET Derrick expanded the request to full tuner behavior. The Coordinator approved this plan at 6:08 PM ET. Do not install the settings alone.
 
+Jan 1, 5:47 AM ET — Staged Webcam Boxing passed on Chip with an offline synthetic Pro profile. Build `ec28c280d` matched bundle `DTHELmFF`. Both gloves appeared in all 575 playing samples with 343 distinct orientations and 200 ms easeOut. Playback reached 9.52 seconds without page errors or a pause override. The first two attempts failed before play because the offline pick endpoint returned 404. Only the fixture changed. Evidence: Pico `.review/webcam27/queued31/ease/run03/proof/` (report, pose rows, video and screenshots). Slot 2 returned. Release owns flat, IWER and fresh review before any install.
+
 Jan 1, 5:38 AM ET — Daily finished. Release confirmed Latest Game `424ab4a2e` and UI `8a7e4be`. Rebased all three patches without changes and sent `ec28c280d` to release for staging only. On this base, 48/48 parity tests and frame, config and identity checks passed. The existing first-contact aftermath assertion still fails at line 87. Next: release supplies the staged bundle and assigned Chip window for step 4. Keep Guest unchanged. Use offline synthetic Pro only for staged Boxing. After installation check Guest Flow; Derrick checks Boxing. README updated with the glove behavior.
 
 1. Done: start on Latest `52814d32b`. Bake the exported glove angles and 500 ms lookahead with easeOut at 200 ms (`392b57428`). Config, identity and the updated frame checks passed on source.
