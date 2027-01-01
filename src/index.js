@@ -5624,17 +5624,19 @@ export class AeroGame extends HTMLElement {
     pulseXrBombContacts(graph.renderer, graph.gameplay.getSnapshot().hazardOutcomes, hazardOutcomesBefore);
   }
 
-  /** ffqhu: light rumble on each hand while its caught knee ring follows its guide dots
-   * within the strike's Closeness (pathRadius). The dots use the renderer's own eased clock. Never judges. */
+  /** ffqhu: light rumble on each hand while its caught knee ring follows its guide dots, using the knee
+   * tuning's own rumble settings (strength, pulse, gap, range; range defaults to the strike's Closeness).
+   * The dots use the renderer's own guide clock. Never judges. */
   pulseXrKneeGuide(graph) {
     const snapshot = graph.gameplay.getSnapshot();
     const last = this.xrKneeGuidePulseMs ?? { left: -Infinity, right: -Infinity };
     if (snapshot.session?.state !== "playing" || this.menuOpen) { this.xrKneeGuidePulseMs = last; return; }
-    const tuning = this.kneeStrikeTuning ?? defaultKneeStrikeTuning, look = tuning.look;
+    const tuning = this.kneeStrikeTuning ?? defaultKneeStrikeTuning, look = tuning.look, rumble = tuning.rumble ?? defaultKneeStrikeTuning.rumble;
     const events = Array.isArray(this.renderEventSource) ? this.renderEventSource : [];
-    const pathRadiusFor = (eventId) => Number(events.find((entry) => entry?.eventId === eventId)?.kneeHandSequence?.pathRadius ?? tuning.judge.pathRadius);
+    // Rumble range: its own setting, or the strike's Closeness when unset.
+    const pathRadiusFor = (eventId) => rumble.range ?? Number(events.find((entry) => entry?.eventId === eventId)?.kneeHandSequence?.pathRadius ?? tuning.judge.pathRadius);
     const hands = kneeGuideHandsInRange(snapshot.kneeHandSequences, Number(snapshot.session.timelinePositionMs), (phases, nowMs) => kneeGuideProgress(phases, nowMs, look), pathRadiusFor);
-    this.xrKneeGuidePulseMs = pulseXrKneeGuide(graph.renderer, hands, performance.now(), last);
+    this.xrKneeGuidePulseMs = pulseXrKneeGuide(graph.renderer, hands, performance.now(), last, { intensity: rumble.strength, durationMs: rumble.pulseMs, everyMs: rumble.gapMs });
   }
 
   /** While the finished scene is kept, its sabers or gloves still follow the hands. Nothing is scored. */

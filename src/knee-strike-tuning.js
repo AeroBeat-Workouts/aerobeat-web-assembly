@@ -15,6 +15,9 @@ export const defaultKneeStrikeTuning = freeze({
   slamMs: null,
   /** guideStartMs: how long before the hit the guide dots leave the rings and slam down to the knee (never before the slam starts, so values longer than the slam wait for it); guideCurve: 1 = steady, above 1 = linger high, then a late fast drop. */
   look: { spawnDistanceWorldUnits: null, flyInHeightWorldUnits: null, flyInMs: null, speedScale: 1, sizeScale: 1, guideStartMs: 1500, guideCurve: 1.5 },
+  /** VR controller rumble while a caught ring stays near its guide dots: strength 0..1 (0 = off), pulse length,
+   * gap between pulses, and range (how near counts; null = the strike's Closeness). Separate from the dot look. */
+  rumble: { strength: 0.25, pulseMs: 60, gapMs: 50, range: null },
   judge: {
     holdDurationMs: 50, contactToleranceMs: 100, freshnessMs: 150, maxSampleGapMs: 150, minimumConfidence: 0.6,
     acquisitionRadius: 0.22, pathRadius: 0.22, terminalRadius: 0.22, maxProgressStep: 0.3, backtrackTolerance: 0.1,
@@ -22,7 +25,7 @@ export const defaultKneeStrikeTuning = freeze({
   }
 });
 /** @typedef {{prepareStartMs:number,holdStartMs:number,descentStartMs:number,contactMs:number,recoveryEndMs:number}} KneePhases */
-/** @typedef {{timing:Readonly<Record<string,Readonly<{prepMs:number,ringLeadMs:number}>|null>>,slamMs:number|null,look:typeof defaultKneeStrikeTuning.look,judge:typeof defaultKneeStrikeTuning.judge}} KneeStrikeTuning */
+/** @typedef {{timing:Readonly<Record<string,Readonly<{prepMs:number,ringLeadMs:number}>|null>>,slamMs:number|null,look:typeof defaultKneeStrikeTuning.look,rumble?:typeof defaultKneeStrikeTuning.rumble,judge:typeof defaultKneeStrikeTuning.judge}} KneeStrikeTuning */
 
 /**
  * Move the ring arrival and slam start for drawing and judging together. The knee

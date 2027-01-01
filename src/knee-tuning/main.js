@@ -30,7 +30,9 @@ const defaultPair = (level) => ({ ringLeadMs: chartPhases.rings, prepMs: chartPh
   spawnDistanceWorldUnits: Math.round(song.spawnDistanceWorldUnits(level) * 10) / 10, flyInHeightWorldUnits: 50, flyInMs: 1000, speedScale: 1, sizeScale: 1,
   guideStartMs: defaultKneeStrikeTuning.look.guideStartMs, guideCurve: defaultKneeStrikeTuning.look.guideCurve,
   holdDurationMs: defaultKneeStrikeTuning.judge.holdDurationMs, contactToleranceMs: defaultKneeStrikeTuning.judge.contactToleranceMs,
-  closeness: defaultKneeStrikeTuning.judge.pathRadius, handSpreadAtKnee: defaultKneeStrikeTuning.judge.handSpreadAtKnee });
+  closeness: defaultKneeStrikeTuning.judge.pathRadius, handSpreadAtKnee: defaultKneeStrikeTuning.judge.handSpreadAtKnee,
+  rumbleStrength: defaultKneeStrikeTuning.rumble.strength, rumblePulseMs: defaultKneeStrikeTuning.rumble.pulseMs, rumbleGapMs: defaultKneeStrikeTuning.rumble.gapMs,
+  rumbleRange: defaultKneeStrikeTuning.judge.pathRadius });
 /** @typedef {ReturnType<typeof defaultPair>} Pair */
 /** @type {Record<string, Record<string, Pair>>} */
 const pairs = Object.fromEntries(MODES.map((mode) => [mode, Object.fromEntries(kneeDifficulties.map((level) => [level, defaultPair(level)]))]));
@@ -40,6 +42,7 @@ const tuning = () => {
   const p = pair();
   return { timing: Object.fromEntries(kneeDifficulties.map((level) => [level, level === state.level ? { prepMs: p.prepMs, ringLeadMs: p.ringLeadMs } : null])), slamMs: p.slamMs,
     look: { spawnDistanceWorldUnits: p.spawnDistanceWorldUnits, flyInHeightWorldUnits: p.flyInHeightWorldUnits, flyInMs: p.flyInMs, speedScale: p.speedScale, sizeScale: p.sizeScale, guideStartMs: p.guideStartMs, guideCurve: p.guideCurve },
+    rumble: { strength: p.rumbleStrength, pulseMs: p.rumblePulseMs, gapMs: p.rumbleGapMs, range: p.rumbleRange },
     judge: { ...defaultKneeStrikeTuning.judge, holdDurationMs: p.holdDurationMs, contactToleranceMs: p.contactToleranceMs,
       pathRadius: p.closeness, acquisitionRadius: p.closeness, terminalRadius: p.closeness, handSpreadAtKnee: p.handSpreadAtKnee } };
 };
@@ -309,7 +312,9 @@ function download() {
 /** Load JSON: every mode and difficulty takes the file's values (still editable), then the preview restarts. A bad file changes nothing. */
 async function loadSettingsText(/** @type {string} */ text) {
   const ranges = Object.fromEntries(steppers.map((s) => [s.key, { min: s.min, max: s.max }]));
-  const result = parseKneeSettingsFile(text, { modes: MODES, levels: kneeDifficulties, ranges });
+  // Files saved before the rumble settings existed load with the default rumble.
+  const base = defaultPair(state.level), optional = { rumbleStrength: base.rumbleStrength, rumblePulseMs: base.rumblePulseMs, rumbleGapMs: base.rumbleGapMs, rumbleRange: base.rumbleRange };
+  const result = parseKneeSettingsFile(text, { modes: MODES, levels: kneeDifficulties, ranges, optional });
   if (!result.ok) { say(result.message); return false; }
   for (const mode of MODES) for (const level of kneeDifficulties) Object.assign(pairs[mode][level], result.pairs[mode][level]);
   for (const row of rows) row.redraw();
@@ -333,13 +338,17 @@ const steppers = [
   { label: "Fly-in time", key: "flyInMs", help: "How long the target takes to drop in.", step: 100, min: 100, max: 3000, unit: "ms", apply: relook },
   { label: "Speed", key: "speedScale", help: "How fast the target moves toward you.", step: .1, min: .3, max: 3, unit: "×", digits: 1, apply: relook },
   { label: "Size", key: "sizeScale", help: "How big the knee target looks.", step: .1, min: .4, max: 2.5, unit: "×", digits: 1, apply: relook },
-  { label: "Guide start", key: "guideStartMs", help: "VR rumble pacing: how long before the strike your hands should start sliding down to the knee. Never before the slam starts. The guide dots always show the whole line.", step: 100, min: 200, max: 4000, unit: "ms", apply: relook },
-  { label: "Guide curve", key: "guideCurve", help: "VR rumble pacing: 1 is a steady slide; higher holds high, then drops fast onto the knee at the last moment.", step: .1, min: .3, max: 4, unit: "", digits: 1, apply: relook },
+  { label: "Guide start", key: "guideStartMs", help: "How long before the strike the guide dots leave the ring centres and slam down to the knee. They never leave before the slam starts.", step: 100, min: 200, max: 4000, unit: "ms", apply: relook },
+  { label: "Guide curve", key: "guideCurve", help: "How the guide dots move during the slam: 1 is steady; higher keeps them by the rings, then drops them fast onto the knee at the last moment.", step: .1, min: .3, max: 4, unit: "", digits: 1, apply: relook },
   { label: "Ring hold", key: "holdDurationMs", help: "How long your hands must rest in the rings.", step: 10, min: 10, max: 400, unit: "ms", apply: retime },
   { label: "Slam time", key: "slamMs", help: "How long before the strike your hands start coming down.", step: 50, min: 200, max: 1200, unit: "ms", apply: retime,
     set: (p, v) => { p.slamMs = Math.min(v, p.ringLeadMs - 100); } },
   { label: "Hit window", key: "contactToleranceMs", help: "How far off the beat the strike can be and still count.", step: 10, min: 40, max: 300, unit: "ms", apply: retime },
   { label: "Closeness", key: "closeness", help: "How close your hands must stay to the rings and the path down.", step: .02, min: .1, max: .8, unit: "", digits: 2, apply: retime },
+  { label: "Rumble strength", key: "rumbleStrength", help: "VR only: how strongly each controller buzzes while its ring stays near its guide dots. 0 turns it off.", step: .05, min: 0, max: 1, unit: "", digits: 2, apply: relook },
+  { label: "Rumble pulse", key: "rumblePulseMs", help: "VR only: how long each buzz lasts.", step: 10, min: 10, max: 300, unit: "ms", apply: relook },
+  { label: "Rumble gap", key: "rumbleGapMs", help: "VR only: how often the buzz repeats while your ring stays near the dots.", step: 10, min: 20, max: 500, unit: "ms", apply: relook },
+  { label: "Rumble range", key: "rumbleRange", help: "VR only: how near your ring must stay to its guide dots to buzz.", step: .02, min: .04, max: .8, unit: "", digits: 2, apply: relook },
   { label: "Hand gap", key: "handSpreadAtKnee", help: "How far apart your hands end up at the knee.", step: .02, min: 0, max: .5, unit: "", digits: 2, apply: retime }
 ];
 /** @param {Stepper} s */

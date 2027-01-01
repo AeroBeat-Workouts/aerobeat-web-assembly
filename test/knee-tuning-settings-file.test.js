@@ -21,3 +21,11 @@ test("bad files are refused whole with a plain message", () => {
     assert.equal(result.ok, false); assert.match(/** @type {any} */ (result).message, new RegExp(words)); assert.match(/** @type {any} */ (result).message, /Nothing was changed/);
   }
 });
+
+test("a key added later may be missing from an older file and takes its default; a present bad value is still refused", () => {
+  const withRumble = { ...shape, ranges: { ...shape.ranges, rumbleStrength: { min: 0, max: 1 } }, optional: { rumbleStrength: .25 } };
+  const loaded = parseKneeSettingsFile(file({ schema: "aerobeat/knee_strike_tuning", version: 2, pairs }), withRumble);
+  assert.equal(loaded.ok, true); assert.equal(/** @type {any} */ (loaded).pairs.flow.Easy.rumbleStrength, .25);
+  const bad = { ...pairs, flow: { ...pairs.flow, Easy: { ...pairs.flow.Easy, rumbleStrength: 3 } } };
+  assert.equal(parseKneeSettingsFile(file({ schema: "aerobeat/knee_strike_tuning", version: 2, pairs: bad }), withRumble).ok, false);
+});

@@ -49,16 +49,31 @@ test("the knee strike editor's Ring lead sets the gap between the ring beat and 
     assert.equal(ringZ, timestampToWorldZ(p.holdStartMs, appear)); assert.equal(kneeZ, timestampToWorldZ(p.contactMs, appear));
     assert.ok(Math.abs((ringZ - kneeZ) - ringLeadMs * defaultRendererTuning.worldUnitsPerMs) < 1e-9, "gap on the lane equals the editor's ring lead");
     assert.equal(p.contactMs - p.descentStartMs, slamMs, "phases carry the editor's slam time");
-    // Guide dots: one line from each ring to the knee at every sampled moment (Derrick 6:33 PM ET Dec 31).
-    for (let now = appear; now < p.contactMs; now += Math.max(10, Math.round((p.contactMs - appear) / 30))) {
-      const parts = at(now), knee = parts.find((o) => o.assetId === "knee-strike/target-v1");
-      for (const side of ["left", "right"]) {
-        const ring = parts.find((o) => o.id.endsWith(`${side}-cue`)), dots = parts.find((o) => o.id.endsWith(`${side}-trail`)), [a, b] = dots.kneeTrailPoints;
-        for (const k of ["x", "y", "z"]) {
-          assert.ok(Math.abs(dots.position[k] + a[k] - ring.position[k]) < 1e-9, `first dot on the ring (${k}) at ${now}`);
-          assert.ok(Math.abs(dots.position[k] + b[k] - knee.position[k]) < 1e-9, `last dot on the knee (${k}) at ${now}`);
-        }
-      }
-    }
+    // Guide dots (Derrick 7:19 PM ET Dec 31): on the ring centre, following it, until the slam; then down onto the knee by contact.
+    const line = (now, look) => { const parts = buildGameplaySceneModel({ presentation: "boxing_collider", nowMs: now, targets: [], kneeEnabled: true, timingWindowAfterMs: 200, kneeHandSequences: [sequence], ...(look ? { kneePresentation: { sizeScale: 1, speedScale: 1, flyInHeightWorldUnits: null, ...look } } : {}) }).objects.filter((o) => o.targetId === "k");
+      const knee = parts.find((o) => o.assetId === "knee-strike/target-v1").position, ring = parts.find((o) => o.id.endsWith("left-cue")).position, dots = parts.find((o) => o.id.endsWith("left-trail"));
+      const start = { x: dots.position.x + dots.kneeTrailPoints[0].x, y: dots.position.y + dots.kneeTrailPoints[0].y, z: dots.position.z + dots.kneeTrailPoints[0].z };
+      const end = { x: dots.position.x + dots.kneeTrailPoints[1].x, y: dots.position.y + dots.kneeTrailPoints[1].y, z: dots.position.z + dots.kneeTrailPoints[1].z };
+      const reach = Math.hypot(knee.x - ring.x, knee.y - ring.y, knee.z - ring.z), got = Math.hypot(end.x - start.x, end.y - start.y, end.z - start.z);
+      assert.ok(Math.hypot(start.x - ring.x, start.y - ring.y, start.z - ring.z) < 1e-9, "dots start at the ring centre");
+      return reach === 0 ? 1 : got / reach; };
+    for (let now = appear; now <= p.descentStartMs; now += Math.max(10, Math.round((p.descentStartMs - appear) / 15))) assert.ok(line(now) < 1e-9, `dots on the ring centre before the slam at ${now}`);
+    assert.ok(Math.abs(line(p.contactMs) - 1) < 1e-9, "dots reach the knee at contact");
+    const mid = p.descentStartMs + slamMs / 2;
+    assert.ok(Math.abs(line(mid, { guideCurve: 1 }) - .5) < 1e-9 && Math.abs(line(mid, { guideCurve: 3 }) - .125) < 1e-9, "Guide curve changes the dot path");
+    if (slamMs > 200) assert.ok(line(p.contactMs - 150, { guideStartMs: 200 }) < line(p.contactMs - 150, { guideStartMs: 1500 }), "Guide start changes the dot path");
   }
+});
+
+test("VR rumble has its own settings, separate from the guide dot look (Derrick 7:19 PM ET Dec 31)", async () => {
+  const { pulseXrKneeGuide } = await import("../src/xr-hit-haptics.js");
+  assert.deepEqual(Object.keys(tuning.rumble).sort(), ["gapMs", "pulseMs", "range", "strength"]);
+  for (const key of Object.keys(tuning.rumble)) assert.ok(!(key in tuning.look), `${key} is not a dot look setting`);
+  const calls = [], renderer = { pulseXrHaptics: (hand, intensity, durationMs) => { calls.push([hand, intensity, durationMs]); return true; } };
+  let last = pulseXrKneeGuide(renderer, new Set(["left"]), 1000, { left: -Infinity, right: -Infinity }, { intensity: .6, durationMs: 90, everyMs: 200 });
+  last = pulseXrKneeGuide(renderer, new Set(["left"]), 1100, last, { intensity: .6, durationMs: 90, everyMs: 200 });
+  last = pulseXrKneeGuide(renderer, new Set(["left"]), 1200, last, { intensity: .6, durationMs: 90, everyMs: 200 });
+  assert.deepEqual(calls, [["left", .6, 90], ["left", .6, 90]], "strength, pulse and gap come from the rumble settings");
+  pulseXrKneeGuide(renderer, new Set(["left", "right"]), 5000, { left: -Infinity, right: -Infinity }, { intensity: 0, durationMs: 90, everyMs: 200 });
+  assert.equal(calls.length, 2, "strength 0 turns rumble off");
 });

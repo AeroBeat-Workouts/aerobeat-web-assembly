@@ -125,9 +125,9 @@ export function kneeGuideHandsInRange(sequences, songMs, guideProgress, pathRadi
  * @param {ReadonlySet<"left"|"right">} hands @param {number} nowMs
  * @param {Readonly<{left:number,right:number}>} lastPulseMs @returns {{left:number,right:number}}
  */
-export function pulseXrKneeGuide(renderer, hands, nowMs, lastPulseMs) {
-  const next = { ...lastPulseMs }, pulse = XR_KNEE_GUIDE_PULSE;
-  if (!Number.isFinite(nowMs)) return next;
+export function pulseXrKneeGuide(renderer, hands, nowMs, lastPulseMs, pulse = XR_KNEE_GUIDE_PULSE) {
+  const next = { ...lastPulseMs };
+  if (!Number.isFinite(nowMs) || !(pulse.intensity > 0)) return next;
   for (const hand of hands) {
     if (nowMs - next[hand] < pulse.everyMs && nowMs >= next[hand]) continue;
     renderer.pulseXrHaptics(hand, pulse.intensity, pulse.durationMs);

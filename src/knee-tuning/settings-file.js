@@ -7,8 +7,9 @@ export const KNEE_SETTINGS_SCHEMA = "aerobeat/knee_strike_tuning", KNEE_SETTINGS
 
 /**
  * @param {string} text The file's contents.
- * @param {{modes: readonly string[], levels: readonly string[], ranges: Readonly<Record<string, {min:number,max:number}>>}} shape
- * Every mode × level pair must carry exactly the keys in `ranges`, each a number inside its range.
+ * @param {{modes: readonly string[], levels: readonly string[], ranges: Readonly<Record<string, {min:number,max:number}>>, optional?: Readonly<Record<string, number>>}} shape
+ * Every mode × level pair must carry the keys in `ranges`, each a number inside its range. A key listed in
+ * `optional` (added after older files were saved) may be missing and then takes that default.
  * @returns {{ok:true,pairs:Record<string,Record<string,Record<string,number>>>}|{ok:false,message:string}}
  */
 export function parseKneeSettingsFile(text, shape) {
@@ -26,7 +27,7 @@ export function parseKneeSettingsFile(text, shape) {
       if (!pair || typeof pair !== "object") return { ok: false, message: `The file has no settings for ${mode} ${level}. Nothing was changed.` };
       const out = /** @type {Record<string,number>} */ ({});
       for (const key of keys) {
-        const value = pair[key], { min, max } = shape.ranges[key];
+        const value = pair[key] === undefined && shape.optional && key in shape.optional ? shape.optional[key] : pair[key], { min, max } = shape.ranges[key];
         if (typeof value !== "number" || !Number.isFinite(value)) return { ok: false, message: `${mode} ${level}: ${key} is missing or not a number. Nothing was changed.` };
         if (value < min || value > max) return { ok: false, message: `${mode} ${level}: ${key} ${value} is outside ${min}–${max}. Nothing was changed.` };
         out[key] = value;
