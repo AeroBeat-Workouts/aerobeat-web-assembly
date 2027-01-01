@@ -1,5 +1,13 @@
 # Voice Menu Control — zh3r4
 
+## Jan 1 — proposed third trial, pending approval
+
+1. Detect the end of “Hey Aero” in a rolling stream instead of classifying an entire clip. Train a small causal temporal convolution on the existing features, with one score per step and enough history for a complete phrase. Use known insertion times for isolated wakes and wakes followed immediately by commands. Mask uncertain boundaries; do not label command audio as a wake.
+2. Train against near misses (“hey” alone, “Aero” alone, similar phrases), commands without a wake and synthetic backgrounds. Mine false triggers only from training streams. Keep speakers separate across splits. Save validation scores, timestamps and per-speaker results so misses and false alarms can be diagnosed without touching test speech.
+3. Reject any candidate unless the same validation threshold reaches at least 90% on-time recall and fewer than one false wake per hour. Freeze timing, threshold and suppression before fresh held-out speech, including naturally joined commands. Require the same targets there. No microphone, command execution or Game changes in this trial.
+
+First local check: exercise the validation stop on all-miss, noisy and viable synthetic score streams. Confirm the old silent detector cannot advance. Before training, review the design with Derrick and confirm a new compute window with Backend3. No Spark D work without its explicit handoff. Never use Spark B. Keep the Voice branch separate from Experiments.
+
 **Decision, Dec 31: do not integrate the detector.** The second model missed all 450 held-out wakes. The validation rule chose a threshold that suppressed every timely detection. Coordinator bb75 accepted the NO-GO. Microphone integration remains off. No further Spark windows for zh3r4 until there is a new detector design. Before any held-out trial, require one validation threshold with at least 90% timely wake recall and fewer than one false trigger per hour. If none qualifies, stop at validation. Otherwise freeze the detector, threshold and suppression before testing on fresh held-out speech. Do not tune against this test set. Owner: 4e22.
 
 **Dec 30 history: no microphone integration.** bb75 agreed the detector misses too many wakes and triggers too often. All 2,862 clips passed after the window fix. Thirty epochs on Spark C (PyTorch 2.9.1 cu130, seed 28) exported two 24 × 24 × 5 convolutions and a 624-input classifier. Verified copied results, removed Spark scratch and returned C at 3:40 PM ET with 115 GiB available. Independent QA 8ff4fd00-a601-4f25-b74d-2f25957e3785 verified running to check the export, speaker split and results.
