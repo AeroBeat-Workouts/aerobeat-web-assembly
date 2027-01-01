@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**January 1, 7:10 AM ET — 29. `66iaw` #2605 staged only.** 9d8e released Chip at 7:08 AM ET. 81cf returned slot 2 to bb75 and reported an overrun: 12 browser starts rather than the two approved checks. The guard stopped two for load. Five candidate and five Latest runs finished. No more runs authorized.
+
+81cf checked all ten reports in `.review/cal28dm/op31proof/vr03-check` (60/60 assertions, no page errors, same four bookmark and leaderboard 404s throughout) and inspected candidate stereo captures at 9.9 and 29 seconds. These show parts of a synthetic Mixed fixture, not two complete songs. 9d8e reports 4% less allocation per frame in Flow and 5% less in Boxing. Boxing hits varied on both builds; identical scoring is not established by this playback. Await bb75’s decision on next Latest inclusion. No install. Step 28 awaits January 2 logs.
+
 **January 1, 6:50 AM ET — 29. VR allocation check in progress, no install.** For `66iaw` #2605 (9d8e), 81cf built `873588fe8` on Chip’s internal disk at `/home/derrick/aerobeat-kits/pub81/vr03r1/retained` (`CUpLgYsB`, 355 files). Focused checks passed 64/64. Stage 3 offline: 1,892 passed, 35 failed, two skipped. Every named outcome matched Latest `7a6ecba76` except the added passing VR snapshot test. This is not a green suite.
 
 6:51 AM ET: 81cf attempted all 62 unit stages separately on both builds. Each had 34 passing and 28 failing stages. Across named tests the candidate had 1,990 passes, 42 failures and three skips versus 1,989/42/3. No new named failures. Missing historical assets, supplier checkout differences, offline limits and a Vite import error limit coverage alongside actual assertion failures. See Pico `.review/cal28dm/op31proof/{vr03r1,glove02r1}-{dataonly-*.tap,vr03-stages.log}`.
