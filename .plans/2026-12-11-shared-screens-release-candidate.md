@@ -1,5 +1,23 @@
 # Latest shared-screen release candidate
 
+**January 1, 1:58 PM ET — 34 complete.** Standalone guide5 served `c06bface` / `BP2xi9XN`. Verified 309 staged checksums before upload and switch, 309 origin matches, four public matches. Latest unchanged 355/355. Prior HTML `20d487bf` and all old assets retained. QA confirmed desktop hit within 0.44 ms and VR guides, not VR scoring (last capture 43 ms before contact).
+
+**33 in progress — `3gz8v`, assigned 81cf.**
+
+Problem: Derrick wants bombs and walls to follow notes during lane changes.
+Observed symptom: `c95fd9d` explicitly skips both in `laneSwitchGlass`; early visibility inferred from source, not yet reproduced on device.
+Root cause: Half/Full frames reach `lanePreview` then `laneSwitchGlass`. Skipped target IDs never enter the opacity map, so `previewTracks` neither removes nor fades them.
+Evidence: renderer-facade.js:1705–1715,1740–1744. The trigger separately excludes departing hazards by design.
+Failed approaches: `44e4858` tested only icons. Changing the trigger would incorrectly delay the swap. A second possible issue is missing spawn or target IDs; inspect real scene output rather than assume parity.
+Corrective action: after reproducing, include incoming hazards in the same map without changing trajectory, judging or Normal.
+Verification test: add incoming and departing hazards to the 42/72 fixture at 8899/8900/9075/9250 ms. Require red before patch, then hidden, airborne unchanged, landed half then full opacity. Check staged VR and Guest.
+Related files/components: renderer-facade.js, gameplay-scene-model.js and validate-gameplay-lane-frame.js.
+Remaining uncertainty: whether actual wall materials and bomb parts honor the same alpha. Check rendering before acceptance.
+
+**January 1, 1:56 PM ET — 33 and 34 in progress.** 81cf owns the #2654 (`m07k2.4`) follow-up. Match incoming bombs and walls to the note reveal at swap, including the 350 ms fade. Confirm the new ticket after restart, then verify red/green, Half and Full emulated VR, staged Guest and fresh review on the combined `4a0353441` candidate. Document the result here and request a separate install decision. No Latest switch.
+
+34. `ffqhu` guide5: bb75 approved only the standalone knee review page after 5824’s Slam 200 and VR rerun. Original HTML `20d487bf` retained. Verify 309 files before upload and switch, preserve prior assets and check served bytes. Fresh QA `d16335aa-88d3-4dd2-b461-14a6bf2c11d2` verified running to inspect contact and VR captures. Evidence `.review/cal28dm/guide5-proof` and `.knee-lead/shots/rings/ringsg5{,xr}`.
+
 **January 1, 1:27 PM ET — 32 complete, `iywif` #2696.** Moto `b7d222563` / `BJg3jOtr` published at 1:26:52 PM ET. Index `d896ff020` published at 1:27 PM ET. Latest, Live and the pending install stayed untouched. Chip passed 31/31 tests. Guest Webcam Home showed current tracking at 480 px and 14.4 fps on both builds, no page errors. At identical 1280×720 display size and device scale 2, Latest drew 2560×1440 and Moto drew 1920×1080. Fresh independent review of both Home captures and the adjacent cards found no actionable issue. This was offline synthetic Webcam, not phone performance. Derrick’s phone comparison remains #2515.
 
 81cf returned slot 2 at 1:25 PM ET. All 355 checksums were rechecked before upload and before switching. All 359 origin objects including four retained assets, seven public files and both index routes matched. Evidence `.review/cal28dm/moto01r1/{build.log,latest.png,moto.png,index.png,install.log,navigation.log}`. Rollback `motocam31r1` verified. Next: scheduled January 2 Daily logs for #2686.
