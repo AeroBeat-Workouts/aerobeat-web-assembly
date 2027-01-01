@@ -34,8 +34,8 @@ export function songChartChoice(map, settings, edit) {
 }
 
 /** 2ggmz: a playlist BeatSaver level is offered only when some song stores it, or a
- * song's stored levels are still unknown. Songs play their own chart in Flow, so this
- * ignores the mode and modifier axes that limit an individual song picker.
+ * song's stored levels are still unknown. Songs play their own chart in Flow, so this,
+ * like each song's picker, ignores the mode, lane and knee axes.
  * d1bk7: a song skipped in song edit does not play, so it offers no level. */
 export function playlistBeatsaverLevels(maps, songEdits) {
   const stored = maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed && !songEdits?.get(map)?.skipped);
