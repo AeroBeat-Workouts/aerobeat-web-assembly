@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 31, 10:51 PM ET — Review index published.** `z0334` #2681: Assembly main `33f955c12`. 81cf rechecked the index checksum immediately before the conditional upload. Both `/review/` and `/review/index.html` matched the committed HTML. Only Equipment Swap, Portrait gameplay camera and Provider swap links were removed. All destinations remain. Moto opens with `?cvDispatch=current`. Evidence: `.review/cal28dm/motocam31r1/navigation-installed.log`. Daily owner notified before and after. No Live or Latest changes.
+
+**Next:** Keep the Daily freeze. Once 4a82 confirms release, coordinate `7jafd` #2671 with 4e22. Restack on the current Latest pins, check Webcam Boxing with synthetic Pro and verify Guest Flow separately. Keep #2676 comparisons stopped; the older Mouse profile’s fetch error remains unexplained.
+
 **10:01 PM ET — Latest Game and Moto checks complete.** 81cf owns `z0334` #2681. The read-only check of `33f955c12`, the current review page and the exact Moto URL passed. After 10:45 PM ET or tomorrow, recheck the checksum and publish only the review index. Verify both index URLs, add Moto and remove only the three requested links, not their destinations. Keep Live and Latest unchanged through Daily. Resume `7jafd` #2671 with 4e22 after the freeze.
 
 - `0dqrk`: installed Guest on `424ab4a` passed 36/36 Hard and Expert checks with synthetic inputs across desktop and emulated VR. Aqua desktop passed 3/3. Phone automation passed 2/3 because it checked the top bar. The open-menu screenshot in `evidence/0dqrk-installed` shows matching white fullscreen, recenter and sound icons. a707 closed the ticket. `lvcer` #2678 also closed.
