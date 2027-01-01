@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**January 1, 5:55 AM ET — Gloves staged, not installed.** `7jafd` #2671: bb75 assigned Chip slot 2 and approved Latest Game only if checks pass before 11:00 PM ET. Internal build `ec28c280d` / UI `8a7e4be` passed 83/83 focused checks. The separate aftermath assertion fails identically on `424ab4a2` and this candidate. Staged Flow passed 44/44 across flat and emulated VR. Offline synthetic Pro Webcam Boxing reached 9.52 seconds with two gloves in all 575 playing samples and 200 ms easeOut. Evidence: `.review/cal28dm/glove01r1/{compare.log,qa1.log,qa1}` and `.review/webcam27/queued31/ease/run03/proof`.
+
+Fresh QA `84f90b5c-c863-473d-9df0-042bf609fb11` confirmed running: inspect export parity, motion and actual staged captures. If clear, 81cf notifies Daily, rechecks rollback `424ab4a2` and all 355 candidate files immediately before installing. a707 confirmed installed Guest Flow availability after slot handoff. Derrick tests physical Boxing. Separately, trace Daily’s first-song Boxing request failures with 4a82 before classifying them. No Live changes.
+
 **January 1, 5:39 AM ET — Daily released; glove candidate ready for staging.** 4a82 reported 20/20 workouts and 80/80 songs on Latest and a passing Live Guest check. Freeze lifted at 5:35 AM ET. Next block starts 11:00 PM ET. No Live changes.
 
 `7jafd` #2671: 4e22 rebased the tuner onto `424ab4a2` / UI `8a7e4be`. 81cf verified the pushed candidate `ec28c280d` (tree `0ac70cde7`), ancestry and clean diff. Owner reports 48/48 parity checks and a known live-state assertion failure. Confirm that failure against the parent. Await bb75’s Chip assignment. 81cf stages on internal disk and checks flat and emulated VR. 4e22 checks offline synthetic Pro Webcam Boxing. Require fresh review, rollback and checksum checks before any Latest installation. Installed Guest tests are Flow only. Derrick tests Boxing.
