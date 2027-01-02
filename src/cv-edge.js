@@ -31,9 +31,22 @@ export function mountCvPanel(id) {
   return panel;
 }
 
-/** @param {() => any} getCv */
-export function mountCvReadout(getCv, {enabled, edge, dispatch} = cvExperiment) {
+/**
+ * @param {() => any} getCv
+ * @param {ReturnType<typeof parseCvEdge>} [experiment]
+ * @param {() => WebGL2RenderingContext | undefined} [getGl]
+ */
+export function mountCvReadout(getCv, experiment = cvExperiment, getGl) {
+  const {enabled, edge, dispatch} = experiment;
   if (!enabled) return;
+  function bufferLine() {
+    const gl = getGl?.();
+    if (!gl || !('clientWidth' in gl.canvas)) return '';
+    const {clientWidth: w, clientHeight: h} = gl.canvas;
+    const {drawingBufferWidth: width, drawingBufferHeight: height} = gl;
+    if (!w || !h || !width || !height) return '';
+    return `\nGL ${width}×${height} · CSS ${w}×${h} · ${(width / w).toFixed(2)}×`;
+  }
   const panel = mountCvPanel('cv-edge-readout');
   if (dispatch) {
     panel.style.maxWidth = 'calc(100vw - 30px)';
@@ -59,7 +72,7 @@ export function mountCvReadout(getCv, {enabled, edge, dispatch} = cvExperiment) 
     const time = performance.now();
     if (!stats?.running || !stats.transferWidth) {
       samples.length = 0;
-      if (time >= nextPaint) { panel.textContent = label; nextPaint = time + 500; }
+      if (time >= nextPaint) { panel.textContent = label + bufferLine(); nextPaint = time + 500; }
       return;
     }
     const count = stats.poseFrameCount;
@@ -88,9 +101,9 @@ export function mountCvReadout(getCv, {enabled, edge, dispatch} = cvExperiment) 
       const inference = stats.runtimeInferenceDurationMs;
       panel.textContent = `${label} · ${rate.toFixed(1)} fps\n` +
         `Median pose age: ${median} ms${origin ? ` (${origin})` : ''}\n` +
-        `Inference: ${Number.isFinite(inference) ? inference.toFixed(1) : '—'} ms`;
+        `Inference: ${Number.isFinite(inference) ? inference.toFixed(1) : '—'} ms` + bufferLine();
     } else {
-      panel.textContent = `${label} · ${stats.sourceWidth}×${stats.sourceHeight}→${stats.transferWidth}×${stats.transferHeight}\n${rate.toFixed(1)} fresh poses/s · median ${median} ms`;
+      panel.textContent = `${label} · ${stats.sourceWidth}×${stats.sourceHeight}→${stats.transferWidth}×${stats.transferHeight}\n${rate.toFixed(1)} fresh poses/s · median ${median} ms` + bufferLine();
     }
   }
   sample();

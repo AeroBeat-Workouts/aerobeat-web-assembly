@@ -63,13 +63,21 @@ test('comparison separates pose age by origin from runtime inference', t => {
   t.mock.method(performance, 'now', ()=>now);
   const stats = {running:true, transferWidth:480, poseFrameCount:1,
     poseCaptureTimeMs:900, posePresentationTimeMs:990, runtimeInferenceDurationMs:12.5};
-  mountCvReadout(()=>({getPerformanceSample:()=>stats}), parseCvEdge('?cvDispatch=newest'));
+  const gl = {drawingBufferWidth:540, drawingBufferHeight:1200, canvas:{clientWidth:360, clientHeight:800}};
+  mountCvReadout(()=>({getPerformanceSample:()=>stats}), parseCvEdge('?cvDispatch=newest'), ()=>gl);
+  assert.match(panel.textContent, /GL 540×1200 · CSS 360×800 · 1\.50×$/);
+  gl.drawingBufferWidth = 720;
+  gl.drawingBufferHeight = 1600;
+  now = 1499;
+  tick();
+  assert.match(panel.textContent, /1\.50×$/);
   assert.equal(panel.style.bottom, 'auto');
   assert.match(panel.textContent, /100 ms \(capture\)/);
   now = 1500;
   Object.assign(stats, {poseFrameCount:6, poseCaptureTimeMs:null, posePresentationTimeMs:1480});
   tick();
   assert.match(panel.textContent, /CV newest · 480 px · 10.0 fps\nMedian pose age: 20 ms \(presentation\)\nInference: 12.5 ms/);
+  assert.match(panel.textContent, /GL 720×1600 · CSS 360×800 · 2\.00×$/);
   now = 2000;
   stats.posePresentationTimeMs = 1960;
   tick();

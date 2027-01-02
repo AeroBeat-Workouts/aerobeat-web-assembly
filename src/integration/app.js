@@ -449,7 +449,7 @@ let starting = false;
 const compareDraws = cvExperiment.dispatch && new URLSearchParams(location.search).get('cvRender') === 'compare';
 const setCvReadoutXr = compareDraws
   ? mountRenderProbe(() => game.graph?.cv, () => state.mode === 'menu' && vertical.route === 'home' && !starting && !menu?.xr?.active ? menu?.app : null, cvExperiment.dispatch)
-  : mountCvReadout(() => game.graph?.cv);
+  : mountCvReadout(() => game.graph?.cv, cvExperiment, () => menu?.app.graphicsDevice?.gl);
 /** Keeps the game's own files on the device, only while the menu is open. */
 const offlineOpening = createOfflineOpening({ mayStore: () => state.mode === "menu" && !starting });
 // Only a saved non-default world needs the bounded tier lookup before first paint.
