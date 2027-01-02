@@ -18,6 +18,7 @@ import { createThemeRegistry, createThemeSwitcher } from '../src/menu/themes.js'
 import aqua from '@aerobeat/theme-frutiger-aqua';
 import aero from '@aerobeat/theme-frutiger-aero';
 import { DEFAULT_THEME_ID, readAthleteThemeId, resolveTheme } from '../src/integration/theme-picker.js';
+import { themeEquippable } from '../src/integration/theme-locks.js';
 
 const source = await readFile(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 function hook(name) {
@@ -81,7 +82,7 @@ function host(rows = new Map()) {
     accountChoices: () => null, currentProfileIcon: () => undefined,
     applyCaptureAccount: async () => {}, fetchPremiumPlaylists: async () => [], inbox: { load: async () => [] },
     settingsPlace: () => ({}), compactLibraryPlace: () => ({}), premiumPlaces: () => [], privacyPlace: () => ({}),
-    myMusic: { owner: null, refresh: async () => {}, dispose() {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
+    myMusic: { owner: null, refresh: async () => {}, dispose() {} }, applyHomeTheme: async () => {}, refreshThemeAwards: async () => {}, refreshOwnBirthday: async () => {},
     friendsCtl: { state: { me: null }, refresh: async () => {} }, overlays: null, syncFriendsOverlays() {}, sms: { open: false }, setup: {},
     showAgePlace: async () => {}, showHandlePlace: async () => {},
   });
@@ -681,7 +682,7 @@ for (const disposeOwner of [false, true]) test(`delayed signed-in home theme ${d
   registry.register(aqua); registry.register(aero);
   h.rows.set('aerobeat.athleteThemeId', aero.id);
   Object.assign(h.auth, { signedIn: true, tier: 'paid', athlete: { athleteId: 'adult', ageRequired: false, friends: { ageBand: 'adult' } } });
-  Object.assign(h.context, { registry, DEFAULT_THEME_ID, resolveTheme, readAthleteThemeId,
+  Object.assign(h.context, { registry, DEFAULT_THEME_ID, resolveTheme, readAthleteThemeId, themeEquippable, currentThemeAwards: () => null,
     themeCatalog: JSON.parse(await readFile(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
     pickerStorage: () => ({ getItem: key => h.rows.get(key) ?? null }),
     applyCaptureAccount: () => account });

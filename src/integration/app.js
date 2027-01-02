@@ -83,9 +83,9 @@ import { renderRemovedPlaylistV2, renderDestinationV2, renderAudioV2, renderAvat
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
-import { renderThemeCollectionV2 } from "./settings-v2.js";
 import { renderSettingsAchievementsV2 } from "./settings-achievements-v2.js";
-import { readSettingsAchievements } from "./settings-achievements-read.js";
+import { readMyAchievements, readSettingsAchievements } from "./settings-achievements-read.js";
+import { knownThemeAwards, themeEquippable, themeLockRows } from "./theme-locks.js";
 import { renderSettingsMultiplayerV2 } from "./settings-multiplayer-v2.js";
 import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel, songAudioPreviewState, songChartChoice, playlistBeatsaverLevels, playlistCharts } from "./preview-screen-model.js";
@@ -619,7 +619,7 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-more", "settings-friends", "privacy-policy", "info", "history", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game,
@@ -639,7 +639,7 @@ function bindRound5(m) {
     () => {
       if (state.mode !== "menu") return;
       if (!m.xr.active && host.screen?.reframe?.()) return;
-      if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false, syncedGameplay;
@@ -2737,7 +2737,7 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -3072,7 +3072,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history"].includes(route)) {
+    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-more", "settings-friends", "privacy-policy", "info", "history"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
@@ -3088,23 +3088,19 @@ function showRound5(route, supplied = null, actions = null) {
       else if (route === "achievements") {
         const owner = auth.athlete;
         let mounted = true;
-        screen = renderSettingsAchievementsV2(kit, menuIdentityView({}), navigation);
+        // A theme lock's View achievement link focuses its card once.
+        const focusId = vertical.achievementsFocusId;
+        vertical.achievementsFocusId = undefined;
+        screen = renderSettingsAchievementsV2(kit, menuIdentityView({ focusId }), navigation);
         const achievementsScreen = screen;
         const remove = screen.remove.bind(screen);
         screen.remove = () => { mounted = false; remove(); };
         if (owner) void readSettingsAchievements({
           request: path => auth.api.request(path),
           isCurrent: () => mounted && auth.athlete === owner && vertical.route === route,
-          publish: achievements => achievementsScreen.update(menuIdentityView({ achievements })),
+          publish: achievements => achievementsScreen.update(menuIdentityView({ achievements, focusId })),
           unavailable: () => say("Could not load achievements. Open Achievements again to retry."),
         });
-      }
-      else if (route === "settings-rewards") {
-        const current = registry.current().id;
-        screen = renderThemeCollectionV2(kit, menuIdentityView({
-          currentThemeId: current === DEFAULT_THEME_ID ? 'aqua' : current,
-          collection: 'unavailable',
-        }), navigation);
       }
       else if (route === "multiplayer") {
         const athlete = auth.athlete;
@@ -3175,8 +3171,28 @@ function showRound5(route, supplied = null, actions = null) {
       else if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
         ...navigation, back: () => showRound5("settings"), setCameraControls,
       });
-      else if (route === "themes") screen = renderThemesV2(kit, themesView(), { ...navigation, imageFor: (url) => imageFor(url),
-        back: () => showRound5("settings"), select: (id) => { void selectThemeRow(id); } });
+      else if (route === "themes") {
+        // Awards are server truth. Keep the same account's last good read while re-reading.
+        const owner = auth.athlete, ownerId = owner?.athleteId ?? null;
+        let mounted = true;
+        if (!ownerId) vertical.themeAwards = null;
+        else if (vertical.themeAwards?.owner !== ownerId || vertical.themeAwards.status !== "ready") vertical.themeAwards = { owner: ownerId, status: "loading" };
+        screen = renderThemesV2(kit, themesView(), { ...navigation, imageFor: (url) => imageFor(url),
+          back: () => showRound5("settings"), select: (id) => { void selectThemeRow(id); },
+          viewAchievement: (id) => { vertical.achievementsFocusId = id; showRound5("achievements"); } });
+        const themesScreen = screen;
+        const remove = screen.remove.bind(screen);
+        screen.remove = () => { mounted = false; remove(); };
+        if (owner) void readMyAchievements({
+          request: path => auth.api.request(path),
+          isCurrent: () => mounted && auth.athlete === owner && vertical.route === route,
+          publish: body => { vertical.themeAwards = { owner: ownerId, status: "ready", body }; themesScreen.update(themesView()); void unequipUnearnedTheme(); },
+          unavailable: () => {
+            vertical.themeAwards = { owner: ownerId, status: "failed" }; themesScreen.update(themesView());
+            say("Could not load your theme rewards. Open Theme again to retry.");
+          },
+        });
+      }
       else if (route === "privacy") {
         vertical.publicSharing = undefined;
         void syncPublicSharing();
@@ -3256,7 +3272,6 @@ function showRound5(route, supplied = null, actions = null) {
         multiplayer: () => showRound5("multiplayer"),
         icon: auth.athlete ? undefined : () => showRound5("icon"),
         weekly: () => showRound5("weekly-goal"),
-        themes: () => showRound5("settings-rewards"),
         theme: () => showRound5("themes"),
         data: () => showRound5("settings-more"),
         [CAMERA_MENU_CONTROLS_SETTING.id]: () => showRound5("camera-menu-controls"),
@@ -3373,17 +3388,24 @@ function readBeatEffects() {
   } catch { /* Retain a migrated choice even when saving is blocked. */ }
   return enabled;
 }
+/** This account's server award facts, or null while unknown (guest, loading, failed). */
+function currentThemeAwards() {
+  return knownThemeAwards(vertical.themeAwards, auth.athlete?.athleteId);
+}
 function themesView() {
   const picker = isThemePickerTier(state.athleteTier);
-  const rows = publishedThemeRows().map((row) => ({ ...row, locked: false, sub: "" }));
+  const rows = themeLockRows(publishedThemeRows().map((row) => ({ ...row, sub: "" })),
+    { tier: state.athleteTier, awards: currentThemeAwards(), signedIn: Boolean(auth.athlete) });
   return menuIdentityView({ rows, switchLocked: !picker, currentId: registry.current().id,
     me: state.athleteTier === null ? null : { tier: state.athleteTier },
     saving: Boolean(vertical.themeSaving), error: vertical.themeError || "" });
 }
 async function selectThemeRow(id) {
-  if (vertical.themeSaving || state.mode !== "menu" || !publishedThemeRows().some((row) => row.id === id)) return;
+  const row = vertical.themeSaving || state.mode !== "menu" ? null : themesView().rows.find((entry) => entry.id === id);
+  // Locked (unearned, or awards unknown) never switches; the screen shows how to unlock it.
+  if (!row || row.locked) return;
   vertical.themeError = "";
-  if (!isThemePickerTier(state.athleteTier)) {
+  if (row.proLocked || !isThemePickerTier(state.athleteTier)) {
     vertical.themeError = "Switching themes is a Premium feature."; refreshRound5(); return;
   }
   if (id === registry.current().id) {
@@ -3394,6 +3416,29 @@ async function selectThemeRow(id) {
   }
   vertical.themeSaving = true; refreshRound5();
   try { await switcher.show(id); }
+  catch (error) { vertical.themeError = message(error); }
+  finally { vertical.themeSaving = false; syncKitTheme(); refreshRound5(); }
+}
+/** Home wears a saved non-default theme only once this account's awards include it. */
+async function refreshThemeAwards() {
+  const owner = auth.athlete, ownerId = owner?.athleteId ?? null;
+  const saved = readAthleteThemeId(pickerStorage());
+  if (!ownerId || !isThemePickerTier(state.athleteTier) || !saved || saved === DEFAULT_THEME_ID) return;
+  const known = () => vertical.themeAwards?.owner === ownerId && vertical.themeAwards.status === "ready";
+  if (known()) return;
+  await readMyAchievements({
+    request: path => auth.api.request(path),
+    isCurrent: () => auth.athlete === owner && !known(),
+    publish: body => { vertical.themeAwards = { owner: ownerId, status: "ready", body }; void unequipUnearnedTheme(); },
+    unavailable: () => {},
+  });
+}
+/** A worn personal theme the server says is not earned falls back to Aqua; the saved choice is kept. */
+async function unequipUnearnedTheme() {
+  const worn = registry.current().id;
+  if (vertical.themeSaving || state.mode !== "menu" || worn !== readAthleteThemeId(pickerStorage()) || themeEquippable(worn, currentThemeAwards())) return;
+  vertical.themeSaving = true; refreshRound5();
+  try { await switcher.show(DEFAULT_THEME_ID); }
   catch (error) { vertical.themeError = message(error); }
   finally { vertical.themeSaving = false; syncKitTheme(); refreshRound5(); }
 }
@@ -4121,7 +4166,7 @@ function billingRows(tier, status = null) {
   // recorded, or the read failed) show both, so a subscribed admin is never offered only a second checkout.
   const known = typeof status?.status === "string", live = known && !["canceled", "incomplete_expired"].includes(String(status?.status));
   const subscribe = { id: "upgrade", category: "billing", label: admin ? "Subscribe to Pro" : "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" };
-  return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? billingLine(status) ?? "Pro features unlocked" : "Free · Pro unlocks trends, every theme and more", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
+  return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? billingLine(status) ?? "Pro features unlocked" : "Free · Use earned themes and see trends with Pro", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
     ...(admin ? (!known ? [manage, subscribe] : live ? [manage] : [subscribe]) : [pro ? manage : subscribe])];
 }
 /** bfbg.37: the real Stripe renewal or end date, or null when unknown (no invented dates).
@@ -4146,7 +4191,7 @@ function showPremiumTip(kit, message) {
   if (!round5Host?.active || round5Host.kit !== kit || state.mode !== "menu" || premiumTip?.isOpen()) return;
   const centre = kit.layout?.homeCentre;
   premiumTip = modalPopup({ kit, menu }, { name: "premium-tip", ...(centre ? { x: centre.x, y: centre.y } : {}), w: Math.min(560, centre?.w ?? 560), frontFacing: Boolean(menu.xr.active), columns: 2,
-    message: `${message}. Pro unlocks trends, every theme and more for $5 a month.`,
+    message: `${message}. Use earned themes and see trends with Pro for $5 a month.`,
     rows: [{ key: "later", label: "Not now" }, { key: "upgrade", label: "Upgrade", primary: true }],
     onSelect: key => {
       if (key !== "upgrade") return;
@@ -4204,7 +4249,7 @@ async function finishBillingReturn() {
   await shown();
   if (auth.athlete?.athleteId !== id) return;
   if (billingReturn === "portal") { if (vertical.route === "account") void showAccountPlace(); return; }
-  say(isPremium(auth.tier) ? "Welcome to Pro! All unlocked." : "Paid. Pro unlocks shortly.");
+  say(isPremium(auth.tier) ? "Welcome to Pro!" : "Paid. Pro unlocks shortly.");
 }
 void finishBillingReturn();
 
@@ -4304,7 +4349,9 @@ async function applyPlaylistTheme(playlist, xr, useTheme) {
 
 /** @param {string | null} athleteThemeId */
 function resolveHomeTheme(athleteThemeId) {
-  return resolveTheme({ context: "home", athleteTier: state.athleteTier, athleteThemeId, catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
+  // Known awards without this theme: wear the default, keep the saved choice.
+  const earned = themeEquippable(athleteThemeId, currentThemeAwards());
+  return resolveTheme({ context: "home", athleteTier: state.athleteTier, athleteThemeId: earned ? athleteThemeId : null, catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
 }
 
 /** Home and menus: a paid athlete's personal theme, else the default; never replace an active run. */
@@ -4386,6 +4433,7 @@ async function applyAthlete() {
   }
   void myMusic.refresh(path => backgroundRead(path, undefined, { screens: ["library", "create"] }));
   await applyHomeTheme();
+  void refreshThemeAwards();
   await refreshOwnBirthday().catch(() => {});
   friendsCtl ??= createFriendsController({ api: auth.api });
   void friendsCtl.refresh((name, send) => backgroundRead(`friends/${name}`, send,

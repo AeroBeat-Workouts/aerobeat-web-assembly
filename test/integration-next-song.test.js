@@ -29,6 +29,7 @@ import { serverFinalFixture } from "./server-final-fixture.js";
 import { createAeroContentRuntime } from "@aerobeat/web-content";
 import * as gameplaySelection from "../src/gameplay-mode-selection.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, resolveTheme } from '../src/integration/theme-picker.js';
+import { themeEquippable } from '../src/integration/theme-locks.js';
 const themeCatalog = JSON.parse(readFileSync(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8'));
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -452,7 +453,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
     previewChoices: () => choices, gameplayMode: () => 'flow', getGameSetupSnapshot: () => ({ kneeStrikesEnabled: choices.knees }), setGameSetupSnapshot: setup => setups.push(setup),
     getAudioMixSnapshot: () => ({ musicVolume: 1, sfxVolume: 1 }), imageFor: value => value ?? null,
     applyPlaylistTheme: async () => { if (playlistTheme) world = playlistTheme; }, stopMenuCamera() {}, showHosted() {}, say: note => notes.push(note), message: error => error.message,
-    resolveTheme, readAthleteThemeId, themeCatalog, DEFAULT_THEME_ID,
+    resolveTheme, readAthleteThemeId, themeEquippable, currentThemeAwards: () => null, themeCatalog, DEFAULT_THEME_ID,
     registry: { current: () => ({ id: world }), get: id => ({ id }) }, switcher: { show: async id => { switches.push(id); world = id; } },
     syncDifficulty() {}, flatUi, leaveRound5() {}, kitHost: null, mountFlatGameplay: run => mounts.push(run),
     showFlatGameplay: (phase, view) => { flatUi.phase = phase; flatUi.view = view; views.push({ phase, view }); },

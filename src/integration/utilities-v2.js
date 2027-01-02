@@ -14,7 +14,11 @@ export function renderThemesV2(kit, initial, actions) {
     return { themes: rows.map(r => ({ id: r.id, label: r.label, description: r.description ?? undefined,
       focusY: r.focusY, fallbackColors: r.gradient,
       decodedCover: r.previewImage ? actions.imageFor?.(r.previewImage, () => shell?.update()) ?? null : null,
-      selected: r.id === selected, current: r.id === v.currentId, disabled: Boolean(r.disabled) })),
+      selected: r.id === selected, current: r.id === v.currentId, disabled: Boolean(r.disabled),
+      // Award lock and Pro lock are separate host facts (theme-locks.js); the screen draws both.
+      ...(r.lock ? { lock: { achievementId: r.lock.achievementId, name: r.lock.name, howTo: r.lock.howTo,
+        ...(r.lock.progress ? { progress: r.lock.progress } : {}), ...(r.lock.signIn ? { signIn: true } : {}) } } : {}),
+      proLocked: r.proLocked === true })),
       disabled: busy, switchLocked: v.switchLocked === true,
       switchDisabled: busy || typeof v.switchLocked !== 'boolean' || !chosen || chosen.locked !== false || Boolean(chosen.disabled),
       // Outcome copy never doubles as policy or permanently disables retries.
@@ -25,6 +29,7 @@ export function renderThemesV2(kit, initial, actions) {
     request => ({
       selectTheme: id => { selected = id; shell.update(); },
       switchTheme: actions.select && ((id, p, input) => request(actions.select, id, p, input)),
+      viewAchievement: actions.viewAchievement && (id => request(actions.viewAchievement, id)),
     }));
   return shell;
 }

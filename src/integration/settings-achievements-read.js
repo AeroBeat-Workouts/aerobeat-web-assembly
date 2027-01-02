@@ -1,6 +1,7 @@
 // @ts-check
 // Read-only: the server owns awards; a removed/account-switched screen cannot publish.
-export async function readSettingsAchievements({ request, isCurrent, publish, unavailable }) {
+/** Publishes the whole GET /v1/me/achievements body (earnedThemeIds, canEquipRewards, ...). */
+export async function readMyAchievements({ request, isCurrent, publish, unavailable }) {
   try {
     const { status, body } = await request('/v1/me/achievements');
     if (!isCurrent()) return;
@@ -8,8 +9,13 @@ export async function readSettingsAchievements({ request, isCurrent, publish, un
       unavailable();
       return;
     }
-    publish(body.achievements);
+    publish(body);
   } catch {
     if (isCurrent()) unavailable();
   }
+}
+
+/** Settings -> Achievements needs only the achievement rows. */
+export function readSettingsAchievements({ publish, ...rest }) {
+  return readMyAchievements({ ...rest, publish: body => publish(body.achievements) });
 }

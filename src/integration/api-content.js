@@ -957,7 +957,15 @@ export function activityBody(event) {
 export function recordActivity(api, event) {
   if (!api.signedIn) return;
   const body = activityBody(event);
-  if (body) return api.postJson("/v1/activity", body).catch(() => {});
+  if (!body) return;
+  let query = "";
+  if ('context' in body && body.context === 'workout') {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz) query = `?tz=${encodeURIComponent(tz)}`;
+    } catch { /* The server uses UTC if the browser has no time zone. */ }
+  }
+  return api.postJson(`/v1/activity${query}`, body).catch(() => {});
 }
 
 // ---------------------------------------------------------------------------

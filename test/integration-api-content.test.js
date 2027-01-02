@@ -1187,6 +1187,13 @@ test('playlistFinished posts leaderboard only on complete signed-in activity', a
   await api.playlistFinished(playlist, { ...finish, completionId: undefined });
   const workout = { ...base, partial: false, context: 'workout', completionId };
   const ranked = { ...workout, leaderboard };
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  for (const { url, method, body } of transport.calls) {
+    const request = new URL(url);
+    assert.equal(method, 'POST');
+    assert.equal(request.pathname, '/v1/activity');
+    assert.deepEqual([...request.searchParams], body.context === 'workout' ? [['tz', tz]] : []);
+  }
   assert.deepEqual(transport.calls.map(call => call.body), [ranked, { ...base, partial: true }, ranked,
     { ...workout, score: { points: 36 } }, { ...base, partial: false }]);
 });

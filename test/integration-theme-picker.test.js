@@ -15,6 +15,8 @@ import winter from '@aerobeat/theme-winter-holidays';
 import newYears from '@aerobeat/theme-new-years';
 import { isThemeCatalog, themeCatalogProblems } from "@aerobeat/web-contracts/theme-kit-contracts";
 import { ATHLETE_THEME_STORAGE_KEY, DEFAULT_THEME_ID, PLAYLIST_THEME_TOGGLE_STORAGE_KEY, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "../src/integration/theme-picker.js";
+import { knownThemeAwards, themeEquippable, themeLockRows } from "../src/integration/theme-locks.js";
+import { readMyAchievements } from "../src/integration/settings-achievements-read.js";
 
 /** @type {import("../src/integration/theme-picker.js").ThemeCatalog} */
 const catalog = JSON.parse(readFileSync(new URL("../src/integration/theme-catalog.json", import.meta.url), "utf8"));
@@ -132,7 +134,7 @@ test("playlist theme toggle: per playlist, paid only to set, kept whatever the t
 });
 
 const hostSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-function themeHost(tier, xr = true, storage = memoryStorage()) {
+function themeHost(tier, xr = true, storage = memoryStorage(), athlete = tier === null ? null : { athleteId: `athlete-${tier}` }) {
   const registry = createThemeRegistry({ defaultId: DEFAULT_THEME_ID, storage: null });
   for (const theme of [aqua, aero, winter, newYears]) registry.register(theme);
   const switches = [];
@@ -141,9 +143,11 @@ function themeHost(tier, xr = true, storage = memoryStorage()) {
   const f = { themeWorlds, themeCatalog: catalog, registry, vertical: { route: 'themes' }, state: { athleteTier: tier, mode: 'menu' },
     menu: { xr: { active: xr } }, starting: false, isThemePickerTier, saveAthleteThemeId, pickerStorage: () => storage,
     menuIdentityView: value => value, setTheme: () => true, refreshRound5() {}, message: String,
+    auth: { athlete, api: { request: async () => ({ status: 500 }) } }, DEFAULT_THEME_ID, readAthleteThemeId,
+    knownThemeAwards, themeEquippable, themeLockRows, readMyAchievements, bindLatestBanner() {},
     switcher: { async show(id) { switches.push(id); registry.choose(id); } } };
   const context = vm.createContext(f);
-  const functions = vm.runInContext(`${hostSource.slice(begin, end)}\nstate.beatEffects = readBeatEffects();\n({themesView, readBeatEffects, selectThemeRow})`, context);
+  const functions = vm.runInContext(`${hostSource.slice(begin, end)}\nstate.beatEffects = readBeatEffects();\n({themesView, readBeatEffects, selectThemeRow, refreshThemeAwards, unequipUnearnedTheme})`, context);
   return { ...functions, f, storage, switches, context };
 }
 
@@ -203,14 +207,15 @@ test('actual host includes Aero for every tier and preserves the supplied naviga
   }
 });
 
-test('actual native-XR and desktop host selections admit Aero only for paid/admin', async () => {
+test('actual native-XR and desktop host selections admit earned Aero only for paid/admin', async () => {
   for (const xr of [true, false]) for (const tier of [null, 'free', 'paid', 'admin']) {
     const h = themeHost(tier, xr);
+    if (tier !== null) h.f.vertical.themeAwards = awardsFor(h, { earned: ['frutiger-aero'], pro: isThemePickerTier(tier) });
     await h.selectThemeRow('frutiger-aero');
     assert.deepEqual(h.switches, isThemePickerTier(tier) ? ['frutiger-aero'] : []);
     assert.equal(h.storage.getItem(ATHLETE_THEME_STORAGE_KEY), isThemePickerTier(tier) ? 'frutiger-aero' : null);
     assert.equal(h.f.vertical.themeSaving ?? false, false);
-    if (!isThemePickerTier(tier)) assert.match(h.f.vertical.themeError, /Premium/);
+    if (tier === 'free') assert.match(h.f.vertical.themeError, /Premium/);
   }
 });
 
@@ -267,4 +272,201 @@ test("catalog previews: Aqua/Aero committed JPEGs; seasonal worlds use their pub
     assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff], `${t.previewUrl} is a JPEG`);
     assert.ok(bytes.length < 300 * 1024, `${t.previewUrl} under the 300 KB preview limit`);
   }
+});
+
+// Server DTO shape from aerobeat-bsgen-service GET /v1/me/achievements (domain/achievements.js view()).
+function achievementsBody({ earned = [], pro = false, workouts = 0 } = {}) {
+  const at = '2027-01-01T12:00:00.000Z';
+  return { completedWorkouts: workouts, earnedThemeIds: earned, canEquipRewards: pro, grandfathering: { status: 'no_reliable_server_evidence' },
+    achievements: [
+      { id: 'first-steps', name: 'First Steps', requirement: { completedWorkouts: 1 }, earnedAt: workouts >= 1 ? at : null },
+      { id: 'aero', name: 'Aero', requirement: { completedWorkouts: 5 }, reward: { kind: 'theme', id: 'frutiger-aero' }, earnedAt: earned.includes('frutiger-aero') ? at : null },
+      { id: 'winter-visitor', name: 'Winter Visitor', reward: { kind: 'theme', id: 'winter-holidays' }, earnedAt: earned.includes('winter-holidays') ? at : null,
+        window: { from: '2027-12-18T00:00:00.000Z', to: '2027-12-27T00:00:00.000Z' } },
+      { id: 'midnight-mover', name: 'Midnight Mover', reward: { kind: 'theme', id: 'new-years' }, earnedAt: earned.includes('new-years') ? at : null,
+        window: { from: '2026-12-28T00:00:00.000Z', to: '2027-01-03T00:00:00.000Z' } },
+    ] };
+}
+function awardsFor(h, options) {
+  return { owner: h.f.auth.athlete.athleteId, status: 'ready', body: achievementsBody(options) };
+}
+const byId = rows => Object.fromEntries(Array.from(rows, row => [row.id, JSON.parse(JSON.stringify({ locked: row.locked, proLocked: row.proLocked, lock: row.lock }))]));
+
+test('theme locks: guest sees Aqua free and every other theme locked with sign in; nothing switches', async () => {
+  const h = themeHost(null);
+  const rows = byId(h.themesView().rows);
+  assert.deepEqual(rows['frutiger-aqua'], { locked: false, proLocked: false });
+  assert.deepEqual(rows['frutiger-aero'], { locked: true, proLocked: true, lock: { achievementId: 'aero', name: 'Aero', howTo: 'Complete 5 workouts', signIn: true } });
+  assert.deepEqual(rows['winter-holidays'].lock, { achievementId: 'winter-visitor', name: 'Winter Visitor', howTo: 'Do any workout Dec 18 – Dec 26', signIn: true });
+  assert.deepEqual(rows['new-years'].lock, { achievementId: 'midnight-mover', name: 'Midnight Mover', howTo: 'Do any workout Dec 28 – Jan 2', signIn: true });
+  for (const id of ['frutiger-aero', 'winter-holidays', 'new-years']) await h.selectThemeRow(id);
+  assert.deepEqual(h.switches, []);
+  assert.equal(h.storage.getItem(ATHLETE_THEME_STORAGE_KEY), null);
+});
+
+test('theme locks: free with 0 workouts has Aero achievement-locked and Pro-locked, progress 0 of 5', async () => {
+  const h = themeHost('free');
+  h.f.vertical.themeAwards = awardsFor(h, { pro: false, workouts: 0 });
+  const rows = byId(h.themesView().rows);
+  assert.deepEqual(rows['frutiger-aero'], { locked: true, proLocked: true,
+    lock: { achievementId: 'aero', name: 'Aero', howTo: 'Complete 5 workouts', progress: '0 of 5' } });
+  // Window "to" is exclusive: Jan 3 00:00 UTC shows as Jan 2.
+  assert.deepEqual(rows['new-years'].lock, { achievementId: 'midnight-mover', name: 'Midnight Mover', howTo: 'Do any workout Dec 28 – Jan 2' });
+  assert.deepEqual(rows['winter-holidays'].lock, { achievementId: 'winter-visitor', name: 'Winter Visitor', howTo: 'Do any workout Dec 18 – Dec 26' });
+  assert.deepEqual(rows['frutiger-aqua'], { locked: false, proLocked: false });
+  await h.selectThemeRow('frutiger-aero');
+  assert.deepEqual(h.switches, []);
+  assert.equal(h.f.vertical.themeError ?? '', '', 'a locked row shows its unlock notice, not the Premium error');
+});
+
+test('theme locks: inclusive local windows take precedence over UTC dates and guest defaults', () => {
+  const h = themeHost('free');
+  const awards = h.f.vertical.themeAwards = awardsFor(h);
+  const mover = awards.body.achievements.find(row => row.id === 'midnight-mover');
+  mover.window = { ...mover.window, fromDate: '12-29', toDate: '01-04' };
+  assert.equal(byId(h.themesView().rows)['new-years'].lock.howTo, 'Do any workout Dec 29 – Jan 4');
+});
+
+test('theme locks: progress counts toward 5 and caps at the requirement', () => {
+  const h = themeHost('free');
+  h.f.vertical.themeAwards = awardsFor(h, { workouts: 3 });
+  assert.equal(byId(h.themesView().rows)['frutiger-aero'].lock.progress, '3 of 5');
+});
+
+test('theme locks: free with Aero earned is Pro-locked only and the switch shows the Premium notice', async () => {
+  const h = themeHost('free');
+  h.f.vertical.themeAwards = awardsFor(h, { earned: ['frutiger-aero'], workouts: 5 });
+  assert.deepEqual(byId(h.themesView().rows)['frutiger-aero'], { locked: false, proLocked: true });
+  await h.selectThemeRow('frutiger-aero');
+  assert.deepEqual(h.switches, []);
+  assert.match(h.f.vertical.themeError, /Premium/);
+});
+
+test('theme locks: Pro with Aero earned can select and save it', async () => {
+  const h = themeHost('paid');
+  h.f.vertical.themeAwards = awardsFor(h, { earned: ['frutiger-aero'], pro: true, workouts: 6 });
+  assert.deepEqual(byId(h.themesView().rows)['frutiger-aero'], { locked: false, proLocked: false });
+  await h.selectThemeRow('frutiger-aero');
+  assert.deepEqual(h.switches, ['frutiger-aero']);
+  assert.equal(h.storage.getItem(ATHLETE_THEME_STORAGE_KEY), 'frutiger-aero');
+});
+
+test('theme locks: Pro without awards sees locks only and selection is refused', async () => {
+  const h = themeHost('paid');
+  h.f.vertical.themeAwards = awardsFor(h, { pro: true, workouts: 2 });
+  const rows = byId(h.themesView().rows);
+  for (const id of ['frutiger-aero', 'winter-holidays', 'new-years']) {
+    assert.equal(rows[id].locked, true, id); assert.equal(rows[id].proLocked, false, id);
+    await h.selectThemeRow(id);
+  }
+  assert.equal(rows['frutiger-aero'].lock.progress, '2 of 5');
+  assert.deepEqual(h.switches, []);
+  assert.equal(h.storage.getItem(ATHLETE_THEME_STORAGE_KEY), null);
+  await h.selectThemeRow('frutiger-aqua');
+  assert.deepEqual(h.switches, [], 'Aqua is already worn');
+});
+
+test('theme locks: loading and failed reads lock every non-Aqua theme without a sign-in prompt and never mark earned', async () => {
+  for (const status of ['loading', 'failed']) {
+    const h = themeHost('paid');
+    h.f.vertical.themeAwards = { owner: h.f.auth.athlete.athleteId, status };
+    const rows = byId(h.themesView().rows);
+    assert.equal(rows['frutiger-aqua'].locked, false);
+    for (const id of ['frutiger-aero', 'winter-holidays', 'new-years']) {
+      assert.equal(rows[id].locked, true, `${status} ${id}`);
+      assert.equal(rows[id].lock.signIn, undefined, 'signed in: no sign-in prompt');
+      assert.equal(rows[id].proLocked, false, 'Pro falls back to tier');
+      await h.selectThemeRow(id);
+    }
+    assert.deepEqual(h.switches, []);
+  }
+});
+
+test('theme locks: awards of another account are ignored after an account switch', async () => {
+  const h = themeHost('paid');
+  h.f.vertical.themeAwards = awardsFor(h, { earned: ['frutiger-aero'], pro: true });
+  h.f.auth.athlete = { athleteId: 'someone-else' };
+  const rows = byId(h.themesView().rows);
+  assert.equal(rows['frutiger-aero'].locked, true);
+  assert.equal(rows['frutiger-aero'].lock.signIn, undefined);
+  await h.selectThemeRow('frutiger-aero');
+  assert.deepEqual(h.switches, []);
+});
+
+test('theme locks: an account switch mid-read drops the old account awards', async () => {
+  const h = themeHost('paid');
+  h.storage.setItem(ATHLETE_THEME_STORAGE_KEY, 'frutiger-aero');
+  let resolve;
+  h.f.auth.api.request = () => new Promise(r => { resolve = r; });
+  const pending = h.refreshThemeAwards();
+  h.f.auth.athlete = { athleteId: 'second-account' };
+  resolve({ status: 200, body: achievementsBody({ earned: ['frutiger-aero'], pro: true }) });
+  await pending;
+  assert.equal(h.f.vertical.themeAwards, undefined);
+  assert.equal(byId(h.themesView().rows)['frutiger-aero'].locked, true);
+});
+
+test('theme locks: a worn saved theme the server has not awarded falls back to Aqua; the choice is kept', async () => {
+  const h = themeHost('paid');
+  h.storage.setItem(ATHLETE_THEME_STORAGE_KEY, 'frutiger-aero');
+  h.f.registry.choose('frutiger-aero');
+  h.f.auth.api.request = async path => { assert.equal(path, '/v1/me/achievements'); return { status: 200, body: achievementsBody({ pro: true }) }; };
+  await h.refreshThemeAwards();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(h.switches, [DEFAULT_THEME_ID]);
+  assert.equal(h.storage.getItem(ATHLETE_THEME_STORAGE_KEY), 'frutiger-aero');
+  // Earned: nothing changes.
+  const earned = themeHost('paid');
+  earned.storage.setItem(ATHLETE_THEME_STORAGE_KEY, 'frutiger-aero');
+  earned.f.registry.choose('frutiger-aero');
+  earned.f.auth.api.request = async () => ({ status: 200, body: achievementsBody({ earned: ['frutiger-aero'], pro: true }) });
+  await earned.refreshThemeAwards();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(earned.switches, []);
+  // A failed read keeps the saved theme (no client guess either way).
+  const failed = themeHost('paid');
+  failed.storage.setItem(ATHLETE_THEME_STORAGE_KEY, 'frutiger-aero');
+  failed.f.registry.choose('frutiger-aero');
+  await failed.refreshThemeAwards();
+  assert.deepEqual(failed.switches, []);
+});
+
+test('theme route reads awards with the owner/route guard and View achievement focuses the card', () => {
+  const route = hostSource.slice(hostSource.indexOf('else if (route === "themes") {'), hostSource.indexOf('else if (route === "privacy")'));
+  assert.match(route, /if \(owner\) void readMyAchievements/);
+  assert.match(route, /mounted && auth\.athlete === owner && vertical\.route === route/);
+  assert.match(route, /mounted = false; remove\(\)/);
+  assert.match(route, /viewAchievement: \(id\) => \{ vertical\.achievementsFocusId = id; showRound5\("achievements"\); \}/);
+  const achievements = hostSource.slice(hostSource.indexOf('if (route === "achievements") {'), hostSource.indexOf('else if (route === "multiplayer")'));
+  assert.match(achievements, /const focusId = vertical\.achievementsFocusId;\s*vertical\.achievementsFocusId = undefined;/);
+  assert.match(achievements, /renderSettingsAchievementsV2\(kit, menuIdentityView\(\{ focusId \}\)/);
+  assert.doesNotMatch(hostSource, /settings-rewards|renderThemeCollectionV2/);
+});
+
+test('renderThemesV2 passes lock, proLocked and viewAchievement to the theme screen contract', () => {
+  const source = readFileSync(new URL('../src/integration/utilities-v2.js', import.meta.url), 'utf8');
+  let captured;
+  const context = vm.createContext({
+    screens: { createThemeScreen: () => {} },
+    publicUtility(_kit, initial, _actions, _selected, _factory, model, intents) {
+      const calls = [];
+      captured = { model: model(initial), intents: intents((fn, ...args) => { calls.push(args); return fn(...args); }), calls };
+      return {};
+    },
+  });
+  vm.runInContext(source.replace(/^import .*;\n/gm, '').replace(/^export (const|function) /gm, '$1 '), context);
+  const viewed = [];
+  const lock = { achievementId: 'aero', name: 'Aero', howTo: 'Complete 5 workouts', progress: '0 of 5' };
+  context.renderThemesV2({}, { currentId: 'frutiger-aqua', switchLocked: true, rows: [
+    { id: 'frutiger-aqua', baseId: 'frutiger-aqua', label: 'Frutiger Aqua', locked: false, proLocked: false },
+    { id: 'frutiger-aero', baseId: 'frutiger-aero', label: 'Frutiger Aero', locked: true, proLocked: true, lock },
+    { id: 'new-years', baseId: 'new-years', label: "New Year's", locked: true, proLocked: false,
+      lock: { achievementId: 'midnight-mover', name: 'Midnight Mover', howTo: 'Do any workout Dec 28 – Jan 2', signIn: true } },
+  ] }, { select() {}, viewAchievement: id => viewed.push(id) });
+  const themes = Object.fromEntries(Array.from(captured.model.themes, t => [t.id, JSON.parse(JSON.stringify({ lock: t.lock, proLocked: t.proLocked }))]));
+  assert.deepEqual(themes['frutiger-aqua'], { proLocked: false });
+  assert.deepEqual(themes['frutiger-aero'], { lock, proLocked: true });
+  assert.deepEqual(themes['new-years'], { lock: { achievementId: 'midnight-mover', name: 'Midnight Mover', howTo: 'Do any workout Dec 28 – Jan 2', signIn: true }, proLocked: false });
+  captured.intents.viewAchievement('aero');
+  assert.deepEqual(viewed, ['aero']);
 });
