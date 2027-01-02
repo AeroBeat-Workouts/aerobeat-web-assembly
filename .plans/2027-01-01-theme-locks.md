@@ -1,6 +1,8 @@
 # Theme locks: date- and achievement-locked themes
 
-Status: APPROVED by bb75 (Jan 1, 9:34 PM ET). Tasks 2 and 3 pushed on feat/7kfzg-theme-locks; builds frozen on Pico until after the Jan 2 Daily. Task 1 waits for the date-window answer (default local time). Server deploy: a647. Latest installs: 81cf with a GO from bb75 each.
+Status: APPROVED (Jan 1, 9:34 PM ET). Stage requested for assembly cb998c17a + UI e046300 after Moto, Radio and knee if ready. The integration Lead runs parity and focused tests; an independent Lead checks the stage before the Coordinator can authorize Latest. API Lead independently passed 0775c69 against both client versions. Deploy only on Coordinator clearance with the Latest client. No installed results yet.
+
+Tracker: pico/session-a370df88-620b-4f59-ba78-ec7648687687, 10 required rows: local-layout, local-route, local-day, guest, free-locked, free-earned, pro-earned, pro-locked, seasonal, latest-layout. Initial pairing 92d858646 + ad17e43; no installed proof yet. Goal cap: Maximum safe integer.
 Owner: Task Lead (this session), reporting to Coordinator `pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1`.
 Umbrella Bead: `aerobeat-web-assembly-7kfzg`. Surface: Latest only (no RC or Live).
 
@@ -10,10 +12,19 @@ Umbrella Bead: `aerobeat-web-assembly-7kfzg`. Surface: Latest only (no RC or Liv
   **shown, locked**. A circular lock badge sits in the title bar **to the left of** the
   Pro crown. Hovering over or tapping the lock shows which achievement unlocks the theme.
   It must look clearly different from the crown.
-- **Open for Derrick:** date windows in UTC or the athlete's local time.
-  Recommendation: **local time** (see Decisions).
-- **Next acceptance check:** after approval, the web-ui lock badge renders in a local
-  build of the real Settings → Theme route in phone portrait, desktop and emulated Quest.
+- **Working decision:** use athlete local time per Coordinator Jan 2, pending any contrary direction from Derrick. Preserve UTC for historical completions and missing or invalid zones.
+- **Next acceptance check:** the stage must pass 355 parity checks plus focused tests. No Theme golden exists; use Derrick's lock specification and the local phone, desktop and emulated Quest captures as the comparison baseline. After GO, API deployment and Latest installation, the theme-lock Lead runs the installed Guest and signed-in journeys on Pico. Use only newly created synthetic Free and Pro accounts, no billing, no personal accounts, no stored credentials. Remove owned accounts in cleanup.
+
+### Jan 2 compatibility diagnosis (mjxtl)
+
+- Problem / observed symptom: API Lead's no-zone GET against 588198a returned seasonal rows that previous Settings rendered as `['', '']` instead of two date ranges.
+- Execution path / root cause: `view` now returns catalog `window.fromDate/toDate` only. Earlier `achievementDetail` checks `from/to` and falls through to empty text. The previous patch updated the new client only.
+- Evidence / alternatives: the same GET works with cb998c17a, ruling out missing rows. Missing timezone is unlikely: award storage still uses UTC and display fields are independent of the request zone.
+- Reproduce / verify: pass both seasonal rows from a no-zone GET to old and new Settings. Check exact UTC starts and exclusive ends as well as recurring inclusive dates, including New Year rollover.
+- Corrective action: derive UTC display fields from catalog dates at response time only. Keep local award logic unchanged. Remaining uncertainty: both consumer versions need a recheck before deployment.
+
+- Result: pushed service 0775c69. All 12 achievement cases passed, including both date shapes on the same no-zone GET. Full suite: 647 passing, 18 failing, plus four TAP failures; failure names unchanged from baseline. API Lead recheck requested, no deployment.
+- q9eca coder `22cd6b98-711e-4ad3-a27a-f5510b9846bd` verified running, finished browser controls. Parent integrated and pushed `f21e27ba0` (tests only; stage pin stays cb998c17a). Nine offline Guest journeys passed on the current paired build with a stub daily and no auth overrides. All three notices, links, target card pulses and destination labels passed on desktop, portrait and IWER. Screenshots: `.review/7kfzg/current-guest`. Run `node scripts/e2e-theme-locks.mjs --guest OUTPUT` then `--run-owned OUTPUT` after clearance with AWS profile aerobeat and AEROBEAT_VENDOR_ROOT pointing at `.review/7kfzg/vendor` (isolated c09f254 with dependencies). No signed-in or installed execution yet.
 
 ## Goal
 
@@ -58,8 +69,8 @@ shown on ray hover and trigger; same text, legible at Quest 2 size.
 
 ### 1. Server: local-time windows and equip rule — `aerobeat-web-assembly-mjxtl`
 Repo `aerobeat-bsgen-service` (+ deploy via existing vendor-aws path, coordinated by bb75).
-- If local time is chosen: evaluate Winter Visitor / Midnight Mover against the
-  completion's local date using the time zone the client already sends (`tz`), falling
+- Evaluate Winter Visitor / Midnight Mover against the completion's local date.
+  Send the browser time zone (`tz`) on workout activity, falling
   back to UTC. Store the local date on the completion row at write time so later reads
   are stable. Report `window` as local dates (`{fromDate:"12-28", toDate:"01-02"}`).
 - No change to counting rules, no new routes. Extend `test/achievements-http.test.js`
@@ -85,8 +96,8 @@ Repo `aerobeat-web-assembly`.
   `readSettingsAchievements`). Map each theme: earned if in `earnedThemeIds`; else
   `lock` from the achievement whose `reward.id` matches. Aqua always earned.
   `proLocked = !canEquipRewards` (falls back to tier for Guest).
-- Guest or failed read: every non-Aqua theme locked; notice says sign in to earn.
-  Never guess awards on the client.
+- Guest or failed read: every non-Aqua theme locked. Only guests see the sign-in hint.
+  Never infer awards or clear a saved choice on an unknown read.
 - `selectThemeRow` refuses locked themes (server truth), then existing Pro check.
 - Saved choice of a theme no longer equippable falls back to Aqua (existing rule).
 - View achievement link navigates to `settings-achievements` with `focusId`.
@@ -111,13 +122,10 @@ Screenshots per state in phone portrait, desktop and IWER; 5% tolerance against 
 approved Latest captures; goldens stay candidates until Derrick accepts.
 
 ### 5. Documentation — `aerobeat-web-assembly-vr519`
-Update bsgen-service README (windows), web-ui theme contract docs, assembly menu README,
-and `aerobeat-docs` player-facing themes/achievements page (via docs gardener Lead).
+Updated service README (0775c69), web-ui contract docs (e046300 branch) and assembly menu README (4d9d71bba). Requested player-facing coverage from docs gardener `pico/session-3dcba385-b2c1-43e4-b95b-ed399fffd16b`. Await docs reference; do not describe as released.
 
 ## Order and dependencies
-1 and 2 run in parallel → 3 → put on Latest via integration Lead → 4 → 5.
-Server deploy (1) is needed before 4 can pass for local-time windows; if UTC is chosen,
-task 1 shrinks to README only.
+Tasks 2 and 3 passed local review. Stage them while task 1 proceeds. Server deployment and game timezone transport are both required before installed local-date acceptance in task 4. Then complete documentation.
 
 ## Decisions for Derrick (via bb75)
 1. **Date windows: local time (recommended)** vs UTC. Local matches what athletes see
@@ -132,6 +140,16 @@ task 1 shrinks to README only.
 ## Non-goals (YAGNI)
 No new achievements, no client grant route, no backfill of past awards, no animations
 beyond the existing card pulse, no RC/Live.
+
+## Jan 2 staging handoff and local time
+
+Assembly `8558002fb` + web-ui `e046300` passed 42 focused tests and 19 local Guest states (six achievement destinations) in `.review/7kfzg/paired-e046300`. UI coder a7f525d7-93d5-46db-b50f-d88a4e7c4a40 enlarged VR discs, wrapped dates and kept the hover hint clear of the preview. Fresh reviewer 5c04170f-55aa-466e-8a6c-9c861aabc666 inspected seven stills and three summaries. No wrong target or obscured controls; check the Aero hint's proximity to adjacent artwork on stage. Both workers were verified running and have finished. No installed, physical Quest, pulse or offscreen-scroll claim.
+
+Task 1: API `588198a` on `b9a331d` saves the first local completion day and returns inclusive annual month-day ranges. The existing handler accepted `tz`, but the host omitted it. Host coder 66cfa5af-18cc-490f-b8b1-7544512b12ee (verified running, finished) added transport and date labels in `cb998c17a`. Requested this follow-up in staging. Host passed 210/210 focused checks under Tokyo time. Server passed all 11 achievement cases including New York/Tokyo boundaries, legacy dates, invalid zones and changed-zone retries. The full service runner went from 645 to 646 passing with the same 18 unrelated failures and four additional unchanged TAP failures. API Lead has the patch for review only. Next: installed test implementation and staged review; no publication authorized.
+
+## Jan 2 local verification
+
+The assembly now pins web-ui ad17e43 (ff4e3704e). Guest seasonal links previously pointed to absent cards. Coder 9520006f-c00a-43a2-b7f1-91d0a0383eee (verified running, now finished) reused the guest lock descriptions and tested all three targets. Assembly b0f805817 pushed; 42/42 focused tests passed and production build succeeded. QA 086d6123-d0c9-4aef-8b15-28411c5a11b0 (verified running) reviews the 28 local UI captures separately from the paired Guest route. The UI-only run supplies data and intercepts navigation, so cannot prove an account state or a destination.
 
 ## History
 - 2027-01-01 1:33 PM ET: assignment from bb75. 9:26 PM ET: Derrick chose shown-locked
