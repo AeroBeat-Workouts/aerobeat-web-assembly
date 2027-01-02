@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**January 2, 8:12 AM ET — Themes staged, not installed.** `locks02r2` built on Chip’s internal drive. `dcc0fa312` with UI `3a7b61f` passed 330/330 focused tests. The extra suites reported 322/324 with the same two baseline failures. One SDK handle case passed on the first attempt but did not appear in the split report; run it by name after a707 releases slot 2. All 355 files matched on Chip and Pico, manifest `3ad28b7d9de71559b92f9742c32cae209c2d8a4dfedb5dfc9df63febd568deab`, bundle `B1w_RWHm`. a707 has the package for cold desktop and Guest checks. Source-only preflight passed against Radio and both UI refs. Wait for service confirmation and separate Game GO. Recheck all 355 immediately before installation. Rollback target remains `012ee369c` with `b84fd12`.
+
 **January 2, 8:06 AM ET — Rebuild started.** `dcc0fa312` on `review/7kfzg-on-radio` changes only the test’s expected UI revision. `locks02r2` runs required checks separately from the extra next-song and host suites. Only the two exact baseline failures are recognized in those diagnostics. External fetch remains blocked. Next: verify the package before cold desktop QA. No install authorization.
 
 **January 2, 8:05 AM ET — Theme staging diagnosis.** No package yet. `locks02r1/build.log` shows 650/655. Four failures reproduce or resolve identically on installed Radio source and the candidate. The fifth needs a test-only pin correction.
