@@ -1,6 +1,6 @@
 # Theme locks: date- and achievement-locked themes
 
-Status: PLAN — awaiting Coordinator bb75 approval. No implementation yet.
+Status: APPROVED by bb75 (Jan 1, 9:34 PM ET). Tasks 2 and 3 pushed on feat/7kfzg-theme-locks; builds frozen on Pico until after the Jan 2 Daily. Task 1 waits for the date-window answer (default local time). Server deploy: a647. Latest installs: 81cf with a GO from bb75 each.
 Owner: Task Lead (this session), reporting to Coordinator `pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1`.
 Umbrella Bead: `aerobeat-web-assembly-7kfzg`. Surface: Latest only (no RC or Live).
 
