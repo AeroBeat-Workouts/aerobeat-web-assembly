@@ -128,7 +128,8 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   const device = app.graphicsDevice;
   // New theme/kit materials link in the background instead of blocking their first frame (cj4my).
   installAsyncMenuPrograms(device, deferProgramLinks);
-  device.maxPixelRatio = (SOFTWARE && !nativePixelRatio) ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+  const normalRatio = (SOFTWARE && !nativePixelRatio) ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+  device.maxPixelRatio = normalRatio * 0.75; // Moto review: same scale on Home and in workouts.
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // -------------------------------------------------------------------------
