@@ -3870,6 +3870,9 @@ export class AeroGame extends HTMLElement {
     if (!graph || this.audioSyncPending || document.hidden) return;
     if (this.recordedTestPlayback) { this.syncRecordedTestAudio(graph, this.recordedTestPlayback); return; }
     const { session, live } = graph.gameplay.getSnapshot(); const clock = graph.audio.getClockSnapshot(); const isPlaying = graph.audio.getStatus().state === "playing";
+    // followStation cuts an expired live countdown on the next frame. Starting it
+    // here lets its stale play suspend the shared context under the next song.
+    if (live && session.state === "countdown" && this.radioSlot?.untilEndMs?.() <= 0) return;
     // An ended live song must not restart: play() at the end rewinds, before gameplay sees the end.
     const liveEnded = Boolean(live) && clock.durationSeconds > 0 && clock.positionSeconds >= clock.durationSeconds;
     const shouldPlay = !liveEnded && (session.state === "playing" || (Boolean(live) && liveEntryAudioPlays(session.state)));

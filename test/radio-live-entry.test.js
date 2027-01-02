@@ -33,6 +33,25 @@ test("a suspended live start frees the audio queue for Retry and respects Cancel
   assert.equal(attempts, 3);
 });
 
+test("Resume never starts an expired live countdown before the frame cuts it", async () => {
+  const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const start = source.indexOf("  syncAudioForGameplay() {"), end = source.indexOf("\n  async pauseAudioForGameplay(", start);
+  const sync = new Function("document", "liveEntryAudioPlays", "audioClockAlignedWithGameplay",
+    `return ({ ${source.slice(start, end)} }).syncAudioForGameplay;`)({ hidden: false }, liveEntryAudioPlays, () => true);
+  for (const endMs of [-130284, 0, 1]) {
+    const s = station({ state: "paused_manual", positionMs: 220284, endMs });
+    await resumeLiveStation(s.audio, s.gameplay, s.slot);
+    s.at.state = "countdown";
+    let plays = 0;
+    const audio = { ...s.audio, getStatus: () => ({ state: "paused" }), play: async () => { plays++; } };
+    const host = { graph: { gameplay: s.gameplay, audio }, radioSlot: s.slot, isCurrent: () => true, audioSyncTail: Promise.resolve() };
+    sync.call(host);
+    await host.audioSyncTail;
+    assert.equal(plays, endMs > 0 ? 1 : 0, `remaining: ${endMs} ms`);
+    if (endMs <= 0) { s.run(); assert.deepEqual(s.calls.at(-1), ["stop"]); }
+  }
+});
+
 test("a completed station releases its pending audio wait without dropping a newer one", async () => {
   const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const start = source.indexOf("  reconcileTerminalServices("), end = source.indexOf("\n  /**", start);
