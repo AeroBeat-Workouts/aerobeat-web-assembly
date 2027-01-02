@@ -349,7 +349,12 @@ test('2ggmz: a playlist BeatSaver level needs a song that stores it, or unknown 
   assert.deepEqual(mixed.settings.beatsaverDifficulties, [3]);
   assert.deepEqual(mixed.playlist.songs.map(s => s.source.kind), ['aerobeat', 'beatsaver']);
   assert.deepEqual(mixed.playlist.songs[1].settings.beatsaverDifficulties, [3]);
-  // Unknown inventory stays offered while it loads.
+  const easy = { ...hard, id: '26f95', mapId: '26f95', beatsaverDifficulties: [1] };
+  const selected = previewScreenModel({ ...base, difficulty: 1, playlist: { maps: [easy, hard, none] } });
+  assert.deepEqual(selected.settings.beatsaverDifficulties, [1, 3]);
+  assert.deepEqual(selected.playlist.songs.map(s => s.settings.beatsaverDifficulties), [[1], [3], []]);
+  assert.deepEqual(selected.playlist.songs.map(s => s.source.kind), ['beatsaver', 'aerobeat', 'aerobeat']);
+  // Easy needs a confirmed original; other levels retain existing pending behavior.
   assert.deepEqual(previewScreenModel({ ...base, playlist: { maps: [none, pending] } }).settings.beatsaverDifficulties, [2, 3, 4, 5]);
   // Library and removed songs never offer BeatSaver levels.
   assert.deepEqual(previewScreenModel({ ...base, playlist: { maps: [{ ...hard, library: true }, { ...pending, removed: true }] } }).settings.beatsaverDifficulties, []);

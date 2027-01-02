@@ -260,6 +260,13 @@ test('plj99: a BeatSaver choice carried to a playlist without it reads AeroBeat 
   const render = c.renderPreviewV2;
   c.renderPreviewV2 = (kit, view, callbacks) => { actions = callbacks; return render(kit, view, callbacks); };
   const song = (id, levels) => ({ id, mapId: id, provider: 'beatsaver', songName: id, beatsaverDifficulties: levels });
+  c.probe.selectPlaylist({ id: 'easy', source: 'beatsaver', maps: [song('26f95', [1]), song('h1', [3])] });
+  actions.previewActions.setSongChoice('26f95', 1, 'beatsaver');
+  assert.equal(c.primaryView().model.playlist.songs[0].settings.charts, 'beatsaver');
+  actions.previewActions.setChoice(1, 'beatsaver');
+  assert.equal(c.vertical.difficulty, 1);
+  assert.equal(c.vertical.charts, 'beatsaver');
+  assert.equal(c.primaryView().model.playlist.songs[1].source.kind, 'aerobeat');
   const withExpert = { id: 'x', source: 'beatsaver', maps: [song('x1', [4])] };
   const without = { id: 'h', source: 'beatsaver', maps: [song('h1', [3])] };
   c.probe.selectPlaylist(withExpert);

@@ -47,7 +47,7 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const noFallback = () => assert.fail('no device conversion or ordinary fallback');
 test('stored BeatSaver preparation isolates levels and fetches only the exact package and original ZIP', async () => {
   const keys = new Set([apiSongPreparationKey(map)]);
-  for (const [level, difficulty] of [[2, 'Normal'], [3, 'Hard'], [4, 'Expert'], [5, 'ExpertPlus']]) {
+  for (const [level, difficulty] of [[1, 'Easy'], [2, 'Normal'], [3, 'Hard'], [4, 'Expert'], [5, 'ExpertPlus']]) {
     const fixture = await sourceAudioFixture();
     const { bundle, audio } = fixture;
     const source = { provider: 'beatsaver', sourceId: map.mapId, difficulty, sourceVersionHash: bundle.audioManifest.source.sourceVersionHash };
@@ -66,14 +66,14 @@ test('stored BeatSaver preparation isolates levels and fetches only the exact pa
     assert.equal(calls[0].url.pathname + calls[0].url.search, `/v1/maps/beatsaver/${map.mapId}/package?charts=beatsaver&difficulty=${level}`);
     assert.equal(calls[1].url.href, sourceDownloadUrl);
   }
-  assert.equal(keys.size, 5);
+  assert.equal(keys.size, 6);
 });
 
 test('stored BeatSaver never picks, generates, accepts fallback or consumes a cached ordinary response', async () => {
   const fixture = await sourceAudioFixture();
   const ports = { beatsaverDifficulty: 4, pick: noFallback, importConverted: noFallback, importPackages: null };
   const { api, calls } = sourceTransport(fixture);
-  for (const beatsaverDifficulty of [null, 1, 6, 2.5, '4']) {
+  for (const beatsaverDifficulty of [null, 0, 6, 2.5, '4']) {
     await assert.rejects(prepareApiSong(api, map, { ...ports, beatsaverDifficulty }, noFallback), /Invalid stored/);
   }
   await assert.rejects(prepareApiSong(api, upload, ports, noFallback), /Invalid stored/);

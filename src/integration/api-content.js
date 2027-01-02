@@ -175,7 +175,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
       ...artwork(s.coverVariants),
       ...(video ? { video } : {}),
       ...(provider === 'beatsaver' && Array.isArray(s.beatsaverDifficulties) && {
-        beatsaverDifficulties: [2, 3, 4, 5].filter(level => s.beatsaverDifficulties.includes(level)),
+        beatsaverDifficulties: [1, 2, 3, 4, 5].filter(level => s.beatsaverDifficulties.includes(level)),
       }),
       ...(bs?.versionHash && bs.previewUrl ? { versionHash: bs.versionHash, previewUrl: bs.previewUrl } : {}),
       provider, mapId, bpm: typeof s.bpm === "number" ? s.bpm : null, seconds: typeof s.seconds === "number" ? s.seconds : null
@@ -310,10 +310,10 @@ function selectedSelector(recipe) {
 function storedDifficulty(song, ports) {
   const level = ports.beatsaverDifficulty;
   if (level === undefined) return null;
-  if (song.provider !== 'beatsaver' || !Number.isInteger(level) || level < 2 || level > 5 || ports.recipe || ports.resumeJob) {
+  if (song.provider !== 'beatsaver' || !Number.isInteger(level) || level < 1 || level > 5 || ports.recipe || ports.resumeJob) {
     throw new Error('Invalid stored BeatSaver difficulty or incompatible generation request');
   }
-  return ['Normal', 'Hard', 'Expert', 'ExpertPlus'][level - 2];
+  return ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'][level - 1];
 }
 
 /** Request/prewarm key only, NOT a generated chart or persisted package identity.

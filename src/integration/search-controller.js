@@ -28,7 +28,7 @@ export async function chartReadiness(request, records) {
           ready.set(`${mapId}:${sourceVersionHash}`, {
             aerobeatReady: row.ready, ...artwork(row.coverVariants),
             ...(Array.isArray(row.beatsaverDifficulties) && {
-              beatsaverDifficulties: Object.freeze([2, 3, 4, 5].filter(level => row.beatsaverDifficulties.includes(level))),
+              beatsaverDifficulties: Object.freeze([1, 2, 3, 4, 5].filter(level => row.beatsaverDifficulties.includes(level))),
             }),
           });
       });
