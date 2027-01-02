@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**January 1, 9:06 PM ET — installed QA pending.** Per bb75, keep `b40f2571e` on Latest if Guest 36 passes. Restore `e60e04305` on Guest failure. Live requires review of independent non-audio evidence of both Guest and the full Radio pause/resume. The retained Live rollback `577398238` passed 355 checks. Its `liveradio31r1/staged.sha` digest is `7db66c374884052d79a4f7bc6a14bc507323cb9c2ed96f53065a0bbd896b043d`.
+
+**39 — review build only.** Chip internal build `b6260760b` for #2689 and #2702 passed the focused stick-pause test and 355 file checks. Compared `.review/cal28dm/previewpause01r1/paired.log` against `e60e04305`: both failed the same 27 of 63 commands. The same 39 named tests failed, 1,975 passed, and the aggregate normalized diagnostics matched. Not a green suite. Next: 9d8e simulated VR after the release queue. No install.
+
 **January 1, 9:04 PM ET — #2708 back on Latest Game. Live unchanged.** After bb75’s GO and notice to 4a82, 81cf reinstalled the exact `b40f2571e` / `OmimKUqs` package without rebuilding. Only the Radio plan changed between `d7cbbf66d` and `bd93bad70`. Rollback verified. All 355 staged files matched immediately before install and both copies matched afterward. Seven public responses returned 200 and matched byte for byte. Pause cleared. Evidence: `.review/cal28dm/uk9cq01r3/reverified.log`. a707 has slot 2 for fresh Guest 36 and Pro Tune In with a 420-second pause using authorized media. Restore `e60e04305` on failure. Do not promote without both passes.
 
 **Correction — #2712 (`gofcx`).** Radio uses the generated 120a7 package, not the original one-segment chart. Backend3 confirmed 168 tempo segments at every difficulty. 4e22 reproduced the public array rejection above 96 on both versions. This pre-existing failure affects Live too. Avoid 120a7 for the resume test; the separate defect remains open.
