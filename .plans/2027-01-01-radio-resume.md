@@ -2,6 +2,8 @@
 
 P1 aerobeat-web-assembly-uk9cq · session-4e2252c4-e0db-4ca7-acbe-f683be732275 · Jan 1, 4:19 PM ET. Assigned by bb75. Isolated from staged Game 1c969086f. No install or Live authority.
 
+**Jan 1, 7:40 PM ET — pending 0/3 staged.** Game b40f2571e prevents playback on expired live countdowns. Regression failed on 6278ec09c, focused tests 182/182 green after fix. 81cf stages this exact product after a707. Run normal, forced Retry, then inactive selection in guarded Chip slot 2; report immediately to bb75 and 81cf for conditional release decision. Test-only changes do not move product pin. No deployment by this Lead.
+
 **Jan 1, 7:33 PM ET — diagnostic 07, still NO GO.** Chip returned to a707. Next: parent fixes expired playback at shared Resume, keeps bounded Retry, hands hash to 81cf for staging. bb75 requires normal, forced and inactive Resume before decision. Target tomorrow’s first install, or report three passes before about 10 PM ET. Researcher 27be2d38-869f-49c9-8255-bf2af78dc075 verified running, finished: traced Webcam dwell to the same flatGameCommand; use the visible item selection after activation expires to check downstream behavior, not a wrist-recognition claim.
 
 ### Diagnostic 07 — Game 74bee1170

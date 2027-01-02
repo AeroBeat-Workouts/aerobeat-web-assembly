@@ -94,6 +94,10 @@ const QUIT_ONLY = only === 'quit' && !flag('self-check');
 const LONG_SONGS = QUIT_ONLY || (['longpause', 'lockstep'].includes(String(only)) && !flag('self-check'));
 const FLAT = Boolean(flag('flat')) && !SONGPREVIEW;
 const STALL_RESUME = Boolean(flag('stall-resume'));
+const INACTIVE_RESUME = Boolean(flag('inactive-resume'));
+if (INACTIVE_RESUME && (STALL_RESUME || !FLAT || only !== 'longpause')) {
+  console.log('FAIL setup :: --inactive-resume requires --flat --only longpause without --stall-resume'); process.exit(1);
+}
 if (STALL_RESUME && (!FLAT || only !== 'longpause')) { console.log('FAIL setup :: --stall-resume requires --flat --only longpause'); process.exit(1); }
 const INPUT = FLAT ? 'webcam' : 'vr';
 /** Marks every flat step that depends on the replaced landmarks. */
@@ -342,7 +346,7 @@ const chromiumFlag = flag('chromium');
 const gl = flag('gpu') ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const browser = await chromium.launch({ headless: !flag('headed'), ...(typeof chromiumFlag === 'string' && { executablePath: chromiumFlag }),
   // The resolver rule backs up the request routing: no name but localhost resolves.
-  args: [...gl, ...(FLAT ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${y4m}`] : []), '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost${targetUrl ? `, EXCLUDE ${targetUrl.hostname}` : ''}`] });
+  args: [...gl, ...(FLAT ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${y4m}`] : []), '--mute-audio', ...(INACTIVE_RESUME ? [] : ['--autoplay-policy=no-user-gesture-required']), `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost${targetUrl ? `, EXCLUDE ${targetUrl.hostname}` : ''}`] });
 const context = await browser.newContext({ viewport: { width: ONEHAND || CALIBRATION ? 1440 : 1280, height: 720 }, serviceWorkers: 'block', ...(FLAT && { permissions: ['camera'] }),
   ...(PHONE && { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }) });
 const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' };
@@ -445,9 +449,10 @@ if (SONGPREVIEW) await context.addInitScript(() => {
   HTMLMediaElement.prototype.pause = function () { w.__mediaPauses.push({ src: this.currentSrc || this.src }); return pause.call(this); };
 });
 // The muffle binds context methods on first use, so install before the first song.
-if (STALL_RESUME) await context.addInitScript(() => {
+if (STALL_RESUME || INACTIVE_RESUME) await context.addInitScript(() => {
   const w = /** @type {any} */ (window), resume = AudioContext.prototype.resume;
   AudioContext.prototype.resume = function () {
+    w.__radio?.wakes?.push({ slot: w.__integration.state.run?.playlist?.station?.slot, active: navigator.userActivation.isActive });
     const stall = w.__radio?.stall;
     if (stall && !stall.released && w.__integration.state.run?.playlist?.station?.slot > 0) {
       stall.calls++;
@@ -740,7 +745,7 @@ async function flatSetup() {
     }
     if (await route() !== 'home') { const why = await page.evaluate(() => { const g = /** @type {any} */ (window).__integration.game; return { tracking: g.getBodyTrackingSnapshot().state, error: g.getBodyTrackingSnapshot().error ?? null, calibration: g.getBodyCalibrationSnapshot().status }; }); throw new Error(`webcam setup stuck on ${await route()}: ${JSON.stringify(why)}`); }
   }
-  await page.evaluate(() => { /** @type {any} */ (window).__pose.on = true; });
+  if (!INACTIVE_RESUME) await page.evaluate(() => { /** @type {any} */ (window).__pose.on = true; });
 }
 async function openLibrary(filter) {
   if (await route() !== 'library') {
@@ -941,9 +946,10 @@ async function longPauseRun() {
   if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
   if (!step('slot 0 plays', await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing'), null, 90_000), JSON.stringify(await sessionState()))) throw new Error('no song to pause');
   await sleep(3000);
-  // The athlete's pause (T-pose / stick) is covered by the other runs; here the HUD Pause is pressed.
+  // Inactive uses only the camera video's measured hold; never fall back to a direct pause.
   if (FLAT) await page.evaluate(() => { /** @type {any} */ (window).__pose.tpose = true; });
   if (!await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000)) {
+    if (INACTIVE_RESUME) throw new Error('camera hold did not pause');
     await page.evaluate(() => /** @type {any} */ (window).__integration.game.pause('round5_pause'));
   }
   if (FLAT) await page.evaluate(() => { /** @type {any} */ (window).__pose.tpose = false; });
@@ -954,6 +960,7 @@ async function longPauseRun() {
   const expected = () => page.evaluate(() => { const x = /** @type {any} */ (window).__integration, st = x.state.run?.playlist?.station; return st ? x.stations.next({ id: st.id, startMs: st.startMs }, { ahead: true })?.station.slot ?? null : null; });
   const nowSlot = await expected();
   log('station slot expected after resume', nowSlot);
+  if (INACTIVE_RESUME) return inactiveResume(nowSlot);
   if (STALL_RESUME) await page.evaluate(() => {
     /** @type {any} */ (window).__radio.stall = { calls: 0, released: false };
   });
@@ -963,9 +970,51 @@ async function longPauseRun() {
   const playing = await until(min => { const x = /** @type {any} */ (window).__integration, st = x.state.run?.playlist?.station, g = x.game.graph.gameplay.getSnapshot();
     return Boolean(st && st.slot >= min && !x.state.run.preparation && g.session.state === 'playing'); }, Math.max(1, (nowSlot ?? 1) - 1), 120_000);
   const at = await sessionState();
+  if (playing && FLAT) {
+    const sample = () => page.evaluate(() => /** @type {any} */ (window).__radio.samples.at(-1));
+    await sleep(250);
+    const before = await sample();
+    await sleep(1500);
+    const after = await sample();
+    step('Resume advances audio in the expected slot', before.slot === nowSlot && after.slot === nowSlot &&
+      after.state === 'playing' && after.playing && after.clockMs - before.clockMs >= 500, JSON.stringify({ nowSlot, before, after }));
+  }
   await shot(playing ? 'long-pause-joined' : 'long-pause-stuck');
   const prep = await page.evaluate(() => { const p = /** @type {any} */ (window).__integration.state.run?.preparation; return p ? { status: p.status, phase: p.phase } : null; });
   step('after a long pause, Resume joins the station slot playing now and plays it', playing, JSON.stringify({ ...at, prep, expectedSlot: nowSlot, waitedSec: Math.round((Date.now() - t0) / 1000) }));
+  step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
+}
+/** --inactive-resume checks the downstream dwell action, not wrist targeting.
+ * Stay inside one page task sequence: Playwright evaluations can renew transient activation. */
+async function inactiveResume(expectedSlot) {
+  if (!(expectedSlot > 0) || !await ready('pause-resume', 5000)) throw new Error('missing current slot or Resume');
+  const result = await page.evaluate(async expected => {
+    const w = /** @type {any} */ (window), x = w.__integration, radio = w.__radio;
+    const tick = () => new Promise(resolve => setTimeout(resolve, 100));
+    const deadline = performance.now() + 10000;
+    while (navigator.userActivation.isActive && performance.now() < deadline) await tick();
+    const item = [...x.round5.kit.items].find(i => i.key === 'pause-resume' && i.alive && !i.removing && !i.hidden && i.show >= .99);
+    const active = navigator.userActivation.isActive;
+    if (active !== false || x.menu.moving || !item || item.disabled || w.__pose.frames) throw new Error('inactive Resume prerequisites missing');
+    radio.wakes = [];
+    item.onSelect(item, 'dwell');
+    let before = null;
+    const end = performance.now() + 30000;
+    while (performance.now() < end && !navigator.userActivation.isActive) {
+      await tick();
+      const run = x.state.run, last = radio.samples.at(-1);
+      if (run?.preparation?.status === 'error') break;
+      if (run?.playlist?.station?.slot !== expected || run.preparation || last?.slot !== expected || last.state !== 'playing' || !last.playing) continue;
+      before ??= last;
+      if (last.clockMs - before.clockMs >= 500) break;
+    }
+    return { expected, active, wakes: radio.wakes, before, after: radio.samples.at(-1), activeAfter: navigator.userActivation.isActive, rewrittenFrames: w.__pose.frames };
+  }, expectedSlot);
+  const { before, after, wakes } = result;
+  const advanced = !result.activeAfter && !result.rewrittenFrames && wakes.some(r => r.slot === expectedSlot) &&
+    wakes.every(r => r.active === false) && before && after.slot === expectedSlot && after.state === 'playing' && after.playing && after.clockMs - before.clockMs >= 500;
+  await shot(advanced ? 'long-pause-inactive-joined' : 'long-pause-inactive-stuck');
+  step('inactive Resume joins the current slot with advancing audio', Boolean(advanced), JSON.stringify(result));
   step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
 }
 /** A stalled rejoin must offer Retry before the generic 120-second startup timeout. */
