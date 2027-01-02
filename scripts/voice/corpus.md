@@ -1,4 +1,28 @@
-# Round two: preset-only speech corpus
+# Preset-only speech corpus
+
+## Trial three: fresh test only
+
+Reuse the existing training and validation files unchanged. Do not use the round-two test audio, append new rows to that manifest, or tune on the new test. Preview without speech or model access:
+
+```sh
+python3 -BS scripts/voice/test_corpus.py -v
+python3 -BS scripts/voice/corpus.py /tmp/voice28-test-preview --fresh-test --dry-run
+```
+
+`list(corpus.fresh_plan())` defines the exact order of the separate 900-row test manifest. Compare all decoded rows to that list before scoring. Resolve `path` against the new manifest's directory. Fields match the historical schema below; IDs and WAV names start with `trial3-`. Each of Piper presets 4–6 has 60 isolated wakes, 90 wake-plus-command utterances, 105 near or conversational negatives and 45 standalone commands. These are **fresh takes, not new speakers**. These presets remain disjoint from training and validation but were evaluated in round two. No other presets are authorized here.
+
+Seed 302 schedules new prompt strings, playback rates (0.88, 0.94, 0.99, 1.06, 1.12×) and Piper duration multipliers (natural 1.02, brisk 0.96, deliberate 1.10). Isolated wakes necessarily repeat the same words. Each combined request is synthesized as one sentence without an inserted pause or spliced command. There is no word alignment or guarantee of fluent pronunciation. Check actual audio separately; a plan cannot prove acoustic uniqueness or wake timing.
+
+**Only after validation passes**, freeze the detector, threshold, timing and suppression. In the approved compute window, use the frozen candidate, not a raw validation score dump:
+
+```sh
+python3 scripts/voice/corpus.py /tmp/voice28-test --fresh-test \
+  --validation /path/to/wake.json --piper /path/to/en_US-libritts-high.onnx
+```
+
+The CLI checks top-level `threshold` and `val` (the validation report for that threshold) before loading Piper. It requires `groups.all.total` of 450, at most 45 `misses`, at least one negative hour (`hours`), and fewer `falseWakes` than hours. `recall` and `falsePerHour` must agree with the counts. The caller must supply the actual frozen export; the CLI does not rerun validation or verify model identity. Use local Piper, NumPy and SciPy only; no Qwen needed. The same internal-use and notice rules below apply.
+
+## Historical round-two schedule
 
 From the repository root, preview with Python 3 and the standard library only. Use a new output directory for each run, outside the repository.
 
@@ -19,7 +43,9 @@ Piper names are `piper-0` through `piper-6`. All variants stay with their voice.
 
 Each voice has 60 `wake` rows (four punctuation variants), 90 `combined` rows (45 immediate and 45 comma pause requests), 105 `negative` rows (60 near phrases and 45 conversational examples), and 45 standalone `command` rows. Each family balances 0.85, 0.95, 1.00, 1.05 and 1.15× playback across natural, brisk and deliberate delivery. Piper varies phoneme duration by 1.00, 0.93 and 1.07 respectively; Qwen receives spoken-style instructions. Punctuation requests a pause but does not guarantee timing. Check pronunciation, delivery and pauses on approved training samples before relying on the corpus.
 
-## Offline rendering (approved compute window only)
+## Training and validation rendering (approved compute window only)
+
+`corpus.plan()` and the default preview retain all 4,800 historical rows for compatibility with existing manifests. Default rendering now stops at 3,900 train/val rows. That subset is not a replacement for an existing full manifest in a loader expecting all 4,800. Do not regenerate training files for trial three.
 
 Use the local Qwen environment from `speech.md`: `qwen-tts==0.1.1`, CUDA PyTorch with bfloat16 support, NumPy and SciPy. Also provision `piper-tts==1.3.0` with its CPU ONNX Runtime dependency and bundled phonemizer data. Both models must already be local:
 
