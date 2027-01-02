@@ -2,6 +2,13 @@
 
 P1 aerobeat-web-assembly-uk9cq · session-4e2252c4-e0db-4ca7-acbe-f683be732275 · Jan 1, 4:19 PM ET. Assigned by bb75. Isolated from staged Game 1c969086f. No install or Live authority.
 
+**Jan 1, 8:07 PM ET — staged 3/3 PASS, not installed proof.** Results sent to bb75 and 81cf; slot returned. Product b40f2571e23ee6e5dad296b47cee2e50d894bd31, Chip uk9cq01r3 integration-OmimKUqs.js SHA256 f3281a784bfa244a05fad416fa830f09ff1a7e729dc161ad444bdc36de4fa411 verified before launch. Runner 68aec022c with gl-egl and a stop on 429/503. Offline Chromium, silent synthetic Webcam Radio, 200-second pauses. Pico `.review/uk9cq08/integration-e2e/radio-local-20270102-<suffix>/` contains result.json and captures. No page errors or 429/503. Only HTTP error: unrelated local bookmarks merge fixture 404 in all three.
+
+- Normal 005423: slot 2, clock 23717→25211 ms in 1.5 s. `long-pause-joined.png`.
+- Forced 005825: one held wake on slot 2, visible Retry within 8 s. Native click joined slot 3, clock 15118→16610 ms in 1.5 s. `long-pause-retry.png`, `long-pause-retry-joined.png`.
+- Inactive 010234: measured T-pose pause, no rewritten frames. Selected the visible Resume dwell action without transient activation. Both wakes inactive. Slot 2, clock 25901→26415 ms in 507 ms. `long-pause-inactive-joined.png`. Does not test physical wrist targeting.
+- Fresh QA ae4ba2e4-af26-4dad-ab8a-a10c116db170 verified running: inspect all three runs, samples and real screens against the above requirements. Release decision remains with bb75.
+
 **Jan 1, 7:40 PM ET — pending 0/3 staged.** Game b40f2571e prevents playback on expired live countdowns. Regression failed on 6278ec09c, focused tests 182/182 green after fix. 81cf stages this exact product after a707. Run normal, forced Retry, then inactive selection in guarded Chip slot 2; report immediately to bb75 and 81cf for conditional release decision. Test-only changes do not move product pin. No deployment by this Lead.
 
 **Jan 1, 7:33 PM ET — diagnostic 07, still NO GO.** Chip returned to a707. Next: parent fixes expired playback at shared Resume, keeps bounded Retry, hands hash to 81cf for staging. bb75 requires normal, forced and inactive Resume before decision. Target tomorrow’s first install, or report three passes before about 10 PM ET. Researcher 27be2d38-869f-49c9-8255-bf2af78dc075 verified running, finished: traced Webcam dwell to the same flatGameCommand; use the visible item selection after activation expires to check downstream behavior, not a wrist-recognition claim.
