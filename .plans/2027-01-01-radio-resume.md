@@ -7,7 +7,7 @@ P1 aerobeat-web-assembly-uk9cq · session-4e2252c4-e0db-4ca7-acbe-f683be732275 �
 - Normal 005423: slot 2, clock 23717→25211 ms in 1.5 s. `long-pause-joined.png`.
 - Forced 005825: one held wake on slot 2, visible Retry within 8 s. Native click joined slot 3, clock 15118→16610 ms in 1.5 s. `long-pause-retry.png`, `long-pause-retry-joined.png`.
 - Inactive 010234: measured T-pose pause, no rewritten frames. Selected the visible Resume dwell action without transient activation. Both wakes inactive. Slot 2, clock 25901→26415 ms in 507 ms. `long-pause-inactive-joined.png`. Does not test physical wrist targeting.
-- Fresh QA ae4ba2e4-af26-4dad-ab8a-a10c116db170 verified running: inspect all three runs, samples and real screens against the above requirements. Release decision remains with bb75.
+- Fresh QA ae4ba2e4-af26-4dad-ab8a-a10c116db170 verified running, then returned GO for staged 3/3 at 8:08 PM ET. Inspected runner, logs, raw samples, results and five build screens. No actionable gaps. Silent clocks do not prove audible output. Release decision remains with bb75; installed confirmation pending.
 
 **Jan 1, 7:40 PM ET — pending 0/3 staged.** Game b40f2571e prevents playback on expired live countdowns. Regression failed on 6278ec09c, focused tests 182/182 green after fix. 81cf stages this exact product after a707. Run normal, forced Retry, then inactive selection in guarded Chip slot 2; report immediately to bb75 and 81cf for conditional release decision. Test-only changes do not move product pin. No deployment by this Lead.
 
