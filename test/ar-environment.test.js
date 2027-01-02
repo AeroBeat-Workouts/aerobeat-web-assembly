@@ -58,7 +58,7 @@ test('only opaque scenery without depth writes marks the stencil the sky skips',
   assert.equal(floor.stencilFront, undefined); assert.equal(glass.stencilFront, undefined);
 });
 
-test('a far blended skyline draws after the sky and before the notes; everything else stays in World', () => {
+test('blended scenery draws before Ghost notes regardless of distance; foreground and solid meshes stay in World', () => {
   const worldLayer = new pc.Layer({ name: 'World' }), backdropLayer = new pc.Layer({ name: 'Backdrop' });
   const world = createThemeWorld(pc, { worldLayer, backdropLayer, addRender(entity, mesh, material, order, layer) {
     entity.render = { layers: [layer.id] };
@@ -69,7 +69,11 @@ test('a far blended skyline draws after the sky and before the notes; everything
   const layerOf = (mesh, material) => { const entity = {}; world.context.addRender(entity, mesh, material); return entity; };
   const skyline = layerOf(ring, blend);
   assert.deepEqual(skyline.render.layers, [backdropLayer.id], 'the skyline');
-  assert.deepEqual(layerOf(near, blend).render.layers, [worldLayer.id], 'snow or glass near the athlete');
+  assert.deepEqual(layerOf(near, blend).render.layers, [backdropLayer.id], 'nearby waterfall');
+  assert.deepEqual(layerOf(at(0, 0, 0), blend).render.layers, [backdropLayer.id], 'shader-placed glass');
+  const wrist = {};
+  world.foreground.addRender(wrist, near, blend, 0, worldLayer);
+  assert.deepEqual(wrist.render.layers, [worldLayer.id], 'foreground bypasses scenery ordering');
   assert.deepEqual(layerOf(ring, solid).render.layers, [worldLayer.id], 'solid scenery writes depth');
   const ar = new pc.Layer({ name: 'AR theme' });
   world.setEnvironmentLayer(ar); assert.deepEqual(skyline.render.layers, [ar.id]);
