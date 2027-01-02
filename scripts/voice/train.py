@@ -109,8 +109,10 @@ def main():
 
     model.eval()
     val = trial(splits['val'], root, 'val', SAMPLES, predict)
+    args.output.with_suffix('.validation.json').write_text(json.dumps(
+        dict(rate=RATE, step=STEP, positives=val[0], negatives=val[1]), allow_nan=False))
     threshold = choose(val)
-    result = dict(format='aerobeat-wake-v1', threshold=threshold,
+    result = dict(format='aerobeat-wake-v1', threshold=threshold, val=report(val, threshold),
                   frontend=dict(sampleRate=RATE, samples=SAMPLES, fftSize=FFT, hop=HOP,
                                 frames=FRAMES, window=window.tolist(), edges=EDGES,
                                 powerFloor=FLOOR, logDivisor=DIVISOR),
@@ -118,9 +120,7 @@ def main():
                                bias=model[i].bias.detach().tolist())
                           for i, kind in [(0, 'convReluPool'), (3, 'convReluPool'), (-1, 'denseSigmoid')]])
     args.output.write_text(json.dumps(result, separators=(',', ':'), allow_nan=False) + '\n')
-    test = trial(splits['test'], root, 'test', SAMPLES, predict)
-    print(json.dumps(dict(threshold=threshold, val=report(val, threshold),
-                          test=report(test, threshold)), allow_nan=False))
+    print(json.dumps(dict(threshold=threshold, val=result['val']), allow_nan=False))
 
 
 if __name__ == '__main__':

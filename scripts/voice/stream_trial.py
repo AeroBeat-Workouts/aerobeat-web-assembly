@@ -2,15 +2,14 @@
 from collections import defaultdict
 import wave
 
-import numpy as np
-
-from acoustics import RATE, device, music
 from stream_check import triggers
 
+RATE = 16_000
 STEP = RATE * 80 // 1000
 
 
 def read_clip(path):
+    import numpy as np
     with wave.open(str(path), 'rb') as wav:
         if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) != (RATE, 1, 2):
             raise ValueError(f'expected mono 16 kHz PCM16: {path}')
@@ -22,16 +21,19 @@ def read_clip(path):
 
 
 def level(x, rms):
+    import numpy as np
     return x * (rms / max(float(np.sqrt(np.mean(x * x))), 1e-6))
 
 
 def mix(speech, split, seed, db):
+    from acoustics import device, music
     bed = music(len(speech), split, seed)
     return device(speech + level(bed, .06 * 10 ** (-db / 20)), seed)
 
 
 def trial(rows, root, split, size, predict):
     """Score continuous one-minute blocks without resetting history at joins."""
+    import numpy as np
     if split not in ('val', 'test') or any(r['split'] != split for r in rows):
         raise ValueError('wrong stream split')
     rng = np.random.default_rng(431 if split == 'val' else 557)
@@ -109,7 +111,12 @@ def report(data, threshold):
 
 
 def choose(validation):
-    def cost(t):
+    """Return no threshold rather than advancing an unusable detector."""
+    eligible = []
+    for t in [i / 100 for i in range(1, 100)] + [.995, .999, .9999]:
         m = report(validation, t)
-        return (m['falsePerHour'] >= 1, m['falseWakes'], -m['recall'], t)
-    return min([i / 100 for i in range(1, 100)] + [.995, .999, .9999], key=cost)
+        if m['recall'] >= .9 and m['falsePerHour'] < 1:
+            eligible.append((m['falseWakes'], -m['recall'], t))
+    if not eligible:
+        raise SystemExit('STOP: no validation threshold meets both wake targets')
+    return min(eligible)[2]
