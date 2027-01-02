@@ -10,7 +10,8 @@ import { AeroPlayCanvasRenderer } from "@aerobeat/web-renderer";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
 import { createXrCalibration, xrEquipmentFrame, xrIdentityEquipmentProjector, xrModeCalibration, xrTposeCalibration } from "../src/xr-equipment-source.js";
 import { createXrKneeHandSequenceRuntimeConfig } from "../src/knee-hand-sequence-runtime.js";
-import { pulseXrBombContacts, pulseXrJudgement, XR_ALMOST_PULSE } from "../src/xr-hit-haptics.js";
+import { kneeGuideHandsInRange, pulseXrBombContacts, pulseXrJudgement, pulseXrKneeGuide, XR_ALMOST_PULSE, XR_KNEE_GUIDE_PULSE } from "../src/xr-hit-haptics.js";
+import { kneeGuideProgress } from "@aerobeat/web-renderer";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const start = source.indexOf("  pulseXrHits(");
@@ -235,4 +236,43 @@ test("native Flow swing 0.6 cell sideways is a full hit: the Beat Saber hit box 
   assert.equal(judgements[0].result, "hit");
   assert.equal(f.requests.length, 1);
   assert.ok(f.requests[0].intensity >= 0.7 && f.requests[0].durationMs === 60, "normal hit pulse, not the Almost pulse");
+});
+
+test("knee guide dots rumble each caught hand only while it is within Closeness of its own dots (ffqhu)", () => {
+  const phases = { prepareStartMs: 0, holdStartMs: 2000, descentStartMs: 3000, contactMs: 3600, recoveryEndMs: 4400 };
+  const trails = { left: [{ x: 1, y: 2 }, { x: 0.8, y: 0 }], right: [{ x: 2, y: 2 }, { x: 2.2, y: 0 }] };
+  const look = { guideCurve: 1.5 };
+  const guide = (p, now) => kneeGuideProgress(p, now, look), radius = () => 0.22;
+  const strike = (sequencePhase, left, right) => ({ eventId: "k", phases, trails, view: { sequencePhase, hands: { left: { actualPosition: left }, right: { actualPosition: right } } } });
+  const dot = (hand, now) => { const [a, b] = trails[hand], p = guide(phases, now); return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p }; };
+  // Caught and waiting at the ring start: both hands are on their dots.
+  assert.deepEqual([...kneeGuideHandsInRange([strike("wait", trails.left[0], trails.right[0])], 2500, guide, radius)].sort(), ["left", "right"]);
+  // Not caught (prepare / null hands) or already judged: no rumble.
+  for (const phase of ["prepare", "failed", "recovery", "complete", "cancelled"]) assert.equal(kneeGuideHandsInRange([strike(phase, trails.left[0], trails.right[0])], 2500, guide, radius).size, 0, phase);
+  assert.deepEqual([...kneeGuideHandsInRange([strike("hold", null, trails.right[0])], 2500, guide, radius)], ["right"]);
+  // Mid-slam: the dots are on the eased clock, below the steady cue's 50%.
+  const mid = 3300, p = guide(phases, mid);
+  assert.ok(Math.abs(p - 0.5 ** 1.5) < 1e-12 && p < 0.5);
+  const onLeft = dot("left", mid), linear = { x: 0.9, y: 1 };
+  assert.deepEqual([...kneeGuideHandsInRange([strike("descent", onLeft, linear)], mid, guide, radius)], ["left"], "right hand at the linear cue is too far below the eased dots");
+  // Edge of Closeness.
+  assert.equal(kneeGuideHandsInRange([strike("descent", { x: onLeft.x + 0.2199, y: onLeft.y }, null)], mid, guide, radius).size, 1);
+  assert.equal(kneeGuideHandsInRange([strike("descent", { x: onLeft.x + 0.2201, y: onLeft.y }, null)], mid, guide, radius).size, 0);
+  assert.equal(kneeGuideHandsInRange([strike("descent", onLeft, null)], mid, guide, () => 0.1).size, 1, "per-strike radius");
+  assert.equal(kneeGuideHandsInRange(null, mid, guide, radius).size, 0);
+  // Rate limit per hand, like the saber clash rumble.
+  const calls = [], renderer = { pulseXrHaptics: (hand, intensity, durationMs) => { calls.push({ hand, intensity, durationMs }); return true; } };
+  let last = { left: -Infinity, right: -Infinity };
+  last = pulseXrKneeGuide(renderer, new Set(["left"]), 1000, last);
+  last = pulseXrKneeGuide(renderer, new Set(["left", "right"]), 1030, last);
+  last = pulseXrKneeGuide(renderer, new Set(["left", "right"]), 1050, last);
+  assert.deepEqual(calls, [
+    { hand: "left", intensity: XR_KNEE_GUIDE_PULSE.intensity, durationMs: 60 },
+    { hand: "right", intensity: 0.25, durationMs: 60 },
+    { hand: "left", intensity: 0.25, durationMs: 60 }]);
+  assert.deepEqual(last, { left: 1050, right: 1030 });
+});
+test("Root rumbles the guide dots from the published knee view, next to pulseXrHits (ffqhu)", () => {
+  assert.match(source, /if \(this\.xrPresentation\) this\.pulseXrHits\(graph, judgementsBefore, hazardOutcomesBefore\);\n\s*if \(this\.xrPresentation\) this\.pulseXrKneeGuide\(graph\);/u);
+  assert.match(source, /kneeGuideHandsInRange\(snapshot\.kneeHandSequences, Number\(snapshot\.session\.timelinePositionMs\)/u);
 });
