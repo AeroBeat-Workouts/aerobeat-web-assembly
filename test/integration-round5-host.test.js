@@ -40,7 +40,7 @@ import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integr
 import { settingsFamilyAction } from '../src/integration/settings-family-v2.js';
 import { createSettingsFriends } from '../src/integration/settings-friends-v2.js';
 import { renderSettingsAchievementsV2 } from '../src/integration/settings-achievements-v2.js';
-import { readSettingsAchievements } from '../src/integration/settings-achievements-read.js';
+import { readMyAchievements, readSettingsAchievements } from '../src/integration/settings-achievements-read.js';
 import { renderDestinationV2, renderSettingsFriendsV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel, songChartChoice, playlistBeatsaverLevels, playlistCharts } from '../src/integration/preview-screen-model.js';
@@ -59,6 +59,7 @@ import { DEVICE_INPUT_KEY } from '../src/integration/calibration-profile.js';
 import { themeWorlds, setTheme, modalPopup } from '@aerobeat/web-ui/menu-kit';
 import { previewQueue, shufflePreview } from '../src/integration/preview-order.js';
 import { saveAthleteThemeId, isThemePickerTier, resolveTheme, readAthleteThemeId, readPlaylistThemeToggle } from '../src/integration/theme-picker.js';
+import { knownThemeAwards, themeEquippable, themeLockRows } from '../src/integration/theme-locks.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'))
@@ -460,6 +461,7 @@ function fixture({storage, search = ''} = {}) {
     // Real public kit style API and real picker storage rules; the switcher spy records world swaps only.
     previewQueue, shufflePreview,
     themeWorlds, setTheme, saveAthleteThemeId, isThemePickerTier, renderThemesV2: utilityIntentSpy('themes-v2'),
+    knownThemeAwards, themeEquippable, themeLockRows, readMyAchievements, readAthleteThemeId, DEFAULT_THEME_ID: 'frutiger-aqua',
     switcher: { async show(id) { calls.push(['world', id]); context.currentThemeId = id; context.syncKitTheme(); } },
     ...activity, ...playlistScores, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
@@ -604,7 +606,7 @@ test('actual Results mounts common route immediately, preserves real summary and
 
 // 1xlab: a playlist's theme (Winter) gives way to the athlete's own on leaving the playlist.
 function withActualHomeTheme(c, current) {
-  Object.assign(c, { resolveTheme, readAthleteThemeId, DEFAULT_THEME_ID: 'frutiger-aqua', currentThemeId: current });
+  Object.assign(c, { resolveTheme, readAthleteThemeId, themeEquippable, currentThemeAwards: () => null, DEFAULT_THEME_ID: 'frutiger-aqua', currentThemeId: current });
   const start = source.indexOf('function resolveHomeTheme(');
   vm.runInContext(source.slice(start, source.indexOf('async function applyAthlete(', start)), c);
 }
@@ -2383,7 +2385,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'station', 'results', 'search', 'library', 'create', 'lobby', 'recordings', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'history', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'station', 'results', 'search', 'library', 'create', 'lobby', 'recordings', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'history', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
   for (const route of ['home', 'preview', 'search', 'library', 'lobby', 'create', 'recordings', 'removed', 'sign-in', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
@@ -2563,21 +2565,28 @@ test('Themes: only four registered worlds for every tier, including admin and XR
   c.pickerStorage = () => ({ getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) });
   const bases = ['frutiger-aqua', 'winter-holidays', 'new-years', 'frutiger-aero'];
   const ids = () => c.probe.themesView().rows.map(row => row.id);
-  // Every tier can browse the four published worlds; only Switch is paid.
+  // Every tier sees the four published worlds; without server awards only Aqua is unlocked.
   assert.deepEqual(ids(), bases);
-  assert.ok(c.probe.themesView().rows.every(row => row.locked === false && !row.adminOnly));
+  assert.ok(c.probe.themesView().rows.every(row => row.locked === (row.id !== 'frutiger-aqua') && !row.adminOnly));
   for (const tier of [null, 'free']) {
     c.state.athleteTier = tier;
     assert.deepEqual(ids(), bases);
-    assert.ok(c.probe.themesView().rows.every(row => row.locked === false && row.sub === ''));
+    assert.ok(c.probe.themesView().rows.every(row => row.locked === (row.id !== 'frutiger-aqua') && row.sub === ''));
     assert.equal(c.probe.themesView().switchLocked, true);
+    const before = c.probe.themesView().error;
     await c.probe.selectThemeRow('new-years');
-    assert.match(c.probe.themesView().error, /Switching themes.*Premium/);
+    assert.equal(c.probe.themesView().error, before, 'a locked row changes nothing');
     await c.probe.selectThemeRow('frutiger-aqua');
     assert.match(c.probe.themesView().error, /Switching themes.*Premium/, 'same-base actions cannot bypass the paid Switch guard');
     assert.equal(calls.some(call => call[0] === 'world'), false, `${tier}: no world switch or grant`);
     assert.equal(storage.size, 0);
   }
+  // Paid athlete whose server awards include every theme.
+  c.auth.athlete = { athleteId: 'paid-themes' };
+  c.auth.api = { async request(path) {
+    assert.equal(path, '/v1/me/achievements');
+    return { status: 200, body: { earnedThemeIds: ['frutiger-aero', 'winter-holidays', 'new-years'], canEquipRewards: true, completedWorkouts: 9, achievements: [] } };
+  } };
   // Seasonal previews are the real catalog URLs, not demo art.
   c.state.athleteTier = 'paid';
   assert.equal(c.probe.themesView().rows.find(row => row.id === 'winter-holidays').previewImage, 'theme-previews/winter-holidays.webp');
@@ -2586,6 +2595,8 @@ test('Themes: only four registered worlds for every tier, including admin and XR
   assert.equal(c.round5Host.route, 'themes');
   const rendered = calls.findLast(call => call[0] === 'themes-v2-render');
   assert.deepEqual(rendered[1].rows.map(row => row.id), bases);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(c.probe.themesView().rows.every(row => row.locked === false && row.proLocked === false));
   // A base switch: existing picker storage plus the existing world switcher, once.
   await c.probe.selectThemeRow('winter-holidays');
   assert.deepEqual(calls.filter(call => call[0] === 'world'), [['world', 'winter-holidays']]);

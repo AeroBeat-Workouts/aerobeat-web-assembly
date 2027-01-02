@@ -92,3 +92,11 @@ test('complete snapshot updates replace the list without retaining previous awar
   screen.update({ signedIn: false });
   assert.ok(rows(screen).every(row => row.earned === false));
 });
+
+test('a theme lock View achievement link passes focusId into the screen model', () => {
+  const focused = fixture({ signedIn: true, achievements: dto, focusId: 'aero' });
+  assert.equal(focused.model.focusId, 'aero');
+  assert.equal(rows(focused).length, 9);
+  assert.equal(Object.hasOwn(fixture({ signedIn: true, achievements: dto }).model, 'focusId'), false);
+  assert.equal(Object.hasOwn(fixture({ signedIn: true, achievements: dto, focusId: undefined }).model, 'focusId'), false);
+});

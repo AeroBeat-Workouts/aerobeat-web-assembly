@@ -1,0 +1,79 @@
+// @ts-check
+// Theme award locks for Settings -> Theme. The server's GET /v1/me/achievements is the only
+// source of "earned"; the client never guesses an award. Theme ids are the catalog/registry
+// ids, which are the same ids the server uses in reward.id and earnedThemeIds.
+import { DEFAULT_THEME_ID, isThemePickerTier } from "./theme-picker.js";
+
+const DAY_MS = 86400000;
+
+/**
+ * Display-only fallback for guests and failed/loading reads. It never marks anything earned.
+ * @type {Readonly<Record<string, Readonly<{achievementId: string, name: string, howTo: string}>>>}
+ */
+export const GUEST_THEME_LOCKS = Object.freeze({
+  "frutiger-aero": Object.freeze({ achievementId: "aero", name: "Aero", howTo: "Complete 5 workouts" }),
+  "winter-holidays": Object.freeze({ achievementId: "winter-visitor", name: "Winter Visitor", howTo: "Do any workout Dec 18 – Dec 26" }),
+  "new-years": Object.freeze({ achievementId: "midnight-mover", name: "Midnight Mover", howTo: "Do any workout Dec 28 – Jan 2" }),
+});
+
+const dayLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+
+/** "Do any workout Dec 28 – Jan 2" from a UTC window whose `to` is exclusive. */
+function windowHowTo(window) {
+  const from = Date.parse(window?.from), to = Date.parse(window?.to);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null;
+  return `Do any workout ${dayLabel.format(from)} – ${dayLabel.format(to - DAY_MS)}`;
+}
+
+/** Lock details for one unearned theme from its server achievement. */
+function serverLock(themeId, achievement, completedWorkouts) {
+  const fallback = GUEST_THEME_LOCKS[themeId];
+  const count = achievement?.requirement?.completedWorkouts;
+  const counted = Number.isInteger(count) && count > 0;
+  const howTo = counted ? `Complete ${count} workout${count === 1 ? "" : "s"}` : windowHowTo(achievement?.window) ?? fallback?.howTo ?? "";
+  return {
+    achievementId: typeof achievement?.id === "string" ? achievement.id : fallback?.achievementId ?? "",
+    name: typeof achievement?.name === "string" ? achievement.name : fallback?.name ?? "",
+    howTo,
+    ...(counted && Number.isFinite(completedWorkouts) ? { progress: `${Math.min(Math.max(0, completedWorkouts), count)} of ${count}` } : {}),
+  };
+}
+
+/**
+ * The athlete's award facts, or null when unknown (guest, loading, failed, or another account).
+ * @param {{owner: unknown, status: string, body?: any} | null | undefined} awards
+ * @param {unknown} owner current signed-in athlete
+ */
+export function knownThemeAwards(awards, owner) {
+  if (!owner || !awards || awards.owner !== owner || awards.status !== "ready") return null;
+  const body = awards.body ?? {};
+  return {
+    earnedThemeIds: Array.isArray(body.earnedThemeIds) ? body.earnedThemeIds.filter((id) => typeof id === "string") : [],
+    canEquipRewards: body.canEquipRewards === true,
+    completedWorkouts: Number.isFinite(body.completedWorkouts) ? body.completedWorkouts : null,
+    achievements: Array.isArray(body.achievements) ? body.achievements : [],
+  };
+}
+
+/**
+ * Adds `lock` and `proLocked` to published theme rows. Aqua (the default) is always earned.
+ * Unknown awards (guest, loading, failed) lock every non-default theme with signIn:true.
+ * @param {ReadonlyArray<{id: string}>} rows
+ * @param {{tier: string | null, awards: ReturnType<typeof knownThemeAwards>}} facts
+ */
+export function themeLockRows(rows, { tier, awards }) {
+  const proLocked = awards ? !awards.canEquipRewards : !isThemePickerTier(tier);
+  return rows.map((row) => {
+    if (row.id === DEFAULT_THEME_ID) return { ...row, locked: false, proLocked: false };
+    if (awards?.earnedThemeIds.includes(row.id)) return { ...row, locked: false, proLocked };
+    const lock = awards
+      ? serverLock(row.id, awards.achievements.find((a) => a?.reward?.kind === "theme" && a.reward.id === row.id), awards.completedWorkouts)
+      : { ...(GUEST_THEME_LOCKS[row.id] ?? { achievementId: "", name: "", howTo: "" }), signIn: true };
+    return { ...row, locked: true, proLocked, lock };
+  });
+}
+
+/** Whether a saved theme may still be worn: unknown awards keep the saved choice. */
+export function themeEquippable(themeId, awards) {
+  return !themeId || themeId === DEFAULT_THEME_ID || !awards || awards.earnedThemeIds.includes(themeId);
+}

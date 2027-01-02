@@ -22,7 +22,7 @@ function achievementDetail(row) {
 
 export function renderSettingsAchievementsV2(kit, view, actions) {
   return publicUtility(kit, view, actions, 'settings', createSettingsAchievementsScreen,
-    v => ({ achievements: (Array.isArray(v.achievements) ? v.achievements : informationalAchievements).map(row => ({
+    v => ({ ...(typeof v.focusId === 'string' ? { focusId: v.focusId } : {}), achievements: (Array.isArray(v.achievements) ? v.achievements : informationalAchievements).map(row => ({
       id: row.id,
       title: row.name ?? row.title,
       detail: achievementDetail(row),
