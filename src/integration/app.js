@@ -2813,8 +2813,13 @@ function showRound5(route, supplied = null, actions = null) {
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
     kit.onPremiumNotice = message => showPremiumTip(kit, message);
-    // zyfct: these pages paint a few parts per frame, so opening them never stalls one.
-    kit.paintBudget = ["home", "search", "library", "preview"].includes(route) ? { ms: 4, parts: 4, pixels: 1.5e6 } : null;
+    const budget = { ms: 4, parts: 4, pixels: 1.5e6 };
+    kit.paintBudget = ["home", "search", "library", "preview"].includes(route) ? budget : null;
+    // Split Preview's opening work once. Finish the panels before the fade reveals
+    // gaps, and leave later playlist rebuilds, editors and popups unbudgeted.
+    if (route === "preview") menu.app.once("postrender", () => {
+      if (kit.paintBudget === budget) kit.paintBudget = null;
+    });
     const destinations = {
       audio: () => showRound5("audio"),
       lobby: () => showRound5("lobby"), create: () => showRound5("create"), recordings: () => showRound5("recordings"),
