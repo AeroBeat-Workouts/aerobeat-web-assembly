@@ -2,7 +2,7 @@
 
 Status: APPROVED (Jan 1, 9:34 PM ET). Coordinator approved staging assembly cb998c17a + 7e9467375 with UI e046300 after knee. Integration confirmed the selection excludes intervening test scripts and README changes. The integration Lead runs parity and focused tests; an independent Lead checks the stage before the Coordinator can authorize Latest. API Lead independently passed 0775c69 against both client versions. Deploy only on Coordinator clearance with the Latest client. No installed results yet.
 
-Tracker: pico/session-a370df88-620b-4f59-ba78-ec7648687687, 10 required rows: local-layout, local-route, local-day, guest, free-locked, free-earned, pro-earned, pro-locked, seasonal, latest-layout. Initial pairing 92d858646 + ad17e43; no installed proof yet. Goal cap: Maximum safe integer.
+Tracker: pico/session-a370df88-620b-4f59-ba78-ec7648687687, 11 required rows: local-layout, local-route, local-day, guest, free-locked, free-earned, pro-earned, pro-locked, seasonal, latest-layout, new-years-play. Initial pairing 92d858646 + ad17e43; no installed proof yet. Goal cap: Maximum safe integer.
 Owner: Task Lead (this session), reporting to Coordinator `pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1`.
 Umbrella Bead: `aerobeat-web-assembly-7kfzg`. Surface: Latest only (no RC or Live).
 
@@ -127,7 +127,11 @@ Synthetic accounts only, created and cleaned up by the test (existing
 4. Pro with Aero earned: tap applies Aero; reload keeps it.
 5. Pro without awards: lock badge only; tap shows notice, does not apply.
 6. Date window: check awards against the server completion timestamp in the athlete's zone. A Jan 2 workout earns New Year's; Jan 3 earns neither. Winter Holidays unlocks Dec 18–26. Check the dates in the installed notices. Local service tests cover both sides of each boundary with the existing `now` seam.
-Screenshots per state in phone portrait, desktop and IWER; 5% tolerance against the
+7. Jan 2 Coordinator addition for i176z.1 (one more required row): before cleanup, use the same synthetic Pro account to select and apply earned New Year's in IWER. Capture the applied scene and two advancing gameplay clock samples using a silent local library workout. Send to the Coordinator and `pico/session-f68f86c2-3be7-4e7a-af0b-65670940c67e`. Winter stays locked. No backdating. The integrated game alone is in scope, not the standalone demo.
+
+Test-only commit `2289539f4` leaves the product stage unchanged. Local Guest Aqua verified the silent import and gameplay path at 4,021 and 6,037 ms (`.review/7kfzg/build-7e9467375/frutiger-aqua-play-*.png`). This is not installed New Year's evidence.
+
+For cases 1–6, screenshots per state in phone portrait, desktop and IWER; 5% tolerance against the
 approved Latest captures; goldens stay candidates until Derrick accepts.
 
 ### 5. Documentation — `aerobeat-web-assembly-vr519`
