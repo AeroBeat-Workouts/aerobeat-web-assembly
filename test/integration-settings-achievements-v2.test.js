@@ -4,11 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { GUEST_THEME_LOCKS } from '../src/integration/theme-locks.js';
 
 const source = readFileSync(new URL('../src/integration/settings-achievements-v2.js', import.meta.url), 'utf8');
 function fixture(view) {
   const factory = () => {}, kit = {}, actions = {};
   const context = vm.createContext({
+    GUEST_THEME_LOCKS,
     createSettingsAchievementsScreen: factory,
     publicUtility(actualKit, initial, actualActions, selected, actualFactory, model, intents) {
       assert.equal(actualKit, kit);
@@ -60,7 +62,10 @@ test('a supplied empty collection stays empty instead of restoring informational
 test('without a collection the guest fallback is informational, never inferred from workouts or tier', () => {
   for (const view of [{ signedIn: false }, { signedIn: true, tier: 'admin', workoutCount: 100, progress: { completedWorkouts: 100 } }]) {
     const actual = rows(fixture(view));
-    assert.deepEqual(actual.map(row => [row.id, row.title, row.earned]), [['first-steps', 'First Steps', false], ['aero', 'Aero', false]]);
+    assert.deepEqual(actual.map(row => [row.id, row.title, row.earned]), [
+      ['first-steps', 'First Steps', false], ['aero', 'Aero', false],
+      ['winter-visitor', 'Winter Visitor', false], ['midnight-mover', 'Midnight Mover', false],
+    ]);
     assert.equal(actual[0].detail, 'Complete your first workout.');
   }
 });
@@ -84,13 +89,25 @@ test('earned badges are independent of Pro status and theme reward entitlement',
 
 test('complete snapshot updates replace the list without retaining previous awards', () => {
   const screen = fixture({ signedIn: false });
-  assert.equal(rows(screen).length, 2);
+  assert.equal(rows(screen).length, 4);
   screen.update({ signedIn: true, achievements: dto });
   assert.equal(rows(screen).length, 9);
   screen.update({ signedIn: true, achievements: [] });
   assert.equal(rows(screen).length, 0);
   screen.update({ signedIn: false });
   assert.ok(rows(screen).every(row => row.earned === false));
+});
+
+test('each guest theme lock focuses exactly one matching informational card', () => {
+  for (const { achievementId, name, howTo } of Object.values(GUEST_THEME_LOCKS)) {
+    const screen = fixture({ signedIn: false, focusId: achievementId });
+    assert.equal(screen.model.focusId, achievementId);
+    const matches = rows(screen).filter(row => row.id === screen.model.focusId);
+    assert.equal(matches.length, 1, achievementId);
+    assert.equal(matches[0].title, name);
+    assert.equal(matches[0].detail, howTo);
+    assert.equal(matches[0].earned, false);
+  }
 });
 
 test('a theme lock View achievement link passes focusId into the screen model', () => {

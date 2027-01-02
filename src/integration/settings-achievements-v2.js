@@ -1,11 +1,14 @@
 // @ts-check
 import { createSettingsAchievementsScreen } from '@aerobeat/web-ui/screens';
 import { publicUtility } from './settings-v2.js';
+import { GUEST_THEME_LOCKS } from './theme-locks.js';
 
 // Only the host can confirm an award. Leave grouping and filtering to the SDK.
 const informationalAchievements = [
   { id: 'first-steps', title: 'First Steps', detail: 'Complete your first workout.' },
-  { id: 'aero', title: 'Aero', detail: 'Complete five workouts.' },
+  ...Object.values(GUEST_THEME_LOCKS).map(({ achievementId, name, howTo }) => ({
+    id: achievementId, title: name, detail: howTo,
+  })),
 ];
 
 function achievementDetail(row) {
