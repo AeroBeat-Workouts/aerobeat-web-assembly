@@ -129,7 +129,9 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   // New theme/kit materials link in the background instead of blocking their first frame (cj4my).
   installAsyncMenuPrograms(device, deferProgramLinks);
   const normalRatio = (SOFTWARE && !nativePixelRatio) ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-  device.maxPixelRatio = normalRatio * 0.75; // Moto review: same scale on Home and in workouts.
+  const motoLowPixel = window.location.pathname.startsWith('/review/moto-low-pixel/') ||
+    new URLSearchParams(window.location.search).get('motoLowPixel') === '1';
+  device.maxPixelRatio = motoLowPixel ? normalRatio * 0.75 : normalRatio;
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // -------------------------------------------------------------------------
