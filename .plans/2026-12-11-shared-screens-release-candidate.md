@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**January 2, 10:58 AM ET — Installed resolution verified; boards staged only.** `hipts` closed and pushed. Six reports under `evidence/installed-925be47ed` matched the delivered bundle digest. Guest 36/36 flat and IWER, Home 10/10 at full DPR 1 ratio at 720p and 1080p, no page errors. 9d8e has the retained Aero base for separate Ghost clipping and head-turn shading diagnosis.
+
+`p6dfq` #2651 `c1a34792c` matches the six-file owner patch on `925be47ed`. Two cache tests failed because the exact expected result lacked `countsValid: true`. Test-only `29635b81a` adds that assertion. Chip `boards02r2` bundle `56-GJJvs`, manifest `9901406523d308ce331fc5017e317cc65d762af4bd63325d9466c5ae9d5ca540`, 355/355 staged. Focused 385/385, offline research 6/6, extra 339/342 with the three known failures. a707 is preparing completed-run proof. No installation until that proof, independent review and separate GO.
+
+Space: Chip free increased 11,176,591,360 → 13,640,830,976 bytes after removing only our generated game checkouts in u3d5702r1, gofcx02r2, locks02r2, locks02r3 and audio02r2. Retained packages verified and kept. Pico free increased 33,189,244,928 → 33,594,892,288 bytes after removing duplicate transfers in locks02r3 and audio02r2 and two identical temporary UI patches. Latest and Easy rollback remain intact.
+
 **January 2, 10:45 AM ET — Full resolution restored on Latest Game.** `hipts` #2718 `925be47ed` / `c5aa16b`, bundle `BecRPkRF`. `full02r1/reverified.log` confirms all 355 files matched immediately before installation and again on both sides afterward. Seven served files matched. Pause cleared. bb75 and Daily notified. Rollback is Easy `e41e39fd0`. Before the change 35d5 released the hold after three installed Easy journeys including Auto → song Easy passed.
 
 Chip internal build `full02r1/check.log` and five captures: Latest 2560×1440 over 1280×720 (2.00×), Moto path and explicit flag 1920×1080 (1.50×), Moto portrait 540×1200 over 360×800. Emulator native and requested XR scales both 1; active layer and canvas 1280×720. Not a physical headset measurement. Fresh reviewer `80a5ca9b` cleared the build; portrait for scale only. Focused 352/352, offline research 6/6, extra 339/342 with unchanged baseline failures. Installed Guest requested. Next stage only #2651 on `925be47ed`.
