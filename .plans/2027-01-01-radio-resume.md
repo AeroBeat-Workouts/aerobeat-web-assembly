@@ -2,6 +2,29 @@
 
 P1 aerobeat-web-assembly-uk9cq · session-4e2252c4-e0db-4ca7-acbe-f683be732275 · Jan 1, 4:19 PM ET. Assigned by bb75. Isolated from staged Game 1c969086f. No install or Live authority.
 
+**Jan 1, 7:33 PM ET — diagnostic 07, still NO GO.** Chip returned to a707. Next: parent fixes expired playback at shared Resume, keeps bounded Retry, hands hash to 81cf for staging. bb75 requires normal, forced and inactive Resume before decision. Target tomorrow’s first install, or report three passes before about 10 PM ET. Researcher 27be2d38-869f-49c9-8255-bf2af78dc075 verified running, finished: traced Webcam dwell to the same flatGameCommand; use the visible item selection after activation expires to check downstream behavior, not a wrist-recognition claim.
+
+### Diagnostic 07 — Game 74bee1170
+
+- Exact observed failure / expected behavior: after a 200s pause on silent Webcam Radio slot 0 and trusted Resume, expected slot 2 playback. Instead `session-start` returned `audio_autoplay_blocked`, “Click Retry to start audio.” Pico `.review/uk9cq07.log` and `.review/uk9cq07/integration-e2e/radio-local-20270102-002830`.
+- Execution path / most likely root cause: at 233241 ms trusted pointerdown had activation. Gesture wake (30) and syncAudioForGameplay play (31) both resumed context 9. The next frame cut slot 0, 130284 ms expired. Release suspended it (34). New slot play (41) woke both pending promises at 234230. Old play was stale; audio-service.js:698–700 calls suspendAfterStaleResume while new play is not yet playing. Suspend 42 immediately preceded 41 resolving suspended, triggering :702–703. No new media play occurred.
+- Alternatives ranked: real browser blocks remain possible on dwell, but this run allowed autoplay and had activation. The five-second deadline did not fire (35 ms). Decode or camera failure does not explain the shared context sequence. Installed e60e04305 real clicks succeeded after 30s and 420s; timing differs. Unknown whether the reported device hit this exact race.
+- Why previous fixes failed: dropping the terminal wait permits the next start but leaves an old play continuation. The deadline handles a hang, not a competing suspend.
+- Minimal reproduction / proposed verification: repeat the silent pause above. Test that no old play starts before the existing expired live countdown cut, while unexpired Resume still plays. Confirm current slot and advancing audio with and without activation; force a hang and click Retry.
+- Recommended fix: exclude expired live countdowns from audio synchronization before the frame cut. Keep normal lead margin for playing songs, partial accounting, calibration and browser recovery unchanged.
+
+```text
+Problem: Radio rejoin fails.
+Observed symptom: immediate Retry after stale wait fix.
+Root cause: outgoing play suspends incoming context.
+Evidence: operations 30,31,34,41,42 above.
+Failed approaches: deadline and dropping wait alone.
+Corrective action: do not play an expired countdown.
+Verification test: normal, forced and inactive Resume.
+Related files/components: index.js, live-entry.js, audio-service.js.
+Remaining uncertainty: actual athlete device timing.
+```
+
 **Jan 1, 6:51 PM ET — NO GO, staged 1/2, installed 0/2.** Chip uk9cq01r2 Game 74bee1170, integration-D5FZQoFF.js 43ed424f72e688f81358d45f5d0e9431e54df21c413e21642136b6d2ff1e55ed. Both silent Webcam runs paused 200s. Pico .review/uk9cq06/integration-e2e/radio-local-20270101-233941 (normal) and -234539 (forced) contain result.json and long-pause screenshots. Slot returned to a707. Reported to bb75 and 81cf.
 
 - Normal failed: expected slot 2 playback but got “Click Retry to start audio.” The earlier stale wait no longer blocks entry. Samples show completed → calibrating → completed within 864 ms of slot selection. The runner waited 120s, not evidence of a 120s product timeout.
