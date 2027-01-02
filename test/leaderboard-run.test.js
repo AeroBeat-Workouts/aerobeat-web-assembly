@@ -5,7 +5,7 @@ import { workoutPlaylist } from '../src/integration/playlist-scores.js';
 
 function singleRun(source, map) {
   const playlist = workoutPlaylist({ source, id: 'preview', maps: [map] });
-  return { ...run(), playlist, queue: [map], songs: [{ map, index: 0, score: 123, end: 'completed', difficulty: 3 }] };
+  return { ...run(), playlist, queue: [map], songs: [{ map, index: 0, score: 123, end: 'completed', difficulty: 3, countsValid: true }] };
 }
 
 test('completed non-catalog singles submit public song IDs while chart provider stays independent', () => {
@@ -42,16 +42,15 @@ function run() {
   return {
     purpose: 'play', playlist: { source: 'aerobeat-api', maps }, queue,
     settings: { difficulty: 'auto', charts: 'aerobeat' }, recipe: { musicalVariants: { mode: 'mixed' } },
-    songs: queue.map((map, index) => ({ index, map, score: index * 100, end: 'completed', difficulty: index + 2 }))
+    songs: queue.map((map, index) => ({ index, map, score: index * 100, end: 'completed', difficulty: index + 2, countsValid: true }))
   };
 }
 
 test('Preview and gameplay use explicit board axes, including Mixed, Auto and fixed levels', () => {
   for (const mode of ['flow', 'boxing', 'mixed']) for (const charts of ['aerobeat', 'beatsaver']) {
     for (const difficulty of ['auto', 1, 2, 3, 4, 5, '3']) {
-      // gpbbp: BeatSaver has no Automatic or Level 1 chart, so those play and board as AeroBeat.
-      const provider = charts === 'beatsaver' && ['auto', 1, '3'].includes(difficulty) ? 'aerobeat' : charts;
-      assert.deepEqual(leaderboardBoard({ ...choices, mode, difficulty, charts }), { mode, difficulty: String(difficulty), provider });
+      // p6dfq: either chart source reads and posts the one AeroBeat board.
+      assert.deepEqual(leaderboardBoard({ ...choices, mode, difficulty, charts }), { mode, difficulty: String(difficulty), provider: 'aerobeat' });
     }
   }
   for (const patch of [{ mode: undefined }, { mode: 'other' }, { charts: undefined }, { charts: 'youtube' },
@@ -64,7 +63,7 @@ test('edits serialize in playlist order even when shuffled; equal dimensions col
   const r = run(), maps = r.playlist.maps, songEdits = r.settings.songEdits = new Map();
   songEdits.set(maps[1], { difficulty: 4, charts: 'beatsaver' });
   songEdits.set(maps[0], { skipped: false });
-  const board = { mode: 'mixed', difficulty: 'auto,4', provider: 'aerobeat,beatsaver' };
+  const board = { mode: 'mixed', difficulty: 'auto,4', provider: 'aerobeat' };
   assert.deepEqual(leaderboardBoard({ ...choices, maps, songEdits }), board);
   assert.deepEqual(leaderboardRun(r), { ...board, songs: [{ id: 'a1', points: 100, difficulty: 3 }, { id: 'f2', points: 0 }] });
   songEdits.set(maps[0], { difficulty: 4 });
@@ -111,18 +110,14 @@ test('song points must be known nonnegative integers and total must fit activity
   assert.equal(leaderboardRun(r).songs[1].points, 1e9 - 100);
 });
 
-test('gpbbp: a carried BeatSaver choice boards and posts as the AeroBeat chart that plays', () => {
+test('p6dfq: every chart source, level mix and song edit shares the one AeroBeat board', () => {
   const hard = { id: 'h', mapId: 'h', provider: 'beatsaver', beatsaverDifficulties: [3] };
   const expert = { id: 'x', mapId: 'x', provider: 'beatsaver', beatsaverDifficulties: [4] };
-  // No counted song stores Expert: the whole playlist plays AeroBeat Expert.
-  assert.equal(leaderboardBoard({ mode: 'flow', difficulty: 4, charts: 'beatsaver', maps: [hard] }).provider, 'aerobeat');
-  // A song that stores it keeps the BeatSaver board.
-  assert.equal(leaderboardBoard({ mode: 'flow', difficulty: 4, charts: 'beatsaver', maps: [hard, expert] }).provider, 'beatsaver');
-  // Unknown levels stay BeatSaver while they load.
-  assert.equal(leaderboardBoard({ mode: 'flow', difficulty: 4, charts: 'beatsaver', maps: [{ ...hard, beatsaverDifficulties: undefined }] }).provider, 'beatsaver');
-  // A song edit keeps its own provider.
-  assert.equal(leaderboardBoard({ mode: 'flow', difficulty: 4, charts: 'beatsaver', maps: [hard, expert],
-    songEdits: new Map([[expert, { difficulty: 3, charts: 'beatsaver' }]]) }).provider, 'beatsaver');
+  for (const [maps, songEdits] of [[[hard]], [[hard, expert]], [[{ ...hard, beatsaverDifficulties: undefined }]],
+    [[hard, expert], new Map([[expert, { difficulty: 3, charts: 'beatsaver' }]])]]) {
+    assert.deepEqual(leaderboardBoard({ mode: 'flow', difficulty: 4, charts: 'beatsaver', maps, songEdits }),
+      { mode: 'flow', difficulty: songEdits ? '4,3' : '4', provider: 'aerobeat' });
+  }
   // The posted score uses the same board.
   const r = run();
   r.playlist.maps.forEach(map => { map.provider = 'beatsaver'; map.beatsaverDifficulties = [3]; });
@@ -131,4 +126,13 @@ test('gpbbp: a carried BeatSaver choice boards and posts as the AeroBeat chart t
   const post = leaderboardRun(r);
   assert.ok(post, 'the run posts');
   assert.equal(post.provider, 'aerobeat');
+});
+
+test('p6dfq: a song whose counts could not normalize keeps the playlist off every board', () => {
+  const r = run();
+  assert.ok(leaderboardRun(r));
+  for (const countsValid of [undefined, false, 'true']) {
+    r.songs[1].countsValid = countsValid;
+    assert.equal(leaderboardRun(r), undefined);
+  }
 });

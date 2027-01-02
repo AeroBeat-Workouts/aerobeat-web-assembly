@@ -4,9 +4,13 @@ import { normalizeEarlySpawn } from '../workout-modifiers.js';
 import { songScore } from './song-score.js';
 
 // Only base bundles carry a separate Boxing schedule. Selected Mix may end in Boxing.
-function packageScoreCounts(entry, input, mode) {
+// p6dfq: a stored BeatSaver original scores against the matching AeroBeat chart's forward count
+// (same served level and input), so one board ranks both chart sources. Never its own forward.
+function packageScoreCounts(entry, input, mode, charts) {
   const metadata = entry?.scoreMetadata;
-  return (mode === 'boxing' && metadata?.boxing ? metadata.boxing : metadata)?.[input];
+  const counts = (mode === 'boxing' && metadata?.boxing ? metadata.boxing : metadata)?.[input];
+  if (charts !== 'beatsaver' || !counts) return counts;
+  return Number.isSafeInteger(counts.aerobeatForward) && counts.aerobeatForward > 0 ? { ...counts, forward: counts.aerobeatForward } : null;
 }
 
 // A starting-package estimate only: adaptive swaps can change the final ratio.
@@ -44,17 +48,19 @@ function countRemovals(removed, pkg, partitions, inSpan, mix) {
 
 // Gameplay keeps the starting package on the session. Only committed swaps
 // appear in chartSwaps. A target on the seam belongs to the incoming chart.
-function servedCounts(gameplay, packages, input, { mode, singletonKneeMs, annotations } = {}) {
+function servedCounts(gameplay, packages, input, { mode, singletonKneeMs, annotations, charts } = {}) {
   const removed = {};
   const plan = mode === 'mixed' && annotations?.plans?.find(p => p.variant === 'mixed');
   const mix = plan && { ...plan, transitions: plan.transitions.filter(c => c.cutTimeMs < annotations.durationMs - 10_000) };
   if (singletonKneeMs !== undefined && !singletonKneeMs?.every(Number.isFinite)) return null;
   const swaps = gameplay.chartSwaps ?? [];
+  // Originals are fixed Flow charts: an adaptive swap has no AeroBeat forward reference.
+  if (charts === 'beatsaver' && swaps.length) return null;
   let packageId = gameplay.session.packageId, start = -Infinity;
   let forwardFlowTargets = 0, selectedTargets = 0;
   for (let index = 0; index <= swaps.length; index++) {
     const entry = packages?.find(row => (row.packageId ?? row.package?.packageId) === packageId);
-    const counts = packageScoreCounts(entry, input, mode);
+    const counts = packageScoreCounts(entry, input, mode, charts);
     if (!counts) return null;
     const swap = swaps[index], end = swap ? swap.switchAtMs : Infinity;
     if (swap && (!Number.isFinite(end) || end <= start)) return null;
@@ -95,5 +101,5 @@ export function hostedSongScore(gameplay, packages, input, modifiers, schedule) 
     ...counts, scorePartitions, speed: modifiers?.speed, ghostNotes: modifiers?.ghostNotes,
     earlySpawn: modifiers?.earlySpawn,
   });
-  return { score: award ?? raw, songRankable: award != null };
+  return { score: award ?? raw, songRankable: award != null, countsValid: award != null };
 }

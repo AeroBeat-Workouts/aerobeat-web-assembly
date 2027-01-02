@@ -1115,6 +1115,8 @@ export class AeroGame extends HTMLElement {
     this.stationFollow = { episode: null, latencyMs: this.stationFollow?.latencyMs, seekDelayMs: this.stationFollow?.seekDelayMs, whole: liveEntryMs === null };
     this.songLeaderboard = purpose === "play" ? this.nextSongLeaderboard : null;
     this.nextSongLeaderboard = null;
+    this.songCharts = purpose === "play" ? this.nextSongCharts ?? null : null;
+    this.nextSongCharts = null;
     this.songAward = null;
     this.songPost = null;
     if (purpose === "play") this.lastAthleteResult = null;
@@ -4740,7 +4742,7 @@ export class AeroGame extends HTMLElement {
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
           return { servedLevel: difficultyLevels[difficulty], missingScore: !g.warmup?.armed && (p?.score == null || partitions.some(part => part?.score == null)),
-            score, ...(g.live && livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) !== null ? { joinedAtMs: livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), ...stats, ...(award?.awards && { awards: award.awards }), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p, this.athleteWeightKg), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
+            score, ...(g.live && livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) !== null ? { joinedAtMs: livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), countsValid: award?.countsValid === true, songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), ...stats, ...(award?.awards && { awards: award.awards }), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p, this.athleteWeightKg), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;
@@ -5275,12 +5277,14 @@ export class AeroGame extends HTMLElement {
         const mixed = this.authoredTransitionSelection?.mode === 'mixed';
         const annotations = singleton || mixed ? this.graph.content.getMusicalVariants?.() ?? family?.bundle?.musicalVariants : null;
         const plan = singleton && annotations?.kneePlans?.find(entry => entry.hands.length === 1 && entry.hands[0] === hand);
-        const schedule = { mode: mixed ? 'mixed' : variant?.mode, annotations, singletonKneeMs: singleton ? plan?.cues.map(cue => cue.phases.contactMs) ?? null : undefined };
+        const schedule = { mode: mixed ? 'mixed' : variant?.mode, annotations, singletonKneeMs: singleton ? plan?.cues.map(cue => cue.phases.contactMs) ?? null : undefined, charts: this.songCharts ?? undefined };
         // Capture once: the activity post precedes hosted teardown and the Results screen.
         const stats = hostedSongStats(gameplay, this.songFever);
         // A live join is partial, so it can never grade as a perfect run.
         const awards = songAwards({ ...stats, end: gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null ? 'partial' : reason }, workoutGrade);
         this.songAward = { ...hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule), stats, awards };
+        // p6dfq: missing or mismatched counts are a content bug; this play keeps raw points but ranks on no board.
+        if (!this.songAward.countsValid && this.songLeaderboard) console.error("Song score counts unavailable:", JSON.stringify({ song: gameplay.session.packageId ?? null, input: this.sessionInputKind ?? null, charts: this.songCharts ?? 'aerobeat', mode: schedule.mode ?? null }));
         this.songAwardModifiers = appliedScoreModifiers(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
         if (gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) this.songAward = { ...this.songAward, songRankable: false };
         // z4vuv: a finished song always posts once, rated or not. Fixed charts without an adaptive run post here;
@@ -5446,6 +5450,9 @@ export class AeroGame extends HTMLElement {
    * run, finished or not; they never replace the song finish's completionId or a standalone playlist.
    * boardFacts (enm7, catalog playlists): the played mode and chart source; with the served level they are sent as `board`.
    * @param {{id:string, provider?:string, context:string, rankable?:boolean, song?:string, playlist?:string, completionId?:string, runId?:string, runPlaylist?:string, boardFacts?:{mode?:string, provider?:string}}|null} board */
+  /** p6dfq: the chart source the next Play song actually plays ('aerobeat' | 'beatsaver'); it selects the score reference. @param {string|null} charts */
+  setSongCharts(charts) { this.nextSongCharts = charts === 'beatsaver' || charts === 'aerobeat' ? charts : null; }
+
   setSongLeaderboard(board) {
     this.nextSongLeaderboard = board?.id ? { id: board.id, provider: board.provider ?? 'beatsaver', context: board.context, rankable: board.rankable !== false,
       song: board.song, playlist: board.playlist, completionId: board.completionId,
