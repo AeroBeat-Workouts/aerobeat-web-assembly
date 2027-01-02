@@ -11,6 +11,11 @@
 3. Pending: add focused tests under test/, correct public telemetry in src/index.js and document the behavior in README. Check malformed arrays still fail, short maps remain unchanged and gameplay retains full timing. Exercise event and snapshot paths including the valid upper bound. No UI changes, new gates or new runner.
 4. Pending: 81cf stages; verify actual built Tune In with synthetic timing and silence via the existing Radio test. Then a707 checks the installed real station on generated 120a7 using authorized product access. Require playing on the target song, no Retry, skip or host-attach error. Record build, trace and screenshot, then fresh independent review. Staged 0/1, installed 0/1. No Live decision here.
 
+## Test design — January 1, 10:04 PM ET
+
+- Cover both `content_changed` and a full `ready` event. The iframe connection in `src/index.js` sends `getSnapshot()` directly; only changing `contentEventTelemetry` leaves that path exposed. Verify ordinary snapshot consumers still receive the 168-entry map, and verify playback IDs remain bounded independently.
+- `scripts/e2e-radio-local.mjs` currently imports a silent v2 ZIP at 128 BPM. The ordinary fixture alone does not demonstrate 168 segments. Confirm the imported runtime timing count through a read-only observation before crediting the staged result. Prefer a supported synthetic import with variable tempo; if the importer cannot represent it, use the existing generated-package fixture boundary rather than patching game state. Keep the installed check separate.
+
 ## Diagnosis
 
 **Observed:** On installed b40f2571e Warm-Up Wave slot 339, Tune In showed Retry/Cancel before pause. Pico evidence/b40f-installed/radio/radio.json logged host-attach `TypeError: Invalid public array` without a stack. Expected: a valid song attaches and starts.
