@@ -1,5 +1,6 @@
 // Latest only. Never pass credentials via arguments or persist browser state.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -58,6 +59,39 @@ async function earn(actor) {
     assert.equal(view.earnedThemeIds.includes('winter-holidays'), date >= '12-18' && date <= '12-26');
     assert.equal(view.earnedThemeIds.includes('new-years'), date >= '12-28' || date <= '01-02');
     if (i === 5) return view.earnedThemeIds;
+  }
+}
+
+// Same local library import and ordinary play hook as e2e-radio-local's regular run.
+export async function playSilentWorkout(page, capture, theme) {
+  const { unzipSync, zipSync } = await import('fflate');
+  const { createSyntheticBeatSaverZip } = await import('../node_modules/@aerobeat/web-vendor-beatsaver/scripts/fixture-helpers.js');
+  const entries = unzipSync(createSyntheticBeatSaverZip(2, { mutateDifficulty(chart) {
+    chart._obstacles = [];
+    chart._notes = Array.from({ length: 20 }, (_, i) => ({ _time: 12 + i * 2, _lineIndex: 1 + i % 2, _lineLayer: 1, _type: i % 2, _cutDirection: 8 }));
+  } }));
+  entries['Audio/Song.egg'] = execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '30', '-c:a', 'libvorbis', '-f', 'ogg', 'pipe:1']);
+  entries['Cover.PNG'] = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  await page.evaluate(async bytes => {
+    const x = window.__integration;
+    await x.game.importLocalZip(new Uint8Array(bytes));
+    const song = x.game.libraryView.collections.find(c => c.songName === 'Synthetic Two');
+    const library = { collectionId: song.collectionId, packageId: song.difficulties[0].packageId, title: song.songName };
+    const map = { id: 'e2e-regular', name: library.title, songName: library.title, artist: '', mapper: '', cover: null, library };
+    void x.startRun('play', { id: 'library', name: 'Library', owner: '', source: 'library', cover: null, maps: [map] }, [map], true);
+  }, [...zipSync(entries)]);
+  let clock = 2000;
+  for (const frame of [1, 2]) {
+    const sample = await page.waitForFunction(min => {
+      const x = window.__integration, session = x.game.graph.gameplay.getSnapshot().session;
+      return x.state.mode === 'game' && session.state === 'playing' && session.timelinePositionMs >= min &&
+        { theme: x.registry.current().id, ms: session.timelinePositionMs };
+    }, clock + 2000, { timeout: 120000 });
+    const value = await sample.jsonValue();
+    assert.equal(value.theme, theme);
+    clock = value.ms;
+    await capture(`${theme}-play-${frame}-${Math.round(clock)}ms`);
+    console.log('PLAY', theme, clock, 'ms');
   }
 }
 
@@ -143,6 +177,17 @@ export async function journey(browser, profile, out, actor = null, earned = null
         assert(await reveal(season));
         assert.equal(Boolean(await findPart(`theme-lock-${season}`, true, 2000)), !earned.includes(season));
         await capture(season);
+      }
+      if (profile === 'vr' && actor.kind === 'paid') {
+        if (!earned.includes('new-years')) {
+          console.log('SKIP New Year’s playback: outside the local earning window');
+        } else {
+          await press('theme-row-new-years');
+          await press('theme-switch');
+          await page.waitForFunction(() => window.__integration.registry.current().id === 'new-years');
+          await capture('new-years-applied');
+          await playSilentWorkout(page, capture, 'new-years');
+        }
       }
     }
     assert.equal(errors, 0);
