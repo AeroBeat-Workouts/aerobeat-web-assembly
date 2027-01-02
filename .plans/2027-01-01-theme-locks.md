@@ -1,6 +1,6 @@
 # Theme locks: date- and achievement-locked themes
 
-Status: APPROVED (Jan 1, 9:34 PM ET). Stage requested for assembly cb998c17a + UI e046300 after Moto, Radio and knee if ready. The integration Lead runs parity and focused tests; an independent Lead checks the stage before the Coordinator can authorize Latest. API Lead independently passed 0775c69 against both client versions. Deploy only on Coordinator clearance with the Latest client. No installed results yet.
+Status: APPROVED (Jan 1, 9:34 PM ET). Coordinator approved staging assembly cb998c17a + 7e9467375 with UI e046300 after knee. Integration confirmed the selection excludes intervening test scripts and README changes. The integration Lead runs parity and focused tests; an independent Lead checks the stage before the Coordinator can authorize Latest. API Lead independently passed 0775c69 against both client versions. Deploy only on Coordinator clearance with the Latest client. No installed results yet.
 
 Tracker: pico/session-a370df88-620b-4f59-ba78-ec7648687687, 10 required rows: local-layout, local-route, local-day, guest, free-locked, free-earned, pro-earned, pro-locked, seasonal, latest-layout. Initial pairing 92d858646 + ad17e43; no installed proof yet. Goal cap: Maximum safe integer.
 Owner: Task Lead (this session), reporting to Coordinator `pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1`.
@@ -15,11 +15,17 @@ Umbrella Bead: `aerobeat-web-assembly-7kfzg`. Surface: Latest only (no RC or Liv
 - **Working decision:** use athlete local time per Coordinator Jan 2, pending any contrary direction from Derrick. Preserve UTC for historical completions and missing or invalid zones.
 - **Next acceptance check:** the stage must pass 355 parity checks plus focused tests. No Theme golden exists; use Derrick's lock specification and the local phone, desktop and emulated Quest captures as the comparison baseline. After GO, API deployment and Latest installation, the theme-lock Lead runs the installed Guest and signed-in journeys on Pico. Use only newly created synthetic Free and Pro accounts, no billing, no personal accounts, no stored credentials. Remove owned accounts in cleanup.
 
+### Jan 2 Pro wording (4zbvq)
+
+The Free plan row and upgrade prompt promised every theme. That conflicted with the earned-theme rule. Assembly `7e9467375` changes only those strings and the welcome message; no billing or entitlement behavior changed. Passed 210 focused host tests plus 15 theme, tier and billing checks. Inspect the Free earned prompt on Latest without entering checkout.
+
 ### Jan 2 desktop capture discrepancy (q9eca)
 
 First cold desktop Guest → Settings → Theme → Aero at 1600×1000: the notice, row, preview and navigation appeared roughly double size inside normal frames. The lock was not visible. The interaction test passed because it checks hit targets and canvas text, not final pixels. Do not use that context as a visual baseline. See `.review/7kfzg/current-guest/desktop-guest-locked-frutiger-aero-notice.png`.
 
 The same build rendered correctly with the earlier controls (`check-desktop`) and the unchanged runner (`check-run/current-guest`). Phone, IWER and the other desktop theme samples were clear. Cause unknown; a lock-specific layout fault is less likely because unrelated panels were affected. No code change. Independent QA will capture the first cold desktop context on stage. If it recurs, compare the face canvas with the final frame. Keep local-layout open pending that check.
+
+The revised local build (`7e9467375` + `e046300`) passed all nine Guest journeys with a stub daily. Captures: `.review/7kfzg/build-7e9467375/current-guest/`. The Lead checked the portrait lock row, desktop Aero hover and emulated Quest Winter Visitor notice. Reviewer `112924a8-3317-42d1-af06-972fc76c4957` (verified running, now finished) compared the desktop Aero row, hover, notice and focused card against the lock spec and earlier hover reference. No clipping or scaling issue observed. The hint covers adjacent artwork but leaves labels and badges clear. No change requested. Cold-stage check still pending.
 
 ### Jan 2 compatibility diagnosis (mjxtl)
 
