@@ -227,7 +227,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   app.scene.layers.insert(skyLayer, 0);
   const lateLayer = new pc.Layer({ name: "Sky late" });
   app.scene.layers.insertOpaque(lateLayer, app.scene.layers.getOpaqueIndex(worldLayer) + 1);
-  // The theme's far blended scenery (theme-world.js): after the sky, before World's blended draws and every
+  // The theme's blended scenery (theme-world.js): after the sky, before World's blended draws and every
   // gameplay layer (the renderer inserts those right before World's), so it never paints over a fading note.
   const backdropLayer = new pc.Layer({ name: "Backdrop", transparentSortMode: pc.SORTMODE_MANUAL });
   app.scene.layers.insertTransparent(backdropLayer, app.scene.layers.getOpaqueIndex(lateLayer) + 1);

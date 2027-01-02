@@ -1,13 +1,4 @@
 // @ts-check
-/** Metres from the athlete: farther than any note, nearer than every theme's skyline (180 m and up). */
-const BACKDROP_M = 100;
-/** Whether every vertex stands farther away than any note can be. Shader-placed effects have theirs near 0. */
-function isFar(mesh) {
-  const at = [];
-  if (!mesh?.getPositions?.(at)) return false;
-  for (let i = 0; i < at.length; i += 3) if (Math.hypot(at[i], at[i + 2]) < BACKDROP_M) return false;
-  return at.length > 0;
-}
 
 // A theme world can leave without destroying the app that owns the native XR session.
 // Supplier load/build functions have no dispose hook, so own their GPU allocations here.
@@ -34,9 +25,9 @@ export function createThemeWorld(pc, ctx) {
       if (material?.blendType === pc.BLEND_NONE && material.depthWrite === false) {
         material.stencilFront = material.stencilBack = new pc.StencilParameters({ ref: 1, zpass: pc.STENCILOP_REPLACE });
       }
-      // A far skyline or treeline that blends is drawn before the game's notes. A note that Ghost is
-      // fading writes no depth, so a skyline drawn after it would paint over it (d90f7).
-      const backdrop = ctx.backdropLayer && material && material.blendType !== pc.BLEND_NONE && isFar(mesh);
+      // Ghost notes fade without writing depth. Draw blended scenery first, including nearby
+      // mist and shader-placed glass whose mesh coordinates don't describe their world position.
+      const backdrop = ctx.backdropLayer && material && material.blendType !== pc.BLEND_NONE;
       const home = backdrop ? ctx.backdropLayer : ctx.worldLayer;
       const instance = ctx.addRender(entity, mesh, material, order, environmentLayer ?? home);
       if (!disposed) scenery.set(entity, home);
