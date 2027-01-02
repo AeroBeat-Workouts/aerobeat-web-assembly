@@ -85,3 +85,64 @@ function pulseBothRateLimited(renderer, on, nowMs, lastPulseMs, pulse) {
   renderer.pulseXrHaptics("right", pulse.intensity, pulse.durationMs);
   return nowMs;
 }
+
+/** ffqhu: light rumble on a hand while its caught knee ring follows that hand's guide dots, re-armed every 50 ms. */
+export const XR_KNEE_GUIDE_PULSE = Object.freeze({ intensity: 0.25, durationMs: 60, everyMs: 50 });
+
+/**
+ * ffqhu (Derrick 9:49 PM ET Dec 30): which hands are close to their guide dots this frame. A hand counts
+ * only while the judge holds it (actualPosition non-null) in the hold, wait or descent phase. Its dot is
+ * the point on that hand's trail at the renderer's own eased guide progress (the trail start before the
+ * slam), and "close" is the strike's pathRadius (the Closeness setting). Judge space throughout.
+ * Pure: never judges, scores or changes the strike.
+ * @param {readonly {eventId:string,phases:{descentStartMs:number,contactMs:number},trails:Partial<Record<"left"|"right",readonly {x:number,y:number}[]>>,view:{sequencePhase:string,hands:Partial<Record<"left"|"right",{actualPosition:{x:number,y:number}|null}>>}}[]|null|undefined} sequences
+ * @param {number} songMs Authoritative song time.
+ * @param {(phases:{descentStartMs:number,contactMs:number},nowMs:number)=>number} guideProgress The renderer's kneeGuideProgress with the current look bound.
+ * @param {(eventId:string)=>number} pathRadiusFor The strike's judge pathRadius.
+ * @returns {Set<"left"|"right">}
+ */
+export function kneeGuideHandsInRange(sequences, songMs, guideProgress, pathRadiusFor) {
+  /** @type {Set<"left"|"right">} */ const hands = new Set();
+  if (!Array.isArray(sequences) || !Number.isFinite(songMs)) return hands;
+  for (const { eventId, phases, trails, view } of sequences) {
+    if (!["hold", "wait", "descent"].includes(view?.sequencePhase)) continue;
+    const radius = pathRadiusFor(eventId);
+    if (!Number.isFinite(radius) || radius <= 0) continue;
+    const progress = guideProgress(phases, songMs);
+    for (const hand of /** @type {const} */ (["left", "right"])) {
+      const actual = view.hands?.[hand]?.actualPosition, trail = trails?.[hand];
+      if (!actual || !Array.isArray(trail) || trail.length < 2) continue;
+      const dot = trailPoint(trail, progress);
+      if (Math.hypot(actual.x - dot.x, actual.y - dot.y) <= radius) hands.add(hand);
+    }
+  }
+  return hands;
+}
+
+/**
+ * ffqhu: rate-limited guide rumble, per hand. XR only. Returns each hand's last pulse time.
+ * @param {{pulseXrHaptics:(hand:"left"|"right",intensity:number,durationMs:number)=>boolean}} renderer
+ * @param {ReadonlySet<"left"|"right">} hands @param {number} nowMs
+ * @param {Readonly<{left:number,right:number}>} lastPulseMs @returns {{left:number,right:number}}
+ */
+export function pulseXrKneeGuide(renderer, hands, nowMs, lastPulseMs, pulse = XR_KNEE_GUIDE_PULSE) {
+  const next = { ...lastPulseMs };
+  if (!Number.isFinite(nowMs) || !(pulse.intensity > 0)) return next;
+  for (const hand of hands) {
+    if (nowMs - next[hand] < pulse.everyMs && nowMs >= next[hand]) continue;
+    renderer.pulseXrHaptics(hand, pulse.intensity, pulse.durationMs);
+    next[hand] = nowMs;
+  }
+  return next;
+}
+
+/** Arc-length point on a judge-space trail, as the judge samples it. @param {readonly {x:number,y:number}[]} trail @param {number} progress */
+function trailPoint(trail, progress) {
+  const lengths = trail.slice(1).map((p, i) => Math.hypot(p.x - trail[i].x, p.y - trail[i].y));
+  let remaining = Math.max(0, Math.min(1, progress)) * lengths.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lengths.length; i += 1) {
+    if (remaining <= lengths[i]) { const t = lengths[i] > 0 ? remaining / lengths[i] : 0, a = trail[i], b = trail[i + 1]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; }
+    remaining -= lengths[i];
+  }
+  return trail[trail.length - 1];
+}
