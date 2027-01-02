@@ -57,18 +57,18 @@ export function knownThemeAwards(awards, owner) {
 
 /**
  * Adds `lock` and `proLocked` to published theme rows. Aqua (the default) is always earned.
- * Unknown awards (guest, loading, failed) lock every non-default theme with signIn:true.
+ * Unknown awards (guest, loading, failed) lock every non-default theme; only a guest gets signIn:true.
  * @param {ReadonlyArray<{id: string}>} rows
- * @param {{tier: string | null, awards: ReturnType<typeof knownThemeAwards>}} facts
+ * @param {{tier: string | null, awards: ReturnType<typeof knownThemeAwards>, signedIn?: boolean}} facts
  */
-export function themeLockRows(rows, { tier, awards }) {
+export function themeLockRows(rows, { tier, awards, signedIn = false }) {
   const proLocked = awards ? !awards.canEquipRewards : !isThemePickerTier(tier);
   return rows.map((row) => {
     if (row.id === DEFAULT_THEME_ID) return { ...row, locked: false, proLocked: false };
     if (awards?.earnedThemeIds.includes(row.id)) return { ...row, locked: false, proLocked };
     const lock = awards
       ? serverLock(row.id, awards.achievements.find((a) => a?.reward?.kind === "theme" && a.reward.id === row.id), awards.completedWorkouts)
-      : { ...(GUEST_THEME_LOCKS[row.id] ?? { achievementId: "", name: "", howTo: "" }), signIn: true };
+      : { ...(GUEST_THEME_LOCKS[row.id] ?? { achievementId: "", name: "", howTo: "" }), ...(signedIn ? {} : { signIn: true }) };
     return { ...row, locked: true, proLocked, lock };
   });
 }

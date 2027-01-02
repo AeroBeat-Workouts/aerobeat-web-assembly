@@ -3396,7 +3396,7 @@ function currentThemeAwards() {
 function themesView() {
   const picker = isThemePickerTier(state.athleteTier);
   const rows = themeLockRows(publishedThemeRows().map((row) => ({ ...row, sub: "" })),
-    { tier: state.athleteTier, awards: currentThemeAwards() });
+    { tier: state.athleteTier, awards: currentThemeAwards(), signedIn: Boolean(auth.athlete) });
   return menuIdentityView({ rows, switchLocked: !picker, currentId: registry.current().id,
     me: state.athleteTier === null ? null : { tier: state.athleteTier },
     saving: Boolean(vertical.themeSaving), error: vertical.themeError || "" });

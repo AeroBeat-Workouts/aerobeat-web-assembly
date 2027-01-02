@@ -358,7 +358,7 @@ test('theme locks: Pro without awards sees locks only and selection is refused',
   assert.deepEqual(h.switches, [], 'Aqua is already worn');
 });
 
-test('theme locks: loading and failed reads lock every non-Aqua theme with sign in and never mark earned', async () => {
+test('theme locks: loading and failed reads lock every non-Aqua theme without a sign-in prompt and never mark earned', async () => {
   for (const status of ['loading', 'failed']) {
     const h = themeHost('paid');
     h.f.vertical.themeAwards = { owner: h.f.auth.athlete.athleteId, status };
@@ -366,7 +366,7 @@ test('theme locks: loading and failed reads lock every non-Aqua theme with sign 
     assert.equal(rows['frutiger-aqua'].locked, false);
     for (const id of ['frutiger-aero', 'winter-holidays', 'new-years']) {
       assert.equal(rows[id].locked, true, `${status} ${id}`);
-      assert.equal(rows[id].lock.signIn, true);
+      assert.equal(rows[id].lock.signIn, undefined, 'signed in: no sign-in prompt');
       assert.equal(rows[id].proLocked, false, 'Pro falls back to tier');
       await h.selectThemeRow(id);
     }
@@ -380,7 +380,7 @@ test('theme locks: awards of another account are ignored after an account switch
   h.f.auth.athlete = { athleteId: 'someone-else' };
   const rows = byId(h.themesView().rows);
   assert.equal(rows['frutiger-aero'].locked, true);
-  assert.equal(rows['frutiger-aero'].lock.signIn, true);
+  assert.equal(rows['frutiger-aero'].lock.signIn, undefined);
   await h.selectThemeRow('frutiger-aero');
   assert.deepEqual(h.switches, []);
 });
