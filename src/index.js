@@ -33,7 +33,7 @@ import { hostedFrameBreak } from "./hosted-frame-break.js";
 import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
 import { songPrepMeasure } from "./integration/next-song.js";
 import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
-import { pulseXrBombContacts, pulseXrJudgement, pulseXrSaberClash } from "./xr-hit-haptics.js";
+import { kneeGuideHandsInRange, pulseXrBombContacts, pulseXrJudgement, pulseXrKneeGuide, pulseXrSaberClash } from "./xr-hit-haptics.js";
 import { muffleNewBombContacts, syncHazardHeadFeedback } from "./hazard-muffle.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
@@ -47,7 +47,7 @@ import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent,
 import { nextRenderCutMs, authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt, laneSwitchYawOffset } from "./authored-transition-timeline.js";
 import { arThemeWindowForLane } from "./ar-theme-window.js";
 import { sha256Hex } from "@aerobeat/web-hash";
-import { createTestPresentationConfig, xrGloveMetresPerModelUnit, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
+import { createTestPresentationConfig, kneeGuideProgress, xrGloveMetresPerModelUnit, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
 import { createLiveCameraSourceDescriptor } from "@aerobeat/web-video";
 import { appMetadata } from "./release-metadata.js";
@@ -438,8 +438,12 @@ export class AeroGame extends HTMLElement {
     });
     if (canonical === base && !retained.some((event) => event.type === "knee_drop_left" || event.type === "knee_drop_right")) { this.preparedKneeContent = null; return base; }
     const incoming = canonical.resolvedEvents.filter((event) => event.variantId === canonical.selectedVariant.variantId && event.chartId === canonical.selectedVariant.chartId && (switchAtMs === null || event.centerTimestampMs >= switchAtMs));
-    const bound = this.bindKneeRuntimeContent({ ...canonical, resolvedEvents: incoming }, this.sessionInputKind, retained);
-    if (bound === null) throw new Error("Genuine committed calibration is required to bind future knee actions");
+    const fresh = this.bindKneeRuntimeContent({ ...canonical, resolvedEvents: incoming }, this.sessionInputKind, retained);
+    if (fresh === null) throw new Error("Genuine committed calibration is required to bind future knee actions");
+    // Live retiming (tuning page): a strike whose new ring arrival is already past keeps its old timing; later strikes take the new values.
+    const earlier = new Map(switchAtMs !== null ? [] : (prior?.resolvedEvents ?? []).filter((event) => event.kneeHandSequence && event.variantId === canonical.selectedVariant.variantId && event.phases.holdStartMs > now).map((event) => [event.eventId, event]));
+    const keep = (event) => event.kneeHandSequence && event.phases.holdStartMs <= now && earlier.get(event.eventId) || event;
+    const bound = fresh.resolvedEvents.some((event) => keep(event) !== event) ? Object.freeze({ ...fresh, resolvedEvents: Object.freeze(fresh.resolvedEvents.map(keep)) }) : fresh;
     this.preparedKneeContent = { graph, base, canonical, bound, inputKind: this.sessionInputKind };
     return bound;
   }
@@ -4208,6 +4212,7 @@ export class AeroGame extends HTMLElement {
           }
           this.songFever?.observe(graph.gameplay.getSnapshot());
           if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore, hazardOutcomesBefore);
+          if (this.xrPresentation) this.pulseXrKneeGuide(graph);
           muffleNewBombContacts(graph.hazardMuffle, graph.gameplay.getSnapshot(), hazardOutcomesBefore);
           if (webcamPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
@@ -5659,6 +5664,21 @@ export class AeroGame extends HTMLElement {
     pulseXrBombContacts(graph.renderer, graph.gameplay.getSnapshot().hazardOutcomes, hazardOutcomesBefore);
   }
 
+  /** ffqhu: light rumble on each hand while its caught knee ring follows its guide dots, using the knee
+   * tuning's own rumble settings (strength, pulse, gap, range; range defaults to the strike's Closeness).
+   * The dots use the renderer's own guide clock. Never judges. */
+  pulseXrKneeGuide(graph) {
+    const snapshot = graph.gameplay.getSnapshot();
+    const last = this.xrKneeGuidePulseMs ?? { left: -Infinity, right: -Infinity };
+    if (snapshot.session?.state !== "playing" || this.menuOpen) { this.xrKneeGuidePulseMs = last; return; }
+    const tuning = this.kneeStrikeTuning ?? defaultKneeStrikeTuning, look = tuning.look, rumble = tuning.rumble ?? defaultKneeStrikeTuning.rumble;
+    const events = Array.isArray(this.renderEventSource) ? this.renderEventSource : [];
+    // Rumble range: its own setting, or the strike's Closeness when unset.
+    const pathRadiusFor = (eventId) => rumble.range ?? Number(events.find((entry) => entry?.eventId === eventId)?.kneeHandSequence?.pathRadius ?? tuning.judge.pathRadius);
+    const hands = kneeGuideHandsInRange(snapshot.kneeHandSequences, Number(snapshot.session.timelinePositionMs), (phases, nowMs) => kneeGuideProgress(phases, nowMs, look), pathRadiusFor);
+    this.xrKneeGuidePulseMs = pulseXrKneeGuide(graph.renderer, hands, performance.now(), last, { intensity: rumble.strength, durationMs: rumble.pulseMs, everyMs: rumble.gapMs });
+  }
+
   /** While the finished scene is kept, its sabers or gloves still follow the hands. Nothing is scored. */
   followKeptEquipment(graph, presentation) {
     if (!presentation.mode || !this.equipmentConfigIdentity) return;
@@ -6162,7 +6182,7 @@ export class AeroGame extends HTMLElement {
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
       ...(authored && this.xrPresentation ? authoredXrLaneFrames(authored.timeline, nowMs, this.xrPresentation.calibration) : {}),
-      kneeEnabled, kneeHandSequences, kneePresentation: Object.freeze({ sizeScale: kneeLook.sizeScale, speedScale: kneeLook.speedScale, flyInHeightWorldUnits: kneeLook.flyInHeightWorldUnits }),
+      kneeEnabled, kneeHandSequences, kneePresentation: Object.freeze({ sizeScale: kneeLook.sizeScale, speedScale: kneeLook.speedScale, flyInHeightWorldUnits: kneeLook.flyInHeightWorldUnits, guideCurve: kneeLook.guideCurve ?? defaultKneeStrikeTuning.look.guideCurve }),
       timingWindowBeforeMs: timingWindowMs,
       timingWindowAfterMs: timingWindowMs,
       colliderSettings:{...(presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume),visibleWristObstacleRadius:setup.visibleWristObstacleRadius,wristBombColliderScale:setup.wristBombColliderScale},
