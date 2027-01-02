@@ -225,7 +225,45 @@ function selfCheck() {
   assert.ok(ONEHAND_NOTES.at(-1)._time * BEAT_MS + 700 < 42000 && AUDIO_SEC * 1000 > 42000);
   console.log('self-check passed (schedule/assertion math and sparse onehand fixture only; no product run)');
 }
-if (flag('self-check')) { selfCheck(); process.exit(0); }
+// --only quit --long-tempo: use a converted package because ordinary local ZIP conversion ignores BPM events.
+const LONG_TEMPO = flag('long-tempo') === true;
+if (LONG_TEMPO && only !== 'quit') throw new Error('--long-tempo requires --only quit');
+async function longTempoPackage() {
+  const { convertDifficulty, deriveBeatSaberSpawnTiming, exportConvertedPackages, prefixedSha256 } = await import('@aerobeat/web-content-authoring');
+  const song = new Uint8Array(execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', String(QUIT_ONLY_AUDIO_SEC), '-c:a', 'libvorbis', '-f', 'ogg', 'pipe:1']));
+  const source = {
+    colorNotes: Array.from({ length: 86 }, (_, i) => ({ start: 12 + 2 * i, cell: i % 2 ? 6 : 5, hand: i % 2 ? 'right' : 'left', direction: 1, angleOffset: 0, sourceIndex: i })),
+    bombNotes: [], obstacles: [], sliders: [], burstSliders: [],
+    bpmEvents: Array.from({ length: 167 }, (_, i) => ({ startBeat: i + 1, bpm: i % 2 ? 128 : 129 }))
+  };
+  const hash = await prefixedSha256(JSON.stringify(source));
+  const { package: pkg, packageHash } = await convertDifficulty(source, {
+    difficulty: 'Hard', songToken: 'radio-tempo', songName: 'Silent Tempo', bpm: 128,
+    noteJumpMovementSpeed: 10, noteJumpStartBeatOffset: 1, spawnTiming: deriveBeatSaberSpawnTiming(128, 10, 1),
+    sourceProvider: 'synthetic', sourceId: 'radio-tempo', sourceVersionHash: 'radio-v1',
+    sourceInfoFormat: 'v2', sourceInfoVersion: '2.1.0', sourceInfoHash: hash, notePalette: null,
+    sourceDifficultyPath: 'Hard.dat', sourceBeatmapFormat: 'v3', sourceBeatmapVersion: '3.3.0', sourceDifficultyHash: hash
+  });
+  const bundle = { schema: 'aerobeat/generated-converted-charts', version: 1, songFilename: 'song.ogg', audioManifest: null,
+    packages: [{ difficulty: 'Hard', packageId: pkg.packageId, packageHash, package: pkg }] };
+  const [{ bytes }] = await exportConvertedPackages({ bundle, song });
+  return bytes;
+}
+if (flag('self-check')) {
+  selfCheck();
+  if (LONG_TEMPO) {
+    const { createAeroWebContentAuthoringService } = await import('@aerobeat/web-content-authoring');
+    const { createAeroContentRuntime } = await import('@aerobeat/web-content');
+    const authoring = createAeroWebContentAuthoringService();
+    const runtime = createAeroContentRuntime({ persistenceResolver: authoring });
+    const { defaultPackage } = await authoring.importPackage(await longTempoPackage());
+    await runtime.loadPersistenceHandle(defaultPackage.handle);
+    assert.equal(runtime.getSnapshot().song.timing.tempoSegments.length, 168);
+    console.log('silent package imported with 168 tempo segments (Node only)');
+    runtime.destroy(); authoring.destroy();
+  }
+  process.exit(0);
+}
 
 // ---------- the run ----------
 const { chromium } = await import('playwright');
@@ -261,7 +299,7 @@ function silentSongZip() {
   return Buffer.from(zipSync(entries, { level: 0 }));
 }
 // Calibration never starts or imports music; keep its journey media-free.
-const zip = CALIBRATION ? Buffer.alloc(0) : silentSongZip();
+const zip = CALIBRATION ? Buffer.alloc(0) : LONG_TEMPO ? Buffer.from(await longTempoPackage()) : silentSongZip();
 /** --only songpreview: the silent audio served for every BeatSaver song preview. */
 let previewMp3 = Buffer.alloc(0);
 if (SONGPREVIEW) {
@@ -838,6 +876,10 @@ async function quitOnly() {
   if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
   const played = await until(sec => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing' && s.clockMs >= sec * 1000), QUIT_ONLY_PLAYED_SEC + 2, (QUIT_ONLY_PLAYED_SEC + 90) * 1000);
   if (!step(`slot 0 plays at least ${QUIT_ONLY_PLAYED_SEC} s`, played, JSON.stringify(await sessionState()))) throw new Error('no song to quit');
+  if (LONG_TEMPO) {
+    const count = await page.evaluate(() => /** @type {any} */ (window).__integration.game.graph.content.getSnapshot().song?.timing?.tempoSegments?.length);
+    step('Tune In plays the imported 168-segment map', count === 168, `runtime tempo segments: ${count}`);
+  }
   step('nothing posts before the quit', posts.length === 0, `${posts.length} posts`);
   await shot('before-quit');
   await pauseAndQuit();
@@ -1295,16 +1337,19 @@ try {
   if (CALIBRATION) await calibrationRun();
   else {
   await setup();
-  const song = await page.evaluate(async () => {
+  const song = await page.evaluate(async longTempo => {
     const w = /** @type {any} */ (window), game = w.__integration.game;
     const bytes = new Uint8Array(await (await fetch('__radio-e2e.zip')).arrayBuffer());
-    await game.importLocalZip(bytes);
-    const collection = game.libraryView.collections.find(c => c.songName === 'Synthetic Two');
+    if (longTempo) {
+      await game.graph.authoring.importPackage(bytes);
+      await game.refreshLibrary(undefined, { autoSelect: false });
+    } else await game.importLocalZip(bytes);
+    const collection = game.libraryView.collections.find(c => c.songName === (longTempo ? 'Silent Tempo' : 'Synthetic Two'));
     if (!collection) return null;
     const packageId = game.libraryView.selectedCollectionId === collection.collectionId ? game.libraryView.selectedPackageId : collection.difficulties[0].packageId;
     return { collectionId: collection.collectionId, packageId, title: collection.songName };
-  });
-  if (!step('silent ZIP imports locally', Boolean(song), JSON.stringify(song))) throw new Error('no imported song');
+  }, LONG_TEMPO);
+  if (!step(LONG_TEMPO ? 'silent converted package imports locally' : 'silent ZIP imports locally', Boolean(song), JSON.stringify(song))) throw new Error('no imported song');
   if (ONEHAND) await oneHandRun(song);
   else if (only === 'regular') await regularRun(song);
   else {

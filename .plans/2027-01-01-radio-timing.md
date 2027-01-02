@@ -1,15 +1,17 @@
 # Radio: allow valid long tempo maps
 
-**Decision, January 1:** Diagnosis complete. Queue implementation for January 2 after the Daily per bb75. No deployment. Owner: session-4e2252c4-e0db-4ca7-acbe-f683be732275, aerobeat-web-assembly-gofcx (#2712). Isolated branch review/gofcx-timing from b40f2571e; confirm integration pin with 81cf before staging.
+**Decision, January 2:** Daily passed 20/20 at 5:31 AM ET. bb75 and 81cf confirmed b40f2571e as the base. Source fix 5d8593b6c is ready for isolated staging, not deployment. Owner: session-4e2252c4-e0db-4ca7-acbe-f683be732275, aerobeat-web-assembly-gofcx (#2712), branch review/gofcx-timing.
 
-**Next check:** Reproduce at 97 and 168 segments through the assembly publication path in a focused Node regression. Keep 96 as a passing control. Do not relax public input checks.
+**Next check:** Await 81cf’s retained build and Chip slot 2. Run `scripts/e2e-radio-local.mjs --flat --only quit --long-tempo` with the existing guard and synthetic silence. a707 owns the staged real-station check; bb75 must separately clear Latest installation.
 
 ## Goal and tasks (#2712)
 
 1. Complete: trace the failure and check whether 96 is a chart requirement. References: README public snapshot contract, src/index.js, src/iframe-bridge.js, web-contracts/src/host-contracts.js, #2708 installed evidence.
 2. Pending: Backend3 to report distinct generated songs over 96 in any difficulty, denominator and uncovered catalog count. Its existing metadata sample lacks timing. bb75 scheduled Backend3’s single read-only archive scan for January 2 after the Daily. Report counts over 96 and over 2048, the pinned denominator and uncovered songs. The estimated 19,339 songs are potential coverage, not affected songs.
-3. Pending: add focused tests under test/, correct public telemetry in src/index.js and document the behavior in README. Check malformed arrays still fail, short maps remain unchanged and gameplay retains full timing. Exercise event and snapshot paths including the valid upper bound. No UI changes, new gates or new runner.
-4. Pending: 81cf stages; verify actual built Tune In with synthetic timing and silence via the existing Radio test. Then a707 checks the installed real station on generated 120a7 using authorized product access. Require playing on the target song, no Retry, skip or host-attach error. Record build, trace and screenshot, then fresh independent review. Staged 0/1, installed 0/1. No Live decision here.
+3. Source complete: test/radio-timing.test.js reproduced Invalid public array at 97 and 168 while 96 passed. src/index.js now omits timing only when a segment list exceeds the event or snapshot limit. README documents this. The Radio timing, live entry, song preparation, workout modifiers and gameplay v2 suites passed 191/191 including 4096, bounded IDs and malformed array rejection. No fix-removal run.
+4. In progress: 81cf stages; verify built Tune In with synthetic silence and a707’s authorized real-station check on generated 120a7. Require target playing, no Retry, skip or host-attach error. Record build, trace and screenshot, then fresh independent review. Staged 0/1, installed 0/1. No Live decision here.
+
+Fixture coder 44a7bfa5-78b3-464d-90b0-6e8faf7b85ff (verified running, now finished) added an opt-in converted package to scripts/e2e-radio-local.mjs. Both ordinary and long-tempo self-checks passed independently. The Node content runtime imported 168 segments. The portable runner also passed that self-check. Browser playback is not yet proven. Backend3 confirmed the archive count is step 8 after restarts.
 
 ## Test design — January 1, 10:04 PM ET
 
