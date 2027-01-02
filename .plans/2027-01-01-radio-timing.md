@@ -2,7 +2,7 @@
 
 **Decision, January 2:** Daily passed 20/20 at 5:31 AM ET. bb75 and 81cf confirmed b40f2571e as the base. Source fix 5d8593b6c is ready for isolated staging, not deployment. Owner: session-4e2252c4-e0db-4ca7-acbe-f683be732275, aerobeat-web-assembly-gofcx (#2712), branch review/gofcx-timing.
 
-**Next check:** Review real-station evidence on the Moto-integrated build; Latest still needs bb75 clearance. Synthetic staged check passed on 012ee369c. Fresh QA fd38911f-98c1-4e91-995d-dfb9dff02f72 (verified running) checks silent playback trace, screenshot, partial exit and reload independently.
+**Next check:** Review real-station evidence on the Moto-integrated build; Latest still needs bb75 clearance. Synthetic staged check passed on 012ee369c. Fresh QA fd38911f-98c1-4e91-995d-dfb9dff02f72 (verified running, now finished) confirmed the silent run, screenshot, partial exit and reload. No product mismatch found. The “whole song” assertion means 954 samples stayed on slot 0 from its start until quit, not completion. Reload clears the raw samples, so the saved aggregate cannot rule out every transient error. No Retry, skip or attach failure was observed.
 
 ### January 2 integrated harness diagnosis
 
