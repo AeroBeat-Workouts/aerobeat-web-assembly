@@ -5,6 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { unzipSync, zipSync } from 'fflate';
+import { createHash } from 'node:crypto';
+import { AeroBeatSaverVendorService } from '@aerobeat/web-vendor-beatsaver';
 import { serverFinalFixture } from './server-final-fixture.js';
 import { sourceAudioFixture, providerZipResponse, sourceDownloadUrl, sha256 } from './source-audio-fixture.js';
 import { persistPackages } from '../src/integration/library-import.js';
@@ -253,6 +255,28 @@ for (const failure of ['missing-archive', 'wrong-archive', 'missing-audio', 'wro
   const { api, calls } = sourceTransport(fixture);
   await assert.rejects(prepareApiSong(api, map, { importPackages: null, importConverted: noFallback, decode: noFallback, encodeVorbis: noFallback }, noFallback), /archive|SHA256|sha256|entry|version|source|BeatSaver|serverDelivered|verify/i);
   assert.ok(calls.every(call => !call.url.pathname.endsWith('/audio')));
+});
+
+test('generated playback accepts Lawless-only audio while ordinary chart import stays strict (21910)', async () => {
+  const fixture = await sourceAudioFixture();
+  const entries = unzipSync(fixture.archive);
+  const info = JSON.parse(new TextDecoder().decode(entries['Info.dat']));
+  info._version = '2.0.0';
+  const [set] = info._difficultyBeatmapSets;
+  set._beatmapCharacteristicName = 'Lawless';
+  set._difficultyBeatmaps[0]._beatmapFilename = 'ExpertLawless.dat';
+  entries['ExpertLawless.dat'] = entries['Maps/Expert.dat'];
+  delete entries['Maps/Expert.dat'];
+  entries['Info.dat'] = new TextEncoder().encode(JSON.stringify(info));
+  fixture.archive = zipSync(entries, { level: 0 });
+  const source = fixture.bundle.audioManifest.source;
+  source.archiveSha256 = sha256(fixture.archive);
+  source.sourceVersionHash = createHash('sha1').update(entries['Info.dat']).update(entries['ExpertLawless.dat']).digest('hex');
+  await assert.rejects(new AeroBeatSaverVendorService().importLocalArchive(fixture.archive), /no supported Standard difficulties/);
+  const { api, calls } = sourceTransport(fixture);
+  const built = await buildSongPackages(api, map, { importPackages: null, decode: noFallback, encodeVorbis: noFallback });
+  assert.equal(built.ok, true);
+  assert.equal(calls.filter(call => String(call.url) === sourceDownloadUrl).length, 1);
 });
 
 for (const failure of ['malformed-zip', 'missing-info-audio', 'changed-info-audio']) test(`actual provider ${failure} is rejected after archive digest verification`, async () => {

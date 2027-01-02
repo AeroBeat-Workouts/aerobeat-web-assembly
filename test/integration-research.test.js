@@ -128,12 +128,10 @@ function offlineResearch(audio, asked) {
       assert.equal(url.href, timing.audioManifest.source.sourceDownloadUrl);
       return archive;
     } },
-    importLocalArchive: async (/** @type {Uint8Array} */ bytes) => {
+    inspectGeneratedAudioArchive: async (/** @type {Uint8Array} */ bytes) => {
       assert.deepEqual(bytes, archive);
-      return { sourceHash: source.sourceVersionHash, source: {
-        manifest: { audioPath: "song.egg" },
-        readEntry(/** @type {string} */ entry) { asked.push(`${source.mapId}/${entry}`); return audio; }
-      } };
+      asked.push(`${source.mapId}/song.egg`);
+      return { sourceHash: source.sourceVersionHash, audioPath: "song.egg", audio };
     }
   });
   return { fixture, sourceVendor };

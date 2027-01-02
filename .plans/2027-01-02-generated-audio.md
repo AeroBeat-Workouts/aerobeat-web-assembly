@@ -16,6 +16,6 @@ Remaining uncertainty: Backend3 catalog count requested; actual playback unverif
 
 ## Delivery
 
-1. Implement and document vendor inspection; wire assembly and test synthetic bytes only. Source checks pending (nonvisual).
+1. Implement and document vendor inspection; wire assembly and test synthetic bytes only. Vendor coder 186c41d6-ca50-4552-a685-dee89bc583f1 verified running: implement scoped service and tests, keep strict import, document and push. Parent reproduced the exact Standard rejection at archive.js:376 via buildSongPackages using v2.0.0 Lawless Expert in test/integration-api-content.test.js before changing the worker. Combined source check (nonvisual): 242/244 passed across integration-api-content, integration-preview-acquisition and integration-song-preparation, including the Lawless-only regression and all digest, entry, version and archive controls. Wrong-audio research check also passed. Both Preview failures (eligibility and saved choices) reproduced separately on unmodified 012ee369c + 8aa9fe7. Follow-up aerobeat-web-assembly-mj0cy: reconcile those tests separately; no evidence of a playback regression. Logs in .review/audio02/{combined,baseline}.log under the project root.
 2. After Theme locks, 81cf stages current Latest. 47a2 owns real 21910 play. Installed target 0/1 pending build, logs, screenshot and fresh review. Separate GO via bb75; no Live.
 3. Record count, test outcomes, commits and review here and in Beads. Native tracker reserved for unrelated scope.
