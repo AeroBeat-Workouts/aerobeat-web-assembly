@@ -1,6 +1,8 @@
 # Voice Menu Control — zh3r4
 
-## Jan 1 — proposed third trial, pending approval
+## Jan 1 — third trial design approved for local work only
+
+**Next decision (#2523):** Chip’s window ended at 10:11 PM ET. After the January 2 Daily, Radio #2712 and the Spark guard relaunch, 4e22 will send bb75 a bounded training proposal based on b8b54d506. Prefer one Spark C for a few hours. Specify GiB, GPU use, time limit and the validation and held-out targets below. No training until bb75 clears the window with Backend3/f979 and assigns capacity.
 
 1. Detect the end of “Hey Aero” in a rolling stream instead of classifying an entire clip. Train a small causal temporal convolution on the existing features, with one score per step and enough history for a complete phrase. Use known insertion times for isolated wakes and wakes followed immediately by commands. Mask uncertain boundaries; do not label command audio as a wake.
 2. Train against near misses (“hey” alone, “Aero” alone, similar phrases), commands without a wake and synthetic backgrounds. Mine false triggers only from training streams. Keep speakers separate across splits. Save validation scores, timestamps and per-speaker results so misses and false alarms can be diagnosed without touching test speech.
