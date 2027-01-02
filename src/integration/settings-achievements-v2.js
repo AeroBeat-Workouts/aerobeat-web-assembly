@@ -1,7 +1,7 @@
 // @ts-check
 import { createSettingsAchievementsScreen } from '@aerobeat/web-ui/screens';
 import { publicUtility } from './settings-v2.js';
-import { GUEST_THEME_LOCKS } from './theme-locks.js';
+import { GUEST_THEME_LOCKS, localWindowHowTo } from './theme-locks.js';
 
 // Only the host can confirm an award. Leave grouping and filtering to the SDK.
 const informationalAchievements = [
@@ -17,6 +17,8 @@ function achievementDetail(row) {
     return `Complete ${count} workout${count === 1 ? '' : 's'}.`;
   }
   if (row.requirement?.level != null) return `Reach level ${row.requirement.level}.`;
+  const local = localWindowHowTo(row.window);
+  if (local) return local;
   if (row.window?.from && row.window?.to) {
     return `Complete a workout from ${row.window.from.slice(0, 10)} until ${row.window.to.slice(0, 10)} (UTC).`;
   }

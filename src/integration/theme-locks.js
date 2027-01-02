@@ -18,8 +18,23 @@ export const GUEST_THEME_LOCKS = Object.freeze({
 
 const dayLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
 
-/** "Do any workout Dec 28 – Jan 2" from a UTC window whose `to` is exclusive. */
+// Anchor recurring month-days in a leap year, formatted in UTC to avoid shifting the label.
+function monthDayLabel(value) {
+  if (typeof value !== 'string' || !/^\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`2000-${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(5, 10) === value ? dayLabel.format(date) : null;
+}
+
+/** Both local dates are inclusive, even when the window crosses New Year. */
+export function localWindowHowTo(window) {
+  const from = monthDayLabel(window?.fromDate), to = monthDayLabel(window?.toDate);
+  return from && to ? `Do any workout ${from} – ${to}` : null;
+}
+
 function windowHowTo(window) {
+  const local = localWindowHowTo(window);
+  if (local) return local;
+  // During rollout, the old UTC window has an exclusive `to`.
   const from = Date.parse(window?.from), to = Date.parse(window?.to);
   if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null;
   return `Do any workout ${dayLabel.format(from)} – ${dayLabel.format(to - DAY_MS)}`;

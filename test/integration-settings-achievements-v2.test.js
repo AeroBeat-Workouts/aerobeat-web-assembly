@@ -4,13 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { GUEST_THEME_LOCKS } from '../src/integration/theme-locks.js';
+import { GUEST_THEME_LOCKS, localWindowHowTo } from '../src/integration/theme-locks.js';
 
 const source = readFileSync(new URL('../src/integration/settings-achievements-v2.js', import.meta.url), 'utf8');
 function fixture(view) {
   const factory = () => {}, kit = {}, actions = {};
   const context = vm.createContext({
-    GUEST_THEME_LOCKS,
+    GUEST_THEME_LOCKS, localWindowHowTo,
     createSettingsAchievementsScreen: factory,
     publicUtility(actualKit, initial, actualActions, selected, actualFactory, model, intents) {
       assert.equal(actualKit, kit);
@@ -52,6 +52,13 @@ test('the supplied nine-row DTO drives the full list, including levels and seaso
   ]);
   assert.ok(actual.every(row => typeof row.earned === 'boolean' && !('category' in row)));
   assert.deepEqual(input, before, 'mapping does not alter account records');
+});
+
+test('local seasonal dates include the final day without inferring an award', () => {
+  const achievements = [{ ...dto[3], window: { fromDate: '12-28', toDate: '01-02' } }];
+  const [mover] = rows(fixture({ signedIn: true, achievements }));
+  assert.equal(mover.detail, 'Do any workout Dec 28 – Jan 2');
+  assert.equal(mover.earned, false);
 });
 
 test('a supplied empty collection stays empty instead of restoring informational rows', () => {

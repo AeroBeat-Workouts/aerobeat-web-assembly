@@ -319,6 +319,14 @@ test('theme locks: free with 0 workouts has Aero achievement-locked and Pro-lock
   assert.equal(h.f.vertical.themeError ?? '', '', 'a locked row shows its unlock notice, not the Premium error');
 });
 
+test('theme locks: inclusive local windows take precedence over UTC dates and guest defaults', () => {
+  const h = themeHost('free');
+  const awards = h.f.vertical.themeAwards = awardsFor(h);
+  const mover = awards.body.achievements.find(row => row.id === 'midnight-mover');
+  mover.window = { ...mover.window, fromDate: '12-29', toDate: '01-04' };
+  assert.equal(byId(h.themesView().rows)['new-years'].lock.howTo, 'Do any workout Dec 29 – Jan 4');
+});
+
 test('theme locks: progress counts toward 5 and caps at the requirement', () => {
   const h = themeHost('free');
   h.f.vertical.themeAwards = awardsFor(h, { workouts: 3 });
