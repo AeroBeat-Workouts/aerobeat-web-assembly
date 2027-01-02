@@ -3295,7 +3295,9 @@ export class AeroGame extends HTMLElement {
     }
   }
 
-  getSnapshot() {
+  getSnapshot() { return this.telemetrySnapshot(false); }
+
+  telemetrySnapshot(forEvent) {
     const graph = this.graph;
     const candidate = typeof __AEROBEAT_PRIVATE_GAMEPLAY_CV_MODE__ !== "undefined" && __AEROBEAT_PRIVATE_GAMEPLAY_CV_MODE__ === "gpu-after-result";
     const cvStatus = candidate && graph ? graph.cv.getStatus() : null;
@@ -3311,7 +3313,7 @@ export class AeroGame extends HTMLElement {
       iframe: this.bridge?.getSnapshot() ?? { schema: "aerobeat/iframe_bridge_snapshot", version: 1, framed: false, connected: false, parentOrigin: null },
       lease: aeroGameMediaLeaseCoordinator.snapshot(), cvProfile,
       services: graph ? {
-        vendor: graph.vendor.snapshot(), authoring: graph.authoring.getSnapshot(), content: contentTelemetry(graph.content.getSnapshot()),
+        vendor: graph.vendor.snapshot(), authoring: graph.authoring.getSnapshot(), content: contentTelemetry(graph.content.getSnapshot(), forEvent),
         video: graph.video.describeStatus(), cv: graph.cv.getStatus(), input: inputTelemetry(graph.input.getSnapshot()), audio: { ...graph.audio.getStatus(), decodedFacts: graph.audio.getSource()?.decodedFacts, playbackTransform: graph.audio.getSource()?.playbackTransform },
         profiles: profileTelemetry(graph.profiles.getSnapshot()), gameplay: gameplayTelemetry(graph.gameplay.getSnapshot()), renderer: rendererTelemetry(graph.renderer.describe()), cadence: this.cadenceSnapshot()
       } : null,
@@ -3492,7 +3494,7 @@ export class AeroGame extends HTMLElement {
     if (globalThis.parent === globalThis) return;
     const expectedOrigin = this.getAttribute("parent-origin") || referrerOrigin();
     if (!expectedOrigin) return;
-    this.bridge = createAeroGameIframeBridge({ parentWindow: globalThis.parent, instanceId: this.instanceId, expectedOrigin, onConnect: () => this.emitGameEvent("ready", { snapshot: this.getSnapshot() }), onCommand: (command) => { Promise.resolve(this.executeCommand(command)).catch((error) => this.handleError(error)); }, onError: (error) => this.handleError(error) });
+    this.bridge = createAeroGameIframeBridge({ parentWindow: globalThis.parent, instanceId: this.instanceId, expectedOrigin, onConnect: () => this.emitGameEvent("ready", { snapshot: this.snapshotForType("ready") }), onCommand: (command) => { Promise.resolve(this.executeCommand(command)).catch((error) => this.handleError(error)); }, onError: (error) => this.handleError(error) });
   }
 
   async convertAcquired(acquired, options, owner, replaceCollectionId, preparation = {}) {
@@ -7768,8 +7770,8 @@ export class AeroGame extends HTMLElement {
   }
 
   snapshotForType(type) {
-    const snapshot = this.getSnapshot();
-    if (type === "content_changed") return contentEventTelemetry(snapshot.services?.content ?? null);
+    const snapshot = this.telemetrySnapshot(true);
+    if (type === "content_changed") return snapshot.services?.content ?? null;
     if (type === "import_changed") return this.graph ? this.importProgressSnapshot() : null;
     if (type === "calibration_changed" || type === "tracking_changed") return snapshot.services?.input ?? null;
     if (type === "session_changed" || type === "score_changed") return snapshot.services?.gameplay ?? null;
@@ -8176,7 +8178,18 @@ function errorCode(error, fallback) { const code = ownDataValue(error, "code"); 
 function errorMessage(error) { const message = ownDataValue(error, "message"); return typeof message === "string" ? message.slice(0, 2048) : "AeroBeat operation failed"; }
 function ownDataValue(record, key) { if (!record || typeof record !== "object") return undefined; const descriptor = Object.getOwnPropertyDescriptor(record, key); return descriptor && "value" in descriptor ? descriptor.value : undefined; }
 function inputTelemetry(snapshot) { const calibration=snapshot?.calibration??{};const tracking=snapshot?.tracking??{};return Object.freeze({schema:snapshot?.schema,version:snapshot?.version,readiness:calibration.readiness??null,gameplayPaused:tracking.gameplayPaused===true,freshCalibrationRequired:tracking.freshCalibrationRequired===true,countdownFrozen:snapshot?.countdownFrozen===true,anchorsFrozen:tracking.anchorsFrozen===true,degradedAnchors:Object.freeze(Array.isArray(tracking.degradedAnchors)?tracking.degradedAnchors:[])}); }
-function contentTelemetry(snapshot) { const result = {}; for (const key of Object.keys(snapshot)) if (key !== "resolvedEvents") result[key] = snapshot[key]; result.resolvedEventCount = Array.isArray(snapshot.resolvedEvents) ? snapshot.resolvedEvents.length : 0; return Object.freeze(result); }
+function contentTelemetry(snapshot, forEvent) {
+  const { resolvedEvents, ...result } = snapshot;
+  result.resolvedEventCount = Array.isArray(resolvedEvents) ? resolvedEvents.length : 0;
+  // A partial tempo map would describe the wrong song. Omit the whole map
+  // from bounded telemetry only; gameplay uses the original content snapshot.
+  const timing = result.song?.timing;
+  const limit = forEvent ? GAME_EVENT_ARRAY_LIMIT : 2048;
+  if (timing && [timing.tempoSegments, timing.stopSegments, timing.timeSignatureSegments].some(list => Array.isArray(list) && list.length > limit)) {
+    result.song = { ...result.song, timing: undefined };
+  }
+  return forEvent ? contentEventTelemetry(result) : result;
+}
 function contentEventTelemetry(snapshot) {
   const playback = snapshot?.playback;
   const judged = playback?.judgedEventIds, active = playback?.activeEventIds;
