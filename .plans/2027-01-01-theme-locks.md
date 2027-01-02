@@ -12,7 +12,7 @@ Umbrella Bead: `aerobeat-web-assembly-7kfzg`. Surface: Latest only (no RC or Liv
   **shown, locked**. A circular lock badge sits in the title bar **to the left of** the
   Pro crown. Hovering over or tapping the lock shows which achievement unlocks the theme.
   It must look clearly different from the crown.
-- **Working decision:** use athlete local time per Coordinator Jan 2, pending any contrary direction from Derrick. Preserve UTC for historical completions and missing or invalid zones.
+- **Decided by Derrick (Jan 2, 8:41 AM ET, relayed by Coordinator):** “Local time is fine.” Use the athlete’s local calendar for seasonal windows. Preserve UTC for historical completions and missing or invalid zones.
 - **Next acceptance check:** the stage must pass 355 parity checks plus focused tests. No Theme golden exists; use Derrick's lock specification and the local phone, desktop and emulated Quest captures as the comparison baseline. After GO, API deployment and Latest installation, the theme-lock Lead runs the installed Guest and signed-in journeys on Pico. Use only newly created synthetic Free and Pro accounts, no billing, no personal accounts, no stored credentials. Remove owned accounts in cleanup.
 
 ### Jan 2 stage finding (rm17m / q9eca)
@@ -21,7 +21,7 @@ Problem: on stage dcc0fa312 at 1600×1000 the third visible title looks usable b
 
 Evidence: `evidence/locks/visual-7.png` and `visual-16.png` show the third row fading out just below its badge. A second down press moves Aero the last few pixels and enables it. In `theme.js`, geometry rounds down the whole-row count, then paints most of another row. `scroll.js` movingPart disables both targets when not fully contained. This explains both misses better than tooltip overlap or an achievement mismatch. Earlier tests used reveal, which scrolled until enabled and missed this position. The cold desktop scaling issue did not recur.
 
-Result: UI 5866ffa fits three whole cards above the arrows at 1600×1000 without weakening the clipping guard. Test 75fd732e0 failed to find the enabled Aero badge after one down on the old build. After repinning the Git archive (assembly 7683a251d), the same check, Aero body click and unscrolled New Year’s click passed. All nine local Guest journeys passed with a stub daily response, including portrait and emulated Quest. Captures: `.review/7kfzg/build-fit5866/current-guest/`. No separate artwork hint is intended. Fresh QA child `852b0302-7eff-43a5-a83b-acba2c15130b` verified running to review the third-slot captures against the lock spec. Staged recheck required before GO.
+Result: UI 5866ffa fits three whole cards above the arrows at 1600×1000 without weakening the clipping guard. Test 75fd732e0 failed to find the enabled Aero badge after one down on the old build. After repinning the Git archive (assembly 7683a251d), the same check, Aero body click and unscrolled New Year’s click passed. All nine local Guest journeys passed with a stub daily response, including portrait and emulated Quest. Captures: `.review/7kfzg/build-fit5866/current-guest/`. No separate artwork hint is intended. Fresh QA child `852b0302-7eff-43a5-a83b-acba2c15130b` was verified running and completed a nine-capture review. No clipping or scaling defects remained. The temporary New Year’s hint covers the end of the adjacent Winter Holidays label, not the active title or badges. Accepted as normal tooltip overlap. Staged recheck required before GO.
 
 ### Jan 2 Pro wording (4zbvq)
 
