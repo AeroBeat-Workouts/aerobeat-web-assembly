@@ -1,10 +1,14 @@
-# BeatSaver Easy — wjxyb
+# BeatSaver Easy — wjxyb / #2726
 
-In progress. Coordinator bb75 approved Jan 2. Derrick clarified at 8:45 AM ET: always show Easy, disable without a stored original like other levels. Next: test readiness and picker selection for 26f95. Owner pico/session-35d53c5f-53f6-4d0f-b3d0-355ef2e23814; acceptance keys easy-playlist, easy-song, easy-provider. Server 4397v/#2587 must pass smoke before 81cf rolls out.
+Complete on Latest, Jan 2 at 10:41 AM ET. Easy always appears for BeatSaver. A song needs an original Easy chart to enable it. A playlist needs at least one eligible original; other songs use AeroBeat Easy. This follows Derrick’s 8:45 AM ET clarification.
 
-UI coder 756faaa9-d664-4f99-8b53-3530b191ac14 delivered ad2018d, source menu-kit passed. Pico linked an old theme snapshot (49429e0 vs gameplay pin 3d13200); missing guardSongRating prevented three suites loading, not a picker assertion. With isolated pinned gameplay, contracts and related modules, 399/400 passed. The sole queued-start source regex failure also reproduced on untouched 012ee369c. UI pin 842caf3 includes README correction. Next: Chip slot 1, 9:10–9:55 AM ET, offline IWER.
+Owner pico/session-35d53c5f-53f6-4d0f-b3d0-355ef2e23814. Acceptance keys: easy-playlist, easy-song, easy-provider. Server dependency 4397v/#2587 passed its separate smoke check.
 
-1. Start from Latest 012ee369c and UI b84fd121 on feat/easy-wjxyb. Preserve unrelated work.
-2. UI Preview and menu tests: show all five supported levels, approved hover copy only on enabled levels. Assembly integration and tests: include 1 in stored availability, playlist union, song overrides, package requests. Keep AeroBeat fallback and Flow behavior. Check relevant README guidance.
-3. Exercise actual build with IWER, including Easy-only, mixed and unavailable, compare layout and obtain fresh screenshot review. Follow verification standard and release process in .plans.
-4. Hand off exact pins to integration; verify Latest game and UI, record results, push and close. No RC or Live promotion.
+## Delivery and checks
+
+- Assembly 39f9e9241 and UI 842caf3 on feat/easy-wjxyb added level 1 to original inventory, picker controls, song overrides and package requests. Updated menu tests and UI README. 81cf integrated after #2723 and installed e41e39fd0 with embedded UI c5aa16b, bundle BAtXzgd5, with bb75 approval. No RC or Live promotion.
+- Menu kit and 217 targeted tests passed. With pinned suppliers, 399/400 broader checks passed; the queued-start source regex also failed on unchanged 012ee369c.
+- Independent reviewer 63aeabb9 cleared the isolated build. Fresh reviewer 7ef2bf30 checked 15 integrated screenshots and both reports. No actionable defects. The integrated song already inherited Easy, so the installed check also started from Auto.
+- Three silent emulated Quest 2 journeys loaded installed Latest Game with synthetic APIs. All 3 picker checks passed. The song override changed Auto to BeatSaver Easy and requested difficulty 1 for 26f95. Mixed and absent inventories showed the correct fallback, provider messages and disabled controls without hover. No page errors. Package requests were intercepted; no playback or physical headset claim.
+
+Pico evidence: phone-proof-driver/bs-35d5/wjxyb under the AeroBeat workspace. See integrated-mixed, integrated-absent, installed-override, installed-mixed and installed-absent for screenshots and report.json. The separate catalog backfill pf8bp is not part of this picker change.
