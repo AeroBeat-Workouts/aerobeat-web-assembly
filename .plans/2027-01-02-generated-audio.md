@@ -1,6 +1,6 @@
 # Generated playback without a Standard source chart
 
-Approved by bb75 January 2 at 8:17 AM ET. Owner session-4e2252c4-e0db-4ca7-acbe-f683be732275, aerobeat-web-assembly-4e7lb (#2723), review/4e7lb-audio. Source ready: assembly 3d75728c6 and vendor 9cc5a6e pushed together for integration. Next: 81cf stages after Theme locks. Backend3 catalog count pending. No UI changes.
+Approved by bb75 January 2 at 8:17 AM ET. Owner session-4e2252c4-e0db-4ca7-acbe-f683be732275, aerobeat-web-assembly-4e7lb (#2723), review/4e7lb-audio. Source ready: assembly 3d75728c6 and vendor 9cc5a6e pushed together for integration. Next: 81cf stages after Theme locks. Backend3 found 275 of 16,013 checked map IDs (1.72%) without a Standard difficulty. This measures metadata, not playback failures. No UI changes.
 
 ## Diagnosis and scope
 
@@ -12,7 +12,7 @@ Failed approaches: none; no server change needed.
 Corrective action: vendor inspection dedicated to generated playback; preserve archive limits, Info selection, ordered map hash, declared path and encoded audio checks. No relaxed normal imports.
 Verification test: same ZIP through both paths; reject wrong digests, version and entry. Then installed Workout through Results.
 Related files/components: vendor src/archive.js and service.js at 8aa9fe7; assembly src/integration/beatsaver-source-worker.js at 012ee369c. See generated chart service API December 12 decisions, verification standard and release process.
-Remaining uncertainty: Backend3 catalog count requested; actual playback unverified.
+Remaining uncertainty: actual playback unverified. Version-matched retained Info.dat showed 270 of 15,966 main-list maps without Standard; another 106,680 of 122,646 remain unknown. Separate shorts: 5 of 47, all Lawless-only (21910, 10fe4, 1697f, 1a53c, 1146c). Easy-only Standard counts as Standard. Backend3 checked every Info.dat for nine exceptional archives. No audio or new downloads.
 
 ## Delivery
 
