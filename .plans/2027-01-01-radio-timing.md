@@ -7,11 +7,11 @@
 ## Goal and tasks (#2712)
 
 1. Complete: trace the failure and check whether 96 is a chart requirement. References: README public snapshot contract, src/index.js, src/iframe-bridge.js, web-contracts/src/host-contracts.js, #2708 installed evidence.
-2. Pending: Backend3 to report distinct generated songs over 96 in any difficulty, denominator and uncovered catalog count. Its existing metadata sample lacks timing. bb75 scheduled Backend3’s single read-only archive scan for January 2 after the Daily. Report counts over 96 and over 2048, the pinned denominator and uncovered songs. The estimated 19,339 songs are potential coverage, not affected songs.
+2. Complete, January 2 at 6:12 AM ET: Backend3 found 448 of 19,457 archived maps (2.30%) over 96 tempo segments and none over 2,048. Each map counted once using its largest generated base difficulty count. All listed D manifests and base blobs verified with no read gaps. This is exposure, not measured playback failures or full live coverage. It excludes non-D uploads, later batches, variants and mapper originals.
 3. Source complete: test/radio-timing.test.js reproduced Invalid public array at 97 and 168 while 96 passed. src/index.js now omits timing only when a segment list exceeds the event or snapshot limit. README documents this. The Radio timing, live entry, song preparation, workout modifiers and gameplay v2 suites passed 191/191 including 4096, bounded IDs and malformed array rejection. No fix-removal run.
 4. In progress: 81cf stages; verify built Tune In with synthetic silence and a707’s authorized real-station check on generated 120a7. Require target playing, no Retry, skip or host-attach error. Record build, trace and screenshot, then fresh independent review. Staged 0/1, installed 0/1. No Live decision here.
 
-Fixture coder 44a7bfa5-78b3-464d-90b0-6e8faf7b85ff (verified running, now finished) added an opt-in converted package to scripts/e2e-radio-local.mjs. Both ordinary and long-tempo self-checks passed independently. The Node content runtime imported 168 segments. The portable runner also passed that self-check. Browser playback is not yet proven. Backend3 confirmed the archive count is step 8 after restarts.
+Fixture coder 44a7bfa5-78b3-464d-90b0-6e8faf7b85ff (verified running, now finished) added an opt-in converted package to scripts/e2e-radio-local.mjs. Both ordinary and long-tempo self-checks passed independently. The Node content runtime imported 168 segments. The portable runner also passed that self-check. Browser playback is not yet proven. 81cf received the aee27ee82 test and will run it during staging after Moto QA and 9d8e.
 
 ## Test design — January 1, 10:04 PM ET
 
