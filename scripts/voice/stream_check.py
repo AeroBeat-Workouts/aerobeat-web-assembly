@@ -3,16 +3,18 @@ import json
 import wave
 
 
+CONSECUTIVE = 2
+SUPPRESSION_STEPS = 25
+
+
 def triggers(scores, threshold):
     # Two adjacent hits, then suppress another trigger for 25 hops (2 seconds).
-    previous = False
-    ready = 0
+    streak = ready = 0
     for i, score in enumerate(scores):
-        hit = score >= threshold
-        if hit and previous and i >= ready:
+        streak = streak + 1 if score >= threshold else 0
+        if streak >= CONSECUTIVE and i >= ready:
             yield i
-            ready = i + 25
-        previous = hit
+            ready = i + SUPPRESSION_STEPS
 
 
 def measure(manifest, size, rate, threshold, predict):

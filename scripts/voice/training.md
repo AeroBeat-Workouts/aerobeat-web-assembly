@@ -8,20 +8,24 @@ python3 scripts/voice/train.py /data/manifest.jsonl /data/wake.json --device cud
 
 Use a scratch output directory that already exists. Record the manifest, seed, environment versions and final stdout metrics with the run. GPU kernels may vary between runs. The trainer initializes all weights from scratch. It does not download speech or models.
 
-Use NumPy and the complete [round-two manifest](corpus.md) in generation order. The trainer checks all 4,800 entries against the speaker-disjoint plan. `wake` and `combined` are positive. `negative` and `command` are negative. Training trims outer silence at 1% of peak, rejects overlong isolated wakes, retains the beginning of combined speech and varies placement. It mixes original music and applies room and device effects.
+Use NumPy and the complete [round-two manifest](corpus.md) in generation order. Only train and validation audio are needed. The trainer checks all 4,800 entries against the speaker-disjoint plan. It trims outer silence at 1% of peak and inserts each wake twice: alone and followed by a same-speaker command within 100 ms. Scores refer to a wake ending in the preceding 250 ms. Ignore the 200 ms just before the end and 250 ms after the target interval. Never infer training labels from naturally joined speech. Commands alone, near misses, conversation and original synthetic music supply negatives. Upweight the strongest adjacent negative pair per training example. Apply room and device effects before scoring.
 
 Validation uses one hour of continuous music and shuffled, repeated negative speech. Keep only thresholds meeting both targets. If none qualify, stop without exporting or testing. Among eligible thresholds choose fewest false triggers, then highest timed recall, then lowest threshold. Save validation scores beside the output. Freeze and export before separate testing; never reuse the round-two test clips. Test uses four hours of separate music with repeated held-out speech. Music changes each minute without resetting detector history. Score every 80 ms, require two consecutive hits and suppress repeats for two seconds. Targets: ≥90% timed recall and <1 false trigger/hour. Repeated speech and synthetic rooms are not independent real-world hours.
 
 Positive trials include music before and after speech. Report first hits from estimated speech onset, with an allowed interval from 250 ms to 250 ms past active speech end. For continuous wake-plus-command renders, cap the interval at 1,450 ms from onset. This proxy can overlap command speech: neither engine supplies word timestamps. Report isolated and combined counts separately. Do not claim verified wake boundaries, command recognition, clipping or device acceptance from these trials.
 
-## Browser inference: `aerobeat-wake-v1`
+## Frozen evaluation: `aerobeat-wake-tcn-v2`
 
-Use the JSON `frontend` values. Do not trim, peak-normalize or augment the live input.
+Use the same checkout and environment for both commands. The first score uses 40,832 samples (127 frames). Each 512-sample Hann frame starts 320 samples after the previous one. Center the 24 log-power bands within each frame. Six three-tap convolutions with dilation 1 through 32 in powers of two use no padding or future samples. The JSON contains PyTorch weights, timing, validation metrics and threshold. It is not a browser model.
 
-1. Take the latest `samples` (33,472) mono floats in chronological order at `sampleRate` (16,000 Hz). For signed PCM16 divide by 32,768. Start frame `t` at `t * hop` for `frames` frames (104, hop 320). Multiply each 512-sample frame by `window` elementwise. No extra padding or centering.
-2. Compute an unscaled forward real FFT of length `fftSize`. Power is real squared plus imaginary squared, without doubling bins. For each consecutive pair `[lo, hi)` in `edges`, average power across those bins. Take `Math.log(Math.max(powerFloor, average))`. Subtract the single mean over all 104 × 24 log values and divide by `logDivisor`. Store as `[band][time]`.
-3. Apply `layers` in order. Each `convReluPool` computes `bias[o] + sum(weight[o][i][k] * input[i][t+k-2])` over input channels and taps 0–4. Use zero outside the time axis. Apply ReLU, then take the maximum of adjacent non-overlapping time pairs per output channel. Two layers leave 24 channels × 26 steps.
-4. Flatten channel first (index `channel * 26 + time`). For `denseSigmoid`, add `bias[0]` to the dot product with `weight[0]`. Score is `1 / (1 + Math.exp(-sum))`. A candidate has score `>= threshold`. Streaming cadence, suppression of repeats and command buffering are separate from the classifier.
+Run `python3 -B -m unittest discover -s scripts/voice` first, including the PyTorch rolling-window and JSON round-trip test. If validation stops, do not generate or score any test clips. Only after validation passes, with a new directory and the approved local Piper preset model:
+
+```sh
+python3 scripts/voice/corpus.py /data/fresh --fresh-test --validation /data/wake.json --piper "$PIPER_MODEL"
+python3 scripts/voice/train.py /data/fresh/manifest.jsonl /data/test.json --evaluate /data/wake.json
+```
+
+Report the single frozen result even on failure. Never adjust settings based on test results. The fresh prompts and rates use the same three held-out presets as round two, not new speakers.
 
 ## Second-round voice attribution and limits
 
