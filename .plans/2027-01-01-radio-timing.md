@@ -7,7 +7,7 @@
 ## Goal and tasks (#2712)
 
 1. Complete: trace the failure and check whether 96 is a chart requirement. References: README public snapshot contract, src/index.js, src/iframe-bridge.js, web-contracts/src/host-contracts.js, #2708 installed evidence.
-2. Pending: Backend3 to report distinct generated songs over 96 in any difficulty, denominator and uncovered catalog count. Its existing metadata sample lacks timing. The proposed 19,339-song local archive scan needs bb75 scheduling; that figure is coverage, not affected songs.
+2. Pending: Backend3 to report distinct generated songs over 96 in any difficulty, denominator and uncovered catalog count. Its existing metadata sample lacks timing. bb75 scheduled Backend3’s single read-only archive scan for January 2 after the Daily. Report counts over 96 and over 2048, the pinned denominator and uncovered songs. The estimated 19,339 songs are potential coverage, not affected songs.
 3. Pending: add focused tests under test/, correct public telemetry in src/index.js and document the behavior in README. Check malformed arrays still fail, short maps remain unchanged and gameplay retains full timing. Exercise event and snapshot paths including the valid upper bound. No UI changes, new gates or new runner.
 4. Pending: 81cf stages; verify actual built Tune In with synthetic timing and silence via the existing Radio test. Then a707 checks the installed real station on generated 120a7 using authorized product access. Require playing on the target song, no Retry, skip or host-attach error. Record build, trace and screenshot, then fresh independent review. Staged 0/1, installed 0/1. No Live decision here.
 
