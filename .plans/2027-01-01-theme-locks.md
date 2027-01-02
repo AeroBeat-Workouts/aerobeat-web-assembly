@@ -1,6 +1,6 @@
 # Theme locks: date- and achievement-locked themes
 
-Status: APPROVED by bb75 (Jan 1, 9:34 PM ET). Tasks 2 and 3 in progress; task 1 waits for the date-window answer (default local time). Server deploy: a647. Latest installs: 81cf with a GO from bb75 each.
+Status: PLAN — awaiting Coordinator bb75 approval. No implementation yet.
 Owner: Task Lead (this session), reporting to Coordinator `pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1`.
 Umbrella Bead: `aerobeat-web-assembly-7kfzg`. Surface: Latest only (no RC or Live).
 
@@ -136,3 +136,4 @@ beyond the existing card pulse, no RC/Live.
 ## History
 - 2027-01-01 1:33 PM ET: assignment from bb75. 9:26 PM ET: Derrick chose shown-locked
   with lock badge left of crown. Plan drafted.
+- 2027-01-01 11:00 PM ET checkpoint. Task 3 host wiring pushed: assembly `feat/7kfzg-theme-locks` 92d858646 (host tests 41/41; pre-existing failures unchanged, 30→29). Task 2 web-ui pushed: web-ui `feat/7kfzg-theme-locks` 9a74358 (3abdfac badge/notice/focus, ad17e43 VR notice on list panel); menu-kit validators pass; 28 local-build screenshots from 3abdfac in web-ui `.plans/evidence/7kfzg/`. Pico build freeze until after Jan 2 Daily (disk). Resume: in the single checkout `.review/7kfzg/game`, `./build.sh ad17e43 && ./run-all.sh dist-ad17e43 <dir>` (fixture Winter dates fixed to Dec 18 – Dec 26), fresh reviewer on those shots, then pin web-ui in the host branch, local real-route check, ask bb75 for Latest GO via 81cf. Open: VR badge ~10 px in emulated eye (real Quest check); desktop hover hint overlaps preview text slightly. mjxtl waits on Derrick (default local).
