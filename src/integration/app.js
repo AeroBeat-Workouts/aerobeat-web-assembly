@@ -3798,7 +3798,9 @@ async function playLibrarySong(run, selection, options, check, recipe = run.reci
   // Workout history, separately from the per-song completionId the song board dedupes on.
   const inRun = run.completionId && run.workoutOwner === auth.athlete?.athleteId && !run.playlist.station;
   // enm7: a catalog playlist's song plays carry the mode and chart source played; the game adds the served level.
-  const boardFacts = { mode: recipe?.musicalVariants?.mode, provider: charts };
+  // p6dfq: one board per playlist/mode/level; BeatSaver originals score against the AeroBeat chart's counts.
+  const boardFacts = { mode: recipe?.musicalVariants?.mode, provider: 'aerobeat' };
+  game.setSongCharts?.(charts ?? 'aerobeat');
   game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
     ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }),
     ...(inRun && { runId: run.completionId, ...(isApiPlaylist(run.playlist) && { runPlaylist: run.playlist.id, boardFacts }) }) } : null);
@@ -3894,6 +3896,8 @@ function songEnded(run, end, s) {
   }
   const result = { index: run.position, map: run.map, end, timelinePositionMs: s.timelinePositionMs, score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
   if (s.missingScore || s.score == null) run.missingScore = true;
+  // p6dfq: normalization validity comes from the award itself, not the standalone song board.
+  if (s.countsValid === true) result.countsValid = true;
   // The adaptive controller uses stars 2–6; Preview numbers those charts 1–5.
   const served = s.servedLevel;
   if (Number.isInteger(served)) result.difficulty = served - 1;
