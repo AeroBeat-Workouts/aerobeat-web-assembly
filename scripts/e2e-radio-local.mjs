@@ -370,6 +370,9 @@ function answer(method, pathname, body) {
     'GET /v1/friends/me': () => ({ handle: 'radio_fixture#0001', ageBand: 'adult' }),
     'GET /v1/inbox': () => ({ unread: 0, items: [] }),
     'GET /v1/me/achievements': () => ({ achievements: [] }),
+    // The fresh Radio athlete merges an empty list on sign-in, then reads it on reload.
+    'POST /v1/me/bookmarks/merge': () => ({ items: [] }),
+    'GET /v1/me/bookmarks': () => ({ items: [] }),
     'GET /v1/rating': () => ({ ratings: {} }),
     'POST /v1/picks': () => ({ ok: true }),
   };

@@ -2,7 +2,20 @@
 
 **Decision, January 2:** Daily passed 20/20 at 5:31 AM ET. bb75 and 81cf confirmed b40f2571e as the base. Source fix 5d8593b6c is ready for isolated staging, not deployment. Owner: session-4e2252c4-e0db-4ca7-acbe-f683be732275, aerobeat-web-assembly-gofcx (#2712), branch review/gofcx-timing.
 
-**Next check:** Await 81cf’s retained build and Chip slot 2. Run `scripts/e2e-radio-local.mjs --flat --only quit --long-tempo` with the existing guard and synthetic silence. a707 owns the staged real-station check; bb75 must separately clear Latest installation.
+**Next check:** 81cf reruns `scripts/e2e-radio-local.mjs --flat --only quit --long-tempo` on retained 45ad108d1 with the corrected offline bookmark fixture. Keep all HTTP checks. Real-station evidence and bb75’s separate Latest clearance remain pending.
+
+### January 2 fixture diagnosis
+
+Problem: Silent 168-segment Tune In played 64 seconds, exited and reloaded Recent, but the strict HTTP check failed.
+Observed symptom: Two POST /v1/me/bookmarks/merge 404 responses, one per load.
+Root cause: The offline answer table lacks merge. Its 404 prevents bookmark-sync.js from setting the synced key, so reload posts again instead of reading GET /v1/me/bookmarks.
+Evidence: .review/gofcx8101/integration-e2e/radio-local-20270102-122525/result.json and before-quit.png (45ad108, 1:02). The b40f2571e single-load Resume runs under .review/uk9cq08 each recorded one such 404. Interception excludes a hosted outage; gameplay succeeded.
+Failed approaches: None for this fixture gap. The timing fix does not change bookmark sync.
+Corrective action: Serve the empty fixture account’s items for only merge and list. Keep unknown routes at 404.
+Verification test: Check both exact responses and an unknown route, then repeat the same staged quit and reload with no HTTP failures.
+Related files/components: scripts/e2e-radio-local.mjs answer, src/integration/bookmark-sync.js load.
+Verification so far: Both exact routes returned 200 with empty items; wrong method and unknown route returned 404. Bookmark sync tests passed 21/21 and Node imported 168 segments.
+Remaining uncertainty: Base two-load control and staged rerun pending.
 
 ## Goal and tasks (#2712)
 
