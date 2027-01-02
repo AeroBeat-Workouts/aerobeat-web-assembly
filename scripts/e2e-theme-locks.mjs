@@ -27,6 +27,7 @@ async function earn(actor) {
       headers: { authorization: `Bearer ${actor.token}`, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
+    if ([429, 503].includes(response.status)) console.error('Stopping on HTTP', response.status);
     assert.equal(response.status, body ? 201 : 200);
     return response.json();
   }
@@ -100,6 +101,13 @@ export async function journey(browser, profile, out, actor = null, earned = null
   const [id, achievement, name, requirement] = target;
   const state = `${profile}-${actor?.kind ?? 'guest'}-${earned ? 'earned' : 'locked'}-${id}`;
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, deviceScaleFactor: 1, timezoneId: zone });
+  let stopStatus;
+  context.on('response', response => {
+    if (stopStatus || ![429, 503].includes(response.status())) return;
+    stopStatus = response.status();
+    console.error('Stopping on HTTP', stopStatus);
+    void context.close().catch(() => {});
+  });
   try {
     const page = await context.newPage();
     let errors = 0;
@@ -199,6 +207,7 @@ export async function journey(browser, profile, out, actor = null, earned = null
     assert.equal(errors, 0);
     console.log('PASS', state);
   } finally { await context.close(); }
+  assert.equal(stopStatus, undefined);
 }
 
 async function main() {
