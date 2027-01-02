@@ -2958,7 +2958,7 @@ function showRound5(route, supplied = null, actions = null) {
       const accepts = (settings, difficulty, charts) => {
         if (!current()) return false;
         if (charts === 'aerobeat') return ['auto', 1, 2, 3, 4, 5].includes(difficulty);
-        if (charts !== 'beatsaver' || ![2, 3, 4, 5].includes(difficulty)) return false;
+        if (charts !== 'beatsaver' || ![1, 2, 3, 4, 5].includes(difficulty)) return false;
         // d1bk7: a playlist BeatSaver level needs a song that stores it, as the picker shows.
         if (!settings) return playlistBeatsaverLevels(vertical.previewOrder ?? playlist.maps, vertical.songEdits).includes(difficulty);
         // A song's BeatSaver chart plays Flow in any setup (Derrick, Jan 1).

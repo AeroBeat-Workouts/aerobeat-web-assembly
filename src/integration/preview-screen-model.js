@@ -34,13 +34,14 @@ export function songChartChoice(map, settings, edit) {
 }
 
 /** 2ggmz: a playlist BeatSaver level is offered only when some song stores it, or a
- * song's stored levels are still unknown. Songs play their own chart in Flow, so this,
+ * song's stored levels are still unknown (except Easy, which needs a confirmed chart).
+ * Songs play their own chart in Flow, so this,
  * like each song's picker, ignores the mode, lane and knee axes.
  * d1bk7: a song skipped in song edit does not play, so it offers no level. */
 export function playlistBeatsaverLevels(maps, songEdits) {
   const stored = maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed && !songEdits?.get(map)?.skipped);
-  return [2, 3, 4, 5].filter(level => stored.some(map =>
-    !Array.isArray(map.beatsaverDifficulties) || map.beatsaverDifficulties.includes(level)));
+  return [1, 2, 3, 4, 5].filter(level => stored.some(map =>
+    Array.isArray(map.beatsaverDifficulties) ? map.beatsaverDifficulties.includes(level) : level !== 1));
 }
 
 /** plj99/gpbbp: the playlist chart that actually plays. A BeatSaver choice carried to a
@@ -63,7 +64,7 @@ export function previewScreenModel(view) {
   // Stored mapper charts are independent of generated-chart readiness.
   const playlistLevels = playlistBeatsaverLevels(maps, view.songEdits);
   const choices = (map, difficulty, charts = 'aerobeat') => {
-    const levels = [2, 3, 4, 5];
+    const levels = [1, 2, 3, 4, 5];
     // A song on its BeatSaver chart plays Flow in any setup, as a playlist BeatSaver choice does
     // (Derrick, Jan 1): the song picker offers every level the song stores, whatever the mode or modifiers.
     const beatsaverDifficulties = !map ? playlistLevels : !map.library && map.provider === 'beatsaver'

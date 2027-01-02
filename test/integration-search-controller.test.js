@@ -42,9 +42,9 @@ test('Guest readiness matches exact latest hashes, batches new rows and ignores 
   assert.deepEqual(requests, [['198f3', 'ab12'], ['beef']].map(ids => ({ path: '/v1/charts/readiness', options: {
     method: 'POST', auth: false, body: { maps: ids.map(mapId => ({ mapId, sourceVersionHash: HASH_A })) } } })));
   assert.deepEqual(controller.snapshot.results.map(m => m.aerobeatReady), [true, undefined, false]);
-  assert.deepEqual(controller.snapshot.results.map(m => m.beatsaverDifficulties), [[], undefined, [4]]);
+  assert.deepEqual(controller.snapshot.results.map(m => m.beatsaverDifficulties), [[], undefined, [1, 4]]);
   await controller.highlight('beef');
-  assert.deepEqual(controller.select().map.beatsaverDifficulties, [4]);
+  assert.deepEqual(controller.select().map.beatsaverDifficulties, [1, 4]);
 });
 
 const played = { provider: 'beatsaver', mapId: 'AB12', versionHash: HASH_A.toUpperCase() };
