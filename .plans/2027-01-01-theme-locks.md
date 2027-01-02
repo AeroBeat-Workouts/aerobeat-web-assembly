@@ -1,6 +1,8 @@
 # Theme locks: date- and achievement-locked themes
 
-Status: Installed on Latest after Coordinator GO. Integration confirmed da536df5d / DTcCmeFm (UI 5866ffa) and 355/355 parity. The server Lead deployed 0775c69 and verified both seasonal window formats with a signed request. Installed Guest and signed-in UI acceptance remain open.
+Status: Installed on Latest after Coordinator GO. Integration confirmed da536df5d / DTcCmeFm (UI 5866ffa) and 355/355 parity. The server Lead deployed 0775c69 and verified both seasonal window formats with a signed request. Installed Guest passed independently (a707, `evidence/locksI`). The Free and Pro checks passed across two runs; the New Year’s application screenshot still needs a post-fade capture. Fresh QA child `c6590960-6c66-4602-99f8-7687e48dfb5c` reviewed desktop, portrait and emulated Quest. No layout defects; estimated within 5% visually against local references, not a pixel measurement. Excluded mid-fade captures.
+
+Installed evidence under `.review/7kfzg/`: `installed-daily` covers 11 signed-in journeys, `installed-vr` the remaining Pro earned journey after ending the XR session before reload. The initial private Save timed out (503, commit unknown); no retry. After API clearance, five synthetic completion reports used the released Daily ID. Free earned Aero but could not apply. Pro applied Aero and kept it after reload. Jan 2 granted New Year’s but not Winter Holidays. That same Pro applied New Year’s and played a silent local workout in IWER (4,043 → 6,069 ms). All synthetic accounts removed. Next: after #2723 Guest clears, capture only the settled New Year’s menu on 13fe3987b with one fresh synthetic Pro per Coordinator, then clean up. This replacement still is separate from the original gameplay run.
 
 Tracker: pico/session-a370df88-620b-4f59-ba78-ec7648687687, 11 required rows: local-layout, local-route, local-day, guest, free-locked, free-earned, pro-earned, pro-locked, seasonal, latest-layout, new-years-play. Initial pairing 92d858646 + ad17e43; no installed proof yet. Goal cap: Maximum safe integer.
 Owner: Task Lead (this session), reporting to Coordinator `pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1`.
@@ -13,7 +15,7 @@ Umbrella Bead: `aerobeat-web-assembly-7kfzg`. Surface: Latest only (no RC or Liv
   Pro crown. Hovering over or tapping the lock shows which achievement unlocks the theme.
   It must look clearly different from the crown.
 - **Decided by Derrick (Jan 2, 8:41 AM ET, relayed by Coordinator):** “Local time is fine.” Use the athlete’s local calendar for seasonal windows. Preserve UTC for historical completions and missing or invalid zones.
-- **Next acceptance check:** after a707’s installed Guest handoff, run signed-in journeys on Pico with runner 93124de9a. Stop on HTTP 429 or 503. No Theme golden exists; compare to Derrick’s spec and local desktop, phone and emulated Quest captures. Use fresh synthetic Free and Pro accounts only. No billing, personal accounts or stored credentials. Capture earned New Year’s silent gameplay before deleting the accounts.
+- **Next acceptance check:** wait for a707’s #2723 Guest clearance. Use the screenshot-only subset of runner `69934e4cd` on Pico. Stop on HTTP 429 or 503. No billing, personal accounts or stored credentials. The earlier gameplay check is complete. Review the new still against the spec, then send it to both reviewers.
 
 ### Jan 2 stage finding (rm17m / q9eca)
 
