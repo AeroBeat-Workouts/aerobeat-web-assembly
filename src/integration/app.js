@@ -4166,7 +4166,7 @@ function billingRows(tier, status = null) {
   // recorded, or the read failed) show both, so a subscribed admin is never offered only a second checkout.
   const known = typeof status?.status === "string", live = known && !["canceled", "incomplete_expired"].includes(String(status?.status));
   const subscribe = { id: "upgrade", category: "billing", label: admin ? "Subscribe to Pro" : "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" };
-  return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? billingLine(status) ?? "Pro features unlocked" : "Free · Pro unlocks trends, every theme and more", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
+  return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? billingLine(status) ?? "Pro features unlocked" : "Free · Use earned themes and see trends with Pro", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
     ...(admin ? (!known ? [manage, subscribe] : live ? [manage] : [subscribe]) : [pro ? manage : subscribe])];
 }
 /** bfbg.37: the real Stripe renewal or end date, or null when unknown (no invented dates).
@@ -4191,7 +4191,7 @@ function showPremiumTip(kit, message) {
   if (!round5Host?.active || round5Host.kit !== kit || state.mode !== "menu" || premiumTip?.isOpen()) return;
   const centre = kit.layout?.homeCentre;
   premiumTip = modalPopup({ kit, menu }, { name: "premium-tip", ...(centre ? { x: centre.x, y: centre.y } : {}), w: Math.min(560, centre?.w ?? 560), frontFacing: Boolean(menu.xr.active), columns: 2,
-    message: `${message}. Pro unlocks trends, every theme and more for $5 a month.`,
+    message: `${message}. Use earned themes and see trends with Pro for $5 a month.`,
     rows: [{ key: "later", label: "Not now" }, { key: "upgrade", label: "Upgrade", primary: true }],
     onSelect: key => {
       if (key !== "upgrade") return;
@@ -4249,7 +4249,7 @@ async function finishBillingReturn() {
   await shown();
   if (auth.athlete?.athleteId !== id) return;
   if (billingReturn === "portal") { if (vertical.route === "account") void showAccountPlace(); return; }
-  say(isPremium(auth.tier) ? "Welcome to Pro! All unlocked." : "Paid. Pro unlocks shortly.");
+  say(isPremium(auth.tier) ? "Welcome to Pro!" : "Paid. Pro unlocks shortly.");
 }
 void finishBillingReturn();
 
