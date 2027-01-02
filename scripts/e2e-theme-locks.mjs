@@ -19,7 +19,7 @@ const locks = [
 ];
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-// Normal private Save + completed playlist activities, not an injected award or a gameplay claim.
+// Report completed playlist activities for the released Daily, not an injected award or a gameplay claim.
 async function earn(actor) {
   async function request(path, body) {
     const response = await fetch('https://api.aerobeat-workouts.com' + path, {
@@ -27,7 +27,7 @@ async function earn(actor) {
       headers: { authorization: `Bearer ${actor.token}`, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if ([429, 503].includes(response.status)) console.error('Stopping on HTTP', response.status);
+    if (response.status !== (body ? 201 : 200)) console.error('Stopping on HTTP', response.status, path.split('?')[0]);
     assert.equal(response.status, body ? 201 : 200);
     return response.json();
   }
@@ -36,15 +36,12 @@ async function earn(actor) {
   assert.equal(before.completedWorkouts, 0);
   assert.equal(before.earnedThemeIds.length, 0);
   assert.equal(before.canEquipRewards, actor.kind === 'paid');
-  const { workout } = await request('/v1/workouts/for-you');
-  const songs = workout.songs.map(({ provider, mapId }) => ({ provider, mapId }));
-  assert(songs.length > 0);
-  const saved = await request('/v1/music/playlists', { title: 'Theme lock QA', songs });
-  assert(saved.id && saved.shares.length === 0);
+  const daily = await request('/v1/playlists/daily');
+  assert(daily.id && daily.songs.length > 0);
   const day = new Intl.DateTimeFormat('sv-SE', { timeZone: zone });
   for (let i = 1; i <= 5; i++) {
     const result = await request('/v1/activity?tz=' + encodeURIComponent(zone), {
-      kind: 'playlist_play', playlist: saved.id, completed: true, partial: false,
+      kind: 'playlist_play', playlist: daily.id, completed: true, partial: false,
       context: 'workout', completionId: randomUUID(),
     });
     assert.equal(result.achievements.counted, true);
@@ -111,9 +108,14 @@ export async function journey(browser, profile, out, actor = null, earned = null
   try {
     const page = await context.newPage();
     let errors = 0;
-    page.on('pageerror', () => errors++);
+    page.on('pageerror', error => {
+      errors++;
+      console.error('Page error', state, error.name, error.stack?.match(/(?:integration-[\w-]+\.js|<anonymous>):\d+:\d+/)?.[0]);
+    });
     const { enter, openTheme, reveal, press, findPart, shot, labels } = await themeControls(page, profile);
     const capture = async suffix => {
+      // The registry switches at the black midpoint of the scene fade.
+      if (suffix.endsWith('applied')) await page.waitForTimeout(2200);
       assert.equal(errors, 0);
       await shot(resolve(out, `${state}-${suffix}.png`));
     };
@@ -181,6 +183,10 @@ export async function journey(browser, profile, out, actor = null, earned = null
       } else {
         await page.waitForFunction(id => window.__integration.registry.current().id === id, aero);
         await capture('applied');
+        if (profile === 'vr') {
+          await page.evaluate(() => window.__integration.menu.app.xr.session.end());
+          await page.waitForFunction(() => !window.__integration.menu.app.xr.active);
+        }
         await start(true);
         await page.waitForFunction(id => window.__integration.registry.current().id === id, aero);
         await openTheme();

@@ -49,8 +49,9 @@ export async function themeControls(page, profile) {
         const t = m.context.camera.camera.worldToScreen(p.root.getPosition());
         const r = m.hands.targetsOnScreen()[p.id];
         if (needTarget && !(r && t.x >= r.left && t.x <= r.right && t.y >= r.top && t.y <= r.bottom)) return null;
-        if (t.x < 0 || t.y < 0 || t.x > canvas.width || t.y > canvas.height) return null;
-        return { id: p.id, x: b.left + t.x * b.width / canvas.width, y: b.top + t.y * b.height / canvas.height };
+        // worldToScreen uses CSS pixels, even when Latest renders at reduced resolution.
+        if (t.x < 0 || t.y < 0 || t.x > b.width || t.y > b.height) return null;
+        return { id: p.id, x: b.left + t.x, y: b.top + t.y };
       }, { key, needTarget }, { timeout });
       try { return await handle.jsonValue(); } finally { await handle.dispose(); }
     } catch (error) {
