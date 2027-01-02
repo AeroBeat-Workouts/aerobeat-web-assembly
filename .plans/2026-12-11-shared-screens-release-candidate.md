@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**January 2, 11:29 AM ET — Ghost #2736 staged, not installed.** `3970a8925` on `29635b81a` matches the three source/test files from `215004a40`. Chip internal `ghost02r1`, bundle `XPl0_i28`, manifest `8cc3bbb99dabc8adcf39e6ee3134dfc5e57cf9a693ecc5d86f88399aca0e6646`. Focused 389/389, offline research 6/6, extra suites 339/342 with the same three baseline failures. 9d8e reported four emulated VR controls exited successfully and released slot 1. Await residual review, separate GO and a707's installed board checks. Knee #2191 patch still applies cleanly without overwriting supplier pins; dry run only.
+
 **January 2, 11:20 AM ET — #2651 installed on Latest Game.** bb75 approved `29635b81a`. Daily notified. a647 confirmed service available. `boards02r2/reverified.log`: 355/355 immediately before install, 355/355 staged and installed afterward, seven served matches, pause cleared. a707 has slot 2 for installed Guest Std and board checks. Roll back to `925be47ed` on failure. bb75 directed #2736 `2n2mk` stage on `29635b81a` to retain boards. Slot 1 then passes to 9d8e for four controls. No install GO for #2736.
 
 Fresh QA `333b29a8-0d09-42af-9eb3-b06cabbdad7a` verified running, then GO after inspecting the delta and four completed synthetic runs in `evidence/p6dfq-stage`. Flat and emulated VR passed 52/52 with stubbed API. VR normalized total 4,840; missing counts retained 6,650 unranked with errors logged. Flat scores were zero. No production score writes or physical headset proof.
