@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**January 2, 11:20 AM ET — #2651 installed on Latest Game.** bb75 approved `29635b81a`. Daily notified. a647 confirmed service available. `boards02r2/reverified.log`: 355/355 immediately before install, 355/355 staged and installed afterward, seven served matches, pause cleared. a707 has slot 2 for installed Guest Std and board checks. Roll back to `925be47ed` on failure. bb75 directed #2736 `2n2mk` stage on `29635b81a` to retain boards. Slot 1 then passes to 9d8e for four controls. No install GO for #2736.
+
+Fresh QA `333b29a8-0d09-42af-9eb3-b06cabbdad7a` verified running, then GO after inspecting the delta and four completed synthetic runs in `evidence/p6dfq-stage`. Flat and emulated VR passed 52/52 with stubbed API. VR normalized total 4,840; missing counts retained 6,650 unranked with errors logged. Flat scores were zero. No production score writes or physical headset proof.
+
 **January 2, 10:58 AM ET — Installed resolution verified; boards staged only.** `hipts` closed and pushed. Six reports under `evidence/installed-925be47ed` matched the delivered bundle digest. Guest 36/36 flat and IWER, Home 10/10 at full DPR 1 ratio at 720p and 1080p, no page errors. 9d8e has the retained Aero base for separate Ghost clipping and head-turn shading diagnosis.
 
 `p6dfq` #2651 `c1a34792c` matches the six-file owner patch on `925be47ed`. Two cache tests failed because the exact expected result lacked `countsValid: true`. Test-only `29635b81a` adds that assertion. Chip `boards02r2` bundle `56-GJJvs`, manifest `9901406523d308ce331fc5017e317cc65d762af4bd63325d9466c5ae9d5ca540`, 355/355 staged. Focused 385/385, offline research 6/6, extra 339/342 with the three known failures. a707 is preparing completed-run proof. No installation until that proof, independent review and separate GO.
