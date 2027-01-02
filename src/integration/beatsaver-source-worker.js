@@ -10,15 +10,14 @@ import { prepareGeneratedSong } from "@aerobeat/web-content-authoring";
 export async function extractSourceAudio(archive, manifest, vendor, signal) {
   const { source } = manifest;
   if (new Sha256().update(archive).digestHex() !== source.archiveSha256) throw new Error("BeatSaver source archive SHA256 mismatch");
-  const acquired = await vendor.importLocalArchive(archive, { signal });
+  // The server supplied the playable charts; only the verified source track is needed.
+  const { sourceHash, audioPath, audio } = await vendor.inspectGeneratedAudioArchive(archive, { signal });
   signal?.throwIfAborted();
-  if (acquired.sourceHash !== source.sourceVersionHash) throw new Error("BeatSaver source Published version mismatch");
-  const audioPath = acquired.source.manifest.audioPath;
+  if (sourceHash !== source.sourceVersionHash) throw new Error("BeatSaver source Published version mismatch");
   const declared = /** @type {string} */ (source.entry);
   // Only Info can select the track, even for legacy basename declarations.
   const wanted = declared.includes("/") ? audioPath : audioPath.slice(audioPath.lastIndexOf("/") + 1);
   if (declared.toLowerCase() !== wanted.toLowerCase()) throw new Error("BeatSaver source audio entry disagrees with archive Info");
-  const audio = acquired.source.readEntry(audioPath);
   if (manifest.verify.kind !== "sha256" || new Sha256().update(audio).digestHex() !== manifest.verify.sha256) throw new Error("BeatSaver source audio SHA256 mismatch");
   // The SDK verifies only the audio manifest and encoded bytes, not the chart graph.
   const bundle = /** @type {Parameters<typeof prepareGeneratedSong>[0]['bundle']} */ ({ audioManifest: manifest });
