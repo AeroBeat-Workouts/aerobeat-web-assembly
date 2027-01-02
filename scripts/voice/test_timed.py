@@ -28,7 +28,9 @@ class TimedWake(unittest.TestCase):
     def test_split(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / 'manifest.jsonl'
-            for fresh, rows in [(False, list(plan())), (True, list(fresh_plan()))]:
+            training = [r for r in plan() if r['split'] != 'test']
+            self.assertEqual(len(training), 3900)
+            for fresh, rows in [(False, training), (True, list(fresh_plan()))]:
                 path.write_text('\n'.join(map(json.dumps, rows)))
                 self.assertEqual(read_manifest(path, fresh), rows)
                 with self.assertRaises(ValueError):

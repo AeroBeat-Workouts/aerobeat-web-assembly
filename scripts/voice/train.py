@@ -24,7 +24,7 @@ TIMING = dict(rate=RATE, samples=SAMPLES, step=STEP, consecutive=CONSECUTIVE,
 
 def read_manifest(path, fresh=False):
     rows = [json.loads(line) for line in path.read_text().splitlines()]
-    expected = list(fresh_plan() if fresh else plan())
+    expected = list(fresh_plan()) if fresh else [r for r in plan() if r['split'] != 'test']
     if rows != expected:
         raise ValueError('wrong corpus or generation order')
     return rows

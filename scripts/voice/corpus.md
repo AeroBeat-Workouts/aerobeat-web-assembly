@@ -1,8 +1,8 @@
 # Preset-only speech corpus
 
-## Trial three: fresh test only
+## Trial three: regenerate training and validation, then gate fresh testing
 
-Reuse the existing training and validation files unchanged. Do not use the round-two test audio, append new rows to that manifest, or tune on the new test. Preview without speech or model access:
+Regenerate training and validation from the same prompt plan in the assigned scratch environment. The original audio was not retained in full. Do not use the round-two test audio, append new rows to that manifest, or tune on the new test. Preview without speech or model access:
 
 ```sh
 python3 -BS scripts/voice/test_corpus.py -v
@@ -45,7 +45,7 @@ Each voice has 60 `wake` rows (four punctuation variants), 90 `combined` rows (4
 
 ## Training and validation rendering (approved compute window only)
 
-`corpus.plan()` and the default preview retain all 4,800 historical rows for compatibility with existing manifests. Default rendering now stops at 3,900 train/val rows. That subset is not a replacement for an existing full manifest in a loader expecting all 4,800. Do not regenerate training files for trial three.
+`corpus.plan()` and the default preview retain all 4,800 historical rows for compatibility with existing manifests. Default rendering now stops at 3,900 train/val rows. The timed trainer expects exactly these 3,900 rows.
 
 Use the local Qwen environment from `speech.md`: `qwen-tts==0.1.1`, CUDA PyTorch with bfloat16 support, NumPy and SciPy. Also provision `piper-tts==1.3.0` with its CPU ONNX Runtime dependency and bundled phonemizer data. Both models must already be local:
 
