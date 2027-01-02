@@ -2,7 +2,19 @@
 
 **Decision, January 2:** Daily passed 20/20 at 5:31 AM ET. bb75 and 81cf confirmed b40f2571e as the base. Source fix 5d8593b6c is ready for isolated staging, not deployment. Owner: session-4e2252c4-e0db-4ca7-acbe-f683be732275, aerobeat-web-assembly-gofcx (#2712), branch review/gofcx-timing.
 
-**Next check:** 81cf reruns `scripts/e2e-radio-local.mjs --flat --only quit --long-tempo` on retained 45ad108d1 with the corrected offline bookmark fixture. Keep all HTTP checks. Real-station evidence and bb75’s separate Latest clearance remain pending.
+**Next check:** Review real-station evidence on the Moto-integrated build; Latest still needs bb75 clearance. Synthetic staged check passed on 012ee369c. Fresh QA fd38911f-98c1-4e91-995d-dfb9dff02f72 (verified running) checks silent playback trace, screenshot, partial exit and reload independently.
+
+### January 2 integrated harness diagnosis
+
+Problem: On 012ee369c at 75% rendering, the flat Webcam click left setup idle before import (8102, reported by integration).
+Observed symptom: The expected menu transition did not occur. No evidence of a timing failure at this step.
+Root cause: PlayCanvas CameraComponent.worldToScreen already uses clientRect. Scaling again by CSS size divided by buffer size moves a 1280×720 center click from (640,360) to (853,480).
+Evidence: The same build with only the two coordinate conversions corrected passed 20/20, including 168 runtime segments, 64 seconds before partial exit, Recent reload, Preview and strict traffic checks. See .review/gofcx8105/integration-e2e/radio-local-20270102-124332/{result.json,before-quit.png} (build 012ee36 at 1:02).
+Failed approaches: 8351d7e6d fixed mock HTTP but could not correct pointer placement. At native render resolution the ratio was one.
+Corrective action: Use projected CSS coordinates plus canvas offsets for presses and row visibility.
+Verification test: Compare owner runner to 8105, rerun Node self-checks. No product behavior change.
+Related files/components: scripts/e2e-radio-local.mjs press and rowPreviewParts.
+Remaining uncertainty: Real-station and installed outcomes are separate.
 
 ### January 2 fixture diagnosis
 
@@ -15,7 +27,7 @@ Corrective action: Serve the empty fixture account’s items for only merge and 
 Verification test: Check both exact responses and an unknown route, then repeat the same staged quit and reload with no HTTP failures.
 Related files/components: scripts/e2e-radio-local.mjs answer, src/integration/bookmark-sync.js load.
 Verification so far: Both exact routes returned 200 with empty items; wrong method and unknown route returned 404. Bookmark sync tests passed 21/21 and Node imported 168 segments.
-Remaining uncertainty: Base two-load control and staged rerun pending.
+Integration reported a strict base pass with 8351d7e6d. The integrated rerun above passed after the additional CSS click correction. Both Node self-checks passed. The owner runner matches 8105 apart from the Chip graphics flag and 429/503 stop guard supplied by the wrapper.
 
 ## Goal and tasks (#2712)
 
@@ -24,7 +36,7 @@ Remaining uncertainty: Base two-load control and staged rerun pending.
 3. Source complete: test/radio-timing.test.js reproduced Invalid public array at 97 and 168 while 96 passed. src/index.js now omits timing only when a segment list exceeds the event or snapshot limit. README documents this. The Radio timing, live entry, song preparation, workout modifiers and gameplay v2 suites passed 191/191 including 4096, bounded IDs and malformed array rejection. No fix-removal run.
 4. In progress: 81cf stages; verify built Tune In with synthetic silence and a707’s authorized real-station check on generated 120a7. Require target playing, no Retry, skip or host-attach error. Record build, trace and screenshot, then fresh independent review. Staged 0/1, installed 0/1. No Live decision here.
 
-Fixture coder 44a7bfa5-78b3-464d-90b0-6e8faf7b85ff (verified running, now finished) added an opt-in converted package to scripts/e2e-radio-local.mjs. Both ordinary and long-tempo self-checks passed independently. The Node content runtime imported 168 segments. The portable runner also passed that self-check. Browser playback is not yet proven. 81cf received the aee27ee82 test and will run it during staging after Moto QA and 9d8e.
+Fixture coder 44a7bfa5-78b3-464d-90b0-6e8faf7b85ff (verified running, now finished) added an opt-in converted package to scripts/e2e-radio-local.mjs. Both ordinary and long-tempo self-checks passed independently. The Node content runtime imported 168 segments. The portable runner also passed that self-check. Browser playback of the silent fixture is now proven on 012ee369c; this does not prove real-station or installed playback.
 
 ## Test design — January 1, 10:04 PM ET
 

@@ -521,7 +521,7 @@ async function press(key, direct = inXr) {
   } else {
     const p = await page.evaluate(k => { const m = /** @type {any} */ (window).__integration.menu, q = [.../** @type {any} */ (window).__integration.round5.kit.items].find(x => x.key === k && x.alive && !x.removing);
       const c = m.app.graphicsDevice.canvas, b = c.getBoundingClientRect(), t = m.context.camera.camera.worldToScreen(q.root.getPosition());
-      return { x: b.left + t.x * b.width / c.width, y: b.top + t.y * b.height / c.height }; }, key);
+      return { x: b.left + t.x, y: b.top + t.y }; }, key);
     if (PHONE) await page.touchscreen.tap(p.x, p.y);
     else { await page.mouse.move(p.x, p.y); await sleep(500); await page.mouse.click(p.x, p.y, { delay: 80 }); await page.mouse.move(2, 2); }
   }
@@ -1265,7 +1265,7 @@ const rowPreviewParts = () => page.evaluate(prefix => {
   const x = /** @type {any} */ (window).__integration, m = x.menu, c = m.app.graphicsDevice.canvas, b = c.getBoundingClientRect();
   return [...x.round5.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith(prefix)).map(i => {
     const p = i.root.getPosition(), t = m.context.camera.camera.worldToScreen(p);
-    const screen = { x: Math.round(b.left + t.x * b.width / c.width), y: Math.round(b.top + t.y * b.height / c.height) };
+    const screen = { x: Math.round(b.left + t.x), y: Math.round(b.top + t.y) };
     return { key: i.key, w: i.w, h: i.h, position: { x: p.x, y: p.y, z: p.z }, screen, hidden: Boolean(i.hidden), disabled: Boolean(i.disabled || i.selectionDisabled || i.target?.disabled),
       onScreen: !i.hidden && i.show >= .99 && screen.x > 0 && screen.x < innerWidth && screen.y > 0 && screen.y < innerHeight };
   });
