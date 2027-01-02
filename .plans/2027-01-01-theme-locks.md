@@ -15,6 +15,12 @@ Umbrella Bead: `aerobeat-web-assembly-7kfzg`. Surface: Latest only (no RC or Liv
 - **Working decision:** use athlete local time per Coordinator Jan 2, pending any contrary direction from Derrick. Preserve UTC for historical completions and missing or invalid zones.
 - **Next acceptance check:** the stage must pass 355 parity checks plus focused tests. No Theme golden exists; use Derrick's lock specification and the local phone, desktop and emulated Quest captures as the comparison baseline. After GO, API deployment and Latest installation, the theme-lock Lead runs the installed Guest and signed-in journeys on Pico. Use only newly created synthetic Free and Pro accounts, no billing, no personal accounts, no stored credentials. Remove owned accounts in cleanup.
 
+### Jan 2 desktop capture discrepancy (q9eca)
+
+First cold desktop Guest → Settings → Theme → Aero at 1600×1000: the notice, row, preview and navigation appeared roughly double size inside normal frames. The lock was not visible. The interaction test passed because it checks hit targets and canvas text, not final pixels. Do not use that context as a visual baseline. See `.review/7kfzg/current-guest/desktop-guest-locked-frutiger-aero-notice.png`.
+
+The same build rendered correctly with the earlier controls (`check-desktop`) and the unchanged runner (`check-run/current-guest`). Phone, IWER and the other desktop theme samples were clear. Cause unknown; a lock-specific layout fault is less likely because unrelated panels were affected. No code change. Independent QA will capture the first cold desktop context on stage. If it recurs, compare the face canvas with the final frame. Keep local-layout open pending that check.
+
 ### Jan 2 compatibility diagnosis (mjxtl)
 
 - Problem / observed symptom: API Lead's no-zone GET against 588198a returned seasonal rows that previous Settings rendered as `['', '']` instead of two date ranges.
@@ -114,10 +120,7 @@ Synthetic accounts only, created and cleaned up by the test (existing
 3. Free with Aero earned: Aero shows crown only (Pro-locked), no lock badge.
 4. Pro with Aero earned: tap applies Aero; reload keeps it.
 5. Pro without awards: lock badge only; tap shows notice, does not apply.
-6. Date window: a real workout posted now (Jan) — outside both windows after Jan 2 —
-   leaves Winter/New Year's locked; a server-side test clock (existing `now` seam in
-   local service tests) covers the inside-window and zone-boundary cases. Installed test
-   checks the notice shows the right dates.
+6. Date window: check awards against the server completion timestamp in the athlete's zone. A Jan 2 workout earns New Year's; Jan 3 earns neither. Winter Holidays unlocks Dec 18–26. Check the dates in the installed notices. Local service tests cover both sides of each boundary with the existing `now` seam.
 Screenshots per state in phone portrait, desktop and IWER; 5% tolerance against the
 approved Latest captures; goldens stay candidates until Derrick accepts.
 
@@ -125,9 +128,9 @@ approved Latest captures; goldens stay candidates until Derrick accepts.
 Updated service README (0775c69), web-ui contract docs (e046300 branch) and assembly menu README (4d9d71bba). Requested player-facing coverage from docs gardener `pico/session-3dcba385-b2c1-43e4-b95b-ed399fffd16b`. Await docs reference; do not describe as released.
 
 ## Order and dependencies
-Tasks 2 and 3 passed local review. Stage them while task 1 proceeds. Server deployment and game timezone transport are both required before installed local-date acceptance in task 4. Then complete documentation.
+Tasks 2 and 3 passed local interaction checks. Stage them while task 1 proceeds and recheck desktop layout on a cold start. Server deployment and game timezone transport are both required before installed local-date acceptance in task 4. Then complete documentation.
 
-## Decisions for Derrick (via bb75)
+## Original recommendations (current decisions above take precedence)
 1. **Date windows: local time (recommended)** vs UTC. Local matches what athletes see
    on their calendar ("New Year's Eve" means their midnight). Cost: small server change
    plus boundary tests. UTC needs no server change but can unlock/lock mid-evening in the
