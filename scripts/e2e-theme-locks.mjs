@@ -126,7 +126,11 @@ export async function journey(browser, profile, out, actor = null, earned = null
     await start();
     assert.equal(await current(), aqua);
     await openTheme();
-    assert(await reveal(id));
+    // At 1600×1000 the third card looks complete. Auto-reveal used to hide a disabled last strip.
+    if (profile === 'desktop' && !actor) {
+      if (id === aero) await press('theme-down');
+      assert(await findPart(`theme-lock-${id}`));
+    } else assert(await reveal(id));
     const badge = `theme-lock-${id}`, row = `theme-row-${id}`, notice = `theme-notice-${id}`;
     await capture('row');
     if (!earned) {
@@ -139,7 +143,9 @@ export async function journey(browser, profile, out, actor = null, earned = null
         await capture('hover');
         await page.mouse.move(1, 1);
       }
-      await press(actor?.kind === 'paid' ? row : badge);
+      if (profile === 'desktop' && !actor && id === aero) await page.mouse.click(400, 640);
+      else if (profile === 'desktop' && !actor && id === 'new-years') await page.mouse.click(786, 690);
+      else await press(actor?.kind === 'paid' ? row : badge);
       assert(await findPart(notice, false));
       const copy = (await labels(notice)).join(' ');
       assert(copy.includes(name) && copy.includes(requirement));
