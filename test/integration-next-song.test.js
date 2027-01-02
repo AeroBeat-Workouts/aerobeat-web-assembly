@@ -3014,7 +3014,7 @@ for (const outcome of ['success', 'failure']) test(`actual playing caches once w
   } else assert.equal(f.game.memorySongFamilies.get(f.family.collectionId), f.family);
   // Storage summaries omit scoring timelines. Finishing this play still needs the active API family.
   assert.deepEqual(hostedSongScore({ session, scorePartitions: [{ score: 100 }] },
-    f.game.activeMemorySongFamily?.bundle.packages, 'camera'), { score: 150, songRankable: true });
+    f.game.activeMemorySongFamily?.bundle.packages, 'camera'), { score: 150, songRankable: true, countsValid: true });
   assert.equal(f.events.filter(event => event === 'configure').length, 1, 'cache never reconfigures gameplay');
   f.game.syncContentPlayback(); await tick(); assert.equal(f.caches.length, 1);
   assert.equal(f.loads.length, 1); assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);
